@@ -49,7 +49,7 @@ Monorepo; modular monolith backend. Next.js/TypeScript web; Python/FastAPI/Pydan
 - JavaScript: Node.js 24.19.0 with a pinned pnpm release and pnpm workspaces.
 - Python packages: FastAPI, Pydantic, SQLAlchemy 2, Alembic and a PostgreSQL DBAPI.
 - JavaScript: Next.js and TypeScript under pnpm workspaces.
-- Database: PostgreSQL 17 container image.
+- Database: PostgreSQL 17 container image; F02 pins official `postgres:17.12-alpine` by manifest digest.
 - Packaging: `uv.lock` and `pnpm-lock.yaml` are required.
 - CI: GitHub Actions.
 - Local infrastructure: Docker Compose.

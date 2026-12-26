@@ -27,3 +27,16 @@ All pending; test IDs are proposed, not executed.
 | TC-M01-F01-04 | pnpm 12.31.0 resolves and workspace lock is present | pnpm reported `12.31.0`; `pnpm-lock.yaml` present | Passed |
 | TC-M01-F01-05 | No unapproved infrastructure dependency or application source is introduced | F01 diff and file inventory | Passed; no application source or infrastructure service |
 | TC-M01-F01-06 | No project Docker service is started and no application source is added | Final diff and Docker activity | Passed; only disposable `hello-world` smoke test ran |
+
+## M01-F02 acceptance
+Results below reflect the executed commands and reviewed F02 records.
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F02-01 | Compose accepts valid config and rejects missing required DB password | Valid example config passed; incomplete temp env rejected naming `POSTGRES_PASSWORD` | Passed |
+| TC-M01-F02-02 | DB healthy; backend and web containers running | `docker compose up --build -d`; `docker compose ps`; web HTTP 200 and backend TCP probe | Passed |
+| TC-M01-F02-03 | DB accepts connections and is major version 17 | `pg_isready`; SQL reported `170012|17.12` | Passed |
+| TC-M01-F02-04 | DB sentinel survives DB container recreation | SQL sentinel read after forced DB container recreation | Passed |
+| TC-M01-F02-05 | `down` removes containers but preserves volume and sentinel | `down`/up retained sentinel; temporary table removed; final `down` retained volume | Passed |
+| TC-M01-F02-06 | Ports, named volume, networks and deferred-service inventory match design | Rendered Compose JSON assertions passed | Passed |
+| TC-M01-F02-07 | Local/build artifacts are ignored and diff is whitespace-clean | `git check-ignore` matched `.env`, `.venv`, `node_modules`, `.next`, `*.tsbuildinfo` and logs; final `git diff --check` passed | Passed |
+| TC-M01-F02-08 | Progress and handover contain actual F02 results | Progress, traceability and handover updates reviewed; final diff check passed | Passed |

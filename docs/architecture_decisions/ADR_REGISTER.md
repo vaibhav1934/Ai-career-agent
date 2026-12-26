@@ -21,3 +21,16 @@ Status: approved for M01-F01 implementation.
 - Defer Redis, Celery, LangGraph, pgvector, Ollama, Kubernetes and Terraform.
 
 Consequences: setup is repeatable but Docker and the exact package lock are still environment-dependent. Validation requires actual installed and resolved tool evidence.
+
+## ADR-09 — F02 local Compose topology
+Status: approved for M01-F02.
+
+- Pin the official `postgres:17.12-alpine` multi-platform image using manifest digest `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`.
+- Pin the Python, Node.js and uv runtime base images by verified multi-platform manifest digests in the Dockerfiles.
+- Persist database files in a Compose named volume mounted at `/var/lib/postgresql/data`.
+- Keep PostgreSQL on an internal database network shared only with the backend. Publish no PostgreSQL host port.
+- Bind backend and web development ports to `127.0.0.1`.
+- Start the backend only after PostgreSQL reports healthy; start the web process after backend start.
+- Keep F02 application scaffolds minimal. F03 adds service health endpoints, database session wiring and migrations.
+
+The pin was checked against the official Docker Hub tag metadata and Docker's manifest index. Compose health is not a substitute for application readiness; no backend health claim is made in F02.

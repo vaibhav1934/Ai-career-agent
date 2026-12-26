@@ -1,5 +1,5 @@
 # Database Schema
 
-No database schema or migrations are implemented in M01-F01.
+The F02 PostgreSQL container has no application schema or migrations. F02 persistence was validated with a temporary test-only sentinel table, removed after verification.
 
-PostgreSQL remains deferred to M01-F02 and will use a containerized PostgreSQL 17 environment.
+PostgreSQL 17.12 runs in a container with a Compose named volume mounted at `/var/lib/postgresql/data`. F03 introduces application schema/migrations.

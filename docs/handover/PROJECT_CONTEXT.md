@@ -11,5 +11,7 @@ Verified environment facts:
 - pnpm 12.31.0 pinned for project use
 - Docker Desktop 4.103.0, Docker Engine 29.10.2 and Docker Compose 5.8.1
 - Docker daemon connectivity verified with a disposable `hello-world` container
+- F02 uses official PostgreSQL 17.12 Alpine pinned by manifest digest; PostgreSQL reported server version 17.12.
+- Backend and web run in containers with loopback-only host ports; PostgreSQL is not published.
 
-No application code or infrastructure service is implemented in F01.
+F02 adds only minimal service bootstraps and Compose configuration. F03 health endpoints, DB session wiring and migrations remain unimplemented.

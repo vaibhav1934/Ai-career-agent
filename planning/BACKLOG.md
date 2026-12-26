@@ -19,3 +19,11 @@ Repository Foundation and Toolchain Configuration:
 - Update approved architecture, traceability and handover documents.
 - Run only repository/toolchain verification; do not start Docker or implement application code.
 - Acceptance: all F01 conditions in `docs/lld/M01_FOUNDATION.md` pass or are explicitly reported as environment blockers.
+
+## M01-F02 subtask
+Docker Compose and Local Configuration:
+- Add PostgreSQL 17.12 pinned by official image digest, isolated Compose networks and a named data volume.
+- Add minimal backend and web container startup scaffolds only; no health endpoints, DB session, migrations or business logic.
+- Require local DB settings through Compose variable validation; never commit `.env` or real credentials.
+- Bind application ports to loopback; do not publish PostgreSQL.
+- Run all eight F02 acceptance cases from `docs/lld/M01_FOUNDATION.md`, record results and stop for independent review before F03.

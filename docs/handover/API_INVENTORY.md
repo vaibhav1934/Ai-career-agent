@@ -1,6 +1,6 @@
 # API Inventory
 
-No application APIs are implemented in M01-F01.
+The F02 FastAPI scaffold has no application routes. Health endpoints are deferred to F03.
 
 Planned M01 health endpoints:
 - `GET /health/live`

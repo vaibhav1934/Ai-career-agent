@@ -18,5 +18,28 @@ Security/privacy:
 Deviations / known issues:
 - no remote was configured
 - no application code or infrastructure service was implemented
-Remaining work: independent review and owner approval before M01-F02. F01 acceptance cases TC-M01-F01-01 through TC-M01-F01-06 are recorded as passed.
-Reviewer decision: pending
+Remaining work: none for F01; the owner accepted the report before authorizing F02. F01 acceptance cases TC-M01-F01-01 through TC-M01-F01-06 are recorded as passed.
+Reviewer decision: owner accepted F01 report before F02.
+
+## M01-F02 Implementation Report
+
+Task / requirements: M01-F02; F02 acceptance IDs TC-M01-F02-01 through TC-M01-F02-08.
+Status: implementation and runtime verification complete; independent review pending.
+
+Architecture:
+- Official `postgres:17.12-alpine` pinned to manifest digest `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`.
+- Named PostgreSQL data volume at `/var/lib/postgresql/data`; internal database network shared only with backend.
+- Backend and web ports bind to `127.0.0.1`; no host-published PostgreSQL port.
+- PostgreSQL `pg_isready` health gating; F02 app scaffolds have no health routes. Health endpoints, database session wiring and migrations are F03.
+- No deferred infrastructure or business logic introduced.
+
+Verification: all eight F02 acceptance tests passed. Detailed commands and results are in `docs/handover/TEST_REPORT.md` and `planning/TRACEABILITY.md`.
+
+Security/privacy:
+- No real credentials or `.env` file were created or committed; container validation used only `.env.example` placeholder values.
+- Test-only SQL sentinel was removed. Named volume remains intentionally.
+- Containers were stopped with `docker compose down` (never `down -v`).
+
+Changed files: `compose.yaml`, `.dockerignore`, `.env.example`, `.gitignore`, `README.md`, backend Dockerfile/bootstrap, Next.js Dockerfile/scaffold, `pnpm-lock.yaml`, architecture/LLD/backlog/traceability and handover documents.
+
+Remaining work: independent review and owner approval before F03. No F03 code is included.

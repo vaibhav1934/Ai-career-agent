@@ -26,3 +26,19 @@ No auth implementation, RAG, scraping, desktop production build, Kubernetes or r
 | TC-M01-F01-04 | pnpm is invoked at the pinned version without global installation and `pnpm-lock.yaml` is present |
 | TC-M01-F01-05 | workspace metadata is valid and no Redis, Celery, LangGraph, pgvector, Ollama, Kubernetes or Terraform dependency is included |
 | TC-M01-F01-06 | no Docker service is started and no application source is added |
+
+## F02 Compose and local configuration
+F02 adds a PostgreSQL 17.12 service, a minimal FastAPI process scaffold and a minimal Next.js process scaffold. It does not add health routes, a database session, migrations, business logic or CI. PostgreSQL is pinned to the official multi-platform image digest in ADR-09. The DB uses a named volume at `/var/lib/postgresql/data`, an internal network shared with the backend, and a `pg_isready` health check. Web/backend host ports bind to loopback; PostgreSQL has no host port. The web and backend share an application network, and only the backend joins the DB network.
+
+Compose requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` with fail-fast interpolation. `.env.example` contains only a replace-me local placeholder; actual local values belong in ignored `.env`. The backend receives DB connection settings for later use but does not connect to PostgreSQL in F02.
+
+| ID | Measurable pass condition |
+|---|---|
+| TC-M01-F02-01 | `docker compose config --quiet` exits 0 with the example environment; omitting `POSTGRES_PASSWORD` exits nonzero and names that variable |
+| TC-M01-F02-02 | `docker compose up --build -d` starts db, backend and web; `docker compose ps` shows db healthy and app containers running |
+| TC-M01-F02-03 | `pg_isready` succeeds and `SHOW server_version_num` reports major version 17 |
+| TC-M01-F02-04 | A SQL sentinel survives forced DB container recreation while the named volume is retained |
+| TC-M01-F02-05 | `docker compose down` stops project containers without deleting the volume; the sentinel remains after restart |
+| TC-M01-F02-06 | Rendered config shows only loopback app port bindings, no DB host port, the named volume and no deferred services |
+| TC-M01-F02-07 | `.env`, `.venv`, `node_modules`, `.next` and log artifacts match ignore rules; `git diff --check` exits 0 |
+| TC-M01-F02-08 | Actual commands/results are recorded in progress, traceability and handover before the F02 commit |
