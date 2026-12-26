@@ -9,7 +9,7 @@ Verified environment facts:
 - uv-managed Python 3.13.15
 - Node.js 24.19.0
 - pnpm 12.31.0 pinned for project use
-- Docker Desktop 4.103.0 and Docker Engine 29.10.2 reported by the owner
-- Docker CLI was not available in the inspected PowerShell PATH
+- Docker Desktop 4.103.0, Docker Engine 29.10.2 and Docker Compose 5.8.1
+- Docker daemon connectivity verified with a disposable `hello-world` container
 
 No application code or infrastructure service is implemented in F01.

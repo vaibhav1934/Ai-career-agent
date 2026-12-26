@@ -26,3 +26,4 @@ All pending; test IDs are proposed, not executed.
 | TC-M01-F01-03 | Python lock is present and internally consistent | `uv lock --check` passed; `uv.lock` present | Passed |
 | TC-M01-F01-04 | pnpm 12.31.0 resolves and workspace lock is present | pnpm reported `12.31.0`; `pnpm-lock.yaml` present | Passed |
 | TC-M01-F01-05 | No unapproved infrastructure dependency or application source is introduced | F01 diff and file inventory | Passed; no application source or infrastructure service |
+| TC-M01-F01-06 | No project Docker service is started and no application source is added | Final diff and Docker activity | Passed; only disposable `hello-world` smoke test ran |

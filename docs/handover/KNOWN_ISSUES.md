@@ -1,7 +1,5 @@
 # Known Issues
 
-- Docker CLI is not visible in the PowerShell PATH in the inspected environment.
-- WSL had no usable named distribution for a Docker fallback check.
-- pnpm was not globally installed; project-local pnpm is being pinned.
+- M01-F02 has not been started; no PostgreSQL or other project infrastructure service is running.
+- The review-bundle generator remains a separate approved task and is not part of F01.
 - Global Python 3.14.7 remains untouched.
-- M01-F02 and the review-bundle generator are not implemented.
