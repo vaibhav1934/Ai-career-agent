@@ -17,7 +17,7 @@ Status: implemented, verified and accepted by the owner before F02 authorization
 - Latest F01 commit: `1053fe10f24f46be7a4529f46817cda2909abcef`
 
 ## M01-F02
-Status: implementation and verification complete; documentation and local commit pending.
+Status: implemented, verified and committed; independent review pending before F03.
 
 - Approved scope: minimal non-business backend and web startup scaffolds; no F03 health endpoints, DB session or migrations.
 - Official PostgreSQL 17.12 Alpine multi-platform manifest verified; pinned digest is recorded in ADR-09 and `compose.yaml`.
@@ -29,4 +29,5 @@ Status: implementation and verification complete; documentation and local commit
 - Application port, network, volume and deferred-service config assertions passed.
 - Ignore-rule assertions passed for `.env`, `.venv`, `node_modules`, `.next` and logs. No `.env` exists or is tracked.
 - Compose project containers are stopped after verification; named volume is retained.
-- All eight F02 tests passed and are recorded in traceability; local commit is pending.
+- All eight F02 tests passed and are recorded in traceability.
+- F02 implementation commit: `4858ecc1881bc2cbed1619740089f2710e84032f`.

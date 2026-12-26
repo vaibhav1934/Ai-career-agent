@@ -25,6 +25,7 @@ Reviewer decision: owner accepted F01 report before F02.
 
 Task / requirements: M01-F02; F02 acceptance IDs TC-M01-F02-01 through TC-M01-F02-08.
 Status: implementation and runtime verification complete; independent review pending.
+Implementation commit: `4858ecc1881bc2cbed1619740089f2710e84032f` on local `main`; no remote configured.
 
 Architecture:
 - Official `postgres:17.12-alpine` pinned to manifest digest `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`.

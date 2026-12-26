@@ -2,6 +2,8 @@
 
 M01-F01 and M01-F02 are implemented and verified. M01-F03 is not authorized.
 
+F02 implementation commit: `4858ecc1881bc2cbed1619740089f2710e84032f`.
+
 Implemented:
 - Local Git repository initialization
 - Project-local Python 3.13 environment
