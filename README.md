@@ -1,0 +1,2 @@
+# AI Career Agent — Copilot starter kit
+Design package, not application code. Extract into the root of a private repository; inspect existing files before merging. Open the root in VS Code and paste prompts/START_HERE.md into Copilot Chat agent mode. Review its plan before approving implementation. Then use prompts/IMPLEMENT_TASK.md and prompts/HANDOVER.md for each task. Source of Truth governs product scope; other documents are draft proposals. Never upload credentials or real candidate data. Original baseline is preserved for comparison.

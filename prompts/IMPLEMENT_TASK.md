@@ -1,0 +1,2 @@
+# Per-task prompt
+Implement only approved task [TASK ID] against its approved LLD and Source of Truth. Inspect current branch and relevant code, list requirements and plan, flag conflicts before changing scope. Implement minimal changes, tests, migrations/contracts as applicable. Run actual checks, record commands and outcomes including failures. Update traceability, progress and handover. Stop for independent review; do not merge or deploy without authorization.
