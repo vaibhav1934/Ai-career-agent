@@ -13,3 +13,4 @@ Status: implemented; baseline commit pending, independent review pending.
 - `npm run check:f01` passed.
 - Git worktree exists and has no remotes.
 - Docker CLI was not present in the inspected PowerShell PATH; Docker service startup is not part of F01.
+- Baseline commit: `637fdcdbb173c03f4731e921464b888dcd1b27e5`

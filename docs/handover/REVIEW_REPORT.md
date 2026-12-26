@@ -1,7 +1,7 @@
 # M01-F01 Review Report
 
 Task / requirement IDs: M01-F01; R14 foundation/extensibility
-Branch / base / head commit: `main`; no base commit; baseline commit hash pending
+Branch / base / head commit: `main`; no pre-existing base commit; baseline commit `637fdcdbb173c03f4731e921464b888dcd1b27e5`
 Files and diff: see staged F01 repository contents and subsequent F01 evidence commit
 Implementation and design changes:
 - uv-managed Python 3.13.15 and project `.venv`
