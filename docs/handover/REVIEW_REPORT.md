@@ -1,7 +1,7 @@
 # M01-F01 Review Report
 
 Task / requirement IDs: M01-F01; R14 foundation/extensibility
-Branch / base / head commit: `main`; no pre-existing base commit; baseline commit `f8720faa8acea8e829387c2f1ebc6804ff948a8b`; evidence commit `ba02ff11c8caea8e0c513eb6c5a8816a4a3a8a73`; latest commit before this verification `9cbd8588f44e5b2ebd66e2ce5c8bb931165d7135`
+Branch / base / head commit: `main`; no pre-existing base commit; baseline commit `0d29f0b0630e6577b4cf5d2fe61df5f9a756fc68`; evidence commit `ad4f3bd91e57b1e014a9cf9320a5ce9d355c3c70`; latest commit before this verification `60635113cc01daf0c7e9ea624d8a66a22f3bfd37`
 Files and diff: F01 contents are recorded in the baseline and evidence commits; this final verification updates the handover, progress and F01 traceability records.
 Implementation and design changes:
 - uv-managed Python 3.13.15 and project `.venv`
@@ -25,7 +25,7 @@ Reviewer decision: owner accepted F01 report before F02.
 
 Task / requirements: M01-F02; F02 acceptance IDs TC-M01-F02-01 through TC-M01-F02-08.
 Status: implementation and runtime verification complete; independent review pending.
-Implementation commit: `4858ecc1881bc2cbed1619740089f2710e84032f` on local `main`; no remote configured.
+Implementation commit: `9bb9fa1a2a1f51718a5769a7c3477273508a1546` on local `main`; no remote configured.
 
 Architecture:
 - Official `postgres:17.12-alpine` pinned to manifest digest `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`.
@@ -44,3 +44,36 @@ Security/privacy:
 Changed files: `compose.yaml`, `.dockerignore`, `.env.example`, `.gitignore`, `README.md`, backend Dockerfile/bootstrap, Next.js Dockerfile/scaffold, `pnpm-lock.yaml`, architecture/LLD/backlog/traceability and handover documents.
 
 Remaining work: independent review and owner approval before F03. No F03 code is included.
+
+## M01-F02 Owner Approval
+
+Approved by the owner on 27 December 2026 based on the independent review report and all eight passing acceptance tests.
+
+Deferred issue: F02-LOW-01 container security hardening. It remains unimplemented and must be addressed and tested before production deployment.
+
+## M01-F03 Implementation Report
+
+Status: implemented and tested; independent review pending; owner approval for F03 not yet granted.
+
+Implementation:
+- Validated Pydantic settings for database host, port, name, user and password.
+- SQLAlchemy engine factory with a fixed three-second connection timeout and PostgreSQL statement timeout.
+- Session factory and generator lifecycle helper.
+- FastAPI live and ready endpoints.
+- Empty Alembic baseline revision `0c7a2f6b1d4e`.
+- Alembic migration files included in the backend container; startup performs no migration.
+
+Evidence:
+- 6 pytest tests passed.
+- Ruff and strict mypy passed.
+- Web typecheck passed.
+- Live returned 200 with PostgreSQL unavailable.
+- Ready returned 200 with PostgreSQL available.
+- Ready returned generic 503 with PostgreSQL unavailable.
+- Isolated migration upgrade reached `0c7a2f6b1d4e` with no business tables.
+- Isolated migration downgrade reached base.
+
+Outstanding issues:
+- M01-F03 independent review is pending.
+- F02-LOW-01 remains deferred before production deployment.
+- No CI workflow or F04 contract/client work was introduced.

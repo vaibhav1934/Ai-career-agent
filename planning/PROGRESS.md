@@ -12,9 +12,9 @@ Status: implemented, verified and accepted by the owner before F02 authorization
 - `git check-ignore` confirmed `.venv/`, `node_modules/`, `.env` and `*.log` exclusions.
 - Docker CLI, Compose and daemon verified; a disposable `hello-world` container exited successfully. No project infrastructure service was started.
 - Local Git worktree is clean and has no remote.
-- Baseline commit: `f8720faa8acea8e829387c2f1ebc6804ff948a8b`
-- Handover evidence commit: `ba02ff11c8caea8e0c513eb6c5a8816a4a3a8a73`
-- Latest F01 commit: `1053fe10f24f46be7a4529f46817cda2909abcef`
+- Baseline commit: `0d29f0b0630e6577b4cf5d2fe61df5f9a756fc68`
+- Handover evidence commit: `ad4f3bd91e57b1e014a9cf9320a5ce9d355c3c70`
+- Latest F01 commit: `f49a58876746e0ad9465a7f1fe7643abc4f5dfbf`
 
 ## M01-F02
 Status: implemented, verified and committed; independent review pending before F03.
@@ -30,4 +30,27 @@ Status: implemented, verified and committed; independent review pending before F
 - Ignore-rule assertions passed for `.env`, `.venv`, `node_modules`, `.next` and logs. No `.env` exists or is tracked.
 - Compose project containers are stopped after verification; named volume is retained.
 - All eight F02 tests passed and are recorded in traceability.
-- F02 implementation commit: `4858ecc1881bc2cbed1619740089f2710e84032f`.
+- F02 implementation commit: `9bb9fa1a2a1f51718a5769a7c3477273508a1546`.
+
+## M01-F02 owner approval
+Status: approved by the owner on 27 December 2026 based on the independent review report and all eight passing acceptance tests.
+
+- Deferred task: F02-LOW-01 container security hardening.
+- Scope: add production/deployment read-only root filesystems, dropped Linux capabilities and explicit security options.
+- Gate: address and test before production deployment.
+
+## M01-F03
+Status: implemented and tested; independent review pending; owner approval has not yet been granted.
+
+- Added validated Pydantic database settings and SQLAlchemy engine/session lifecycle helpers.
+- Added `/health/live` and bounded `/health/ready` endpoints.
+- Added an empty Alembic baseline revision `0c7a2f6b1d4e`.
+- Migrations are explicit and are not executed during application startup.
+- PostgreSQL migration testing used isolated database `f03_migration_test_final`; the test database was removed.
+- The existing named PostgreSQL volume was preserved.
+- Unit tests: 6 passed.
+- Ruff: passed.
+- Mypy: passed.
+- Frontend typecheck: passed.
+- Container live/ready smoke tests: passed.
+- Isolated Alembic upgrade/downgrade: passed.

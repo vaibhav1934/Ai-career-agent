@@ -1,8 +1,12 @@
 # Implementation Status
 
-M01-F01 and M01-F02 are implemented and verified. M01-F03 is not authorized.
+M01-F01 and M01-F02 are implemented and verified. M01-F02 has owner approval.
 
-F02 implementation commit: `4858ecc1881bc2cbed1619740089f2710e84032f`.
+M01-F03 is implemented and tested. Independent review and owner approval are pending before M01-F04.
+
+F02 implementation commit: `9bb9fa1a2a1f51718a5769a7c3477273508a1546`.
+
+F03 implementation is present in the uncommitted worktree. F03 adds health endpoints, SQLAlchemy configuration/session helpers and an empty Alembic baseline only.
 
 Implemented:
 - Local Git repository initialization
@@ -18,4 +22,4 @@ Not implemented:
 - Review-bundle generator
 - Business modules
 
-F03 health endpoints, DB session wiring and migrations are explicitly not implemented.
+F03 health endpoints, DB session wiring and the empty baseline migration are implemented.

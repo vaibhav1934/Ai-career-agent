@@ -42,3 +42,21 @@ No project infrastructure services were started. Docker connectivity is verified
 | Frontend type check | `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed |
 
 The initial env rejection probe used an empty process variable alongside `.env.example`; Compose correctly fell back to the example value, so that attempt was inconclusive. It was replaced with a temporary env file omitting the variable, and the required-variable rejection passed. The first persistence script's cleanup ran a DB command after shutdown and returned nonzero despite successful assertions; the test was rerun with corrected cleanup ordering and exited 0.
+
+## M01-F03
+
+| Test | Command/evidence | Result |
+|---|---|---|
+| Unit and health tests | `uv run pytest apps/backend/tests -q` | Passed: 6 tests passed |
+| Backend lint | `uv run ruff check apps/backend/src apps/backend/tests apps/backend/migrations` | Passed |
+| Backend type check | `uv run mypy apps/backend/src apps/backend/tests` | Passed |
+| Frontend type check | `pnpm --filter career-agent-web typecheck` | Passed |
+| Python lock | `uv lock --check` | Passed |
+| Container build/start | `docker compose --env-file .env.example -p ai-career-agent up --build -d` | Passed |
+| Live/ready with DB up | `Invoke-RestMethod http://127.0.0.1:8000/health/live`; `Invoke-RestMethod http://127.0.0.1:8000/health/ready` | Passed: live `ok`; ready `ok` |
+| Live with DB down | Stopped DB container, requested `/health/live` | Passed: HTTP 200 `{"status":"ok"}` |
+| Ready timeout/down | Stopped DB container, requested `/health/ready` with a 10-second HTTP timeout | Passed: HTTP 503 `{"status":"unavailable"}`; elapsed 40 ms after the bounded rebuild |
+| Isolated migration upgrade | `createdb f03_migration_test_final`; backend Alembic `upgrade head` | Passed: revision `0c7a2f6b1d4e`; 0 application/business tables |
+| Isolated migration downgrade | Backend Alembic `downgrade base`; queried `alembic_version` count | Passed: count 0 |
+| Isolated database cleanup | `dropdb f03_migration_test_final` | Passed |
+| Final container shutdown | `docker compose down` | Passed: containers removed; named volume preserved |

@@ -10,6 +10,17 @@
 | ADR-07 | Identity/hosting/data retention | Undecided | Owner approval before affected feature |
 Record context, alternatives, consequences, status and approval for each ADR.
 
+## ADR-10 — M01-F03 database and health foundation
+Status: approved for M01-F03 implementation.
+
+- Integrate FastAPI with PostgreSQL using SQLAlchemy and an explicit Alembic baseline.
+- Validate required database settings; set a fixed three-second connection timeout and three-second statement timeout for readiness.
+- Keep migrations explicit and prohibit automatic schema changes during application startup.
+- Return generic readiness failures; never expose database credentials or exception details.
+- Preserve the F02 named volume and isolate migration tests in separate databases.
+
+Consequences: application startup remains independent of schema migration, while readiness accurately reports database connectivity and F03 introduces no business schema.
+
 ## ADR-08 — M01 toolchain and environment isolation
 Status: approved for M01-F01 implementation.
 

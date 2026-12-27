@@ -40,3 +40,13 @@ Results below reflect the executed commands and reviewed F02 records.
 | TC-M01-F02-06 | Ports, named volume, networks and deferred-service inventory match design | Rendered Compose JSON assertions passed | Passed |
 | TC-M01-F02-07 | Local/build artifacts are ignored and diff is whitespace-clean | `git check-ignore` matched `.env`, `.venv`, `node_modules`, `.next`, `*.tsbuildinfo` and logs; final `git diff --check` passed | Passed |
 | TC-M01-F02-08 | Progress and handover contain actual F02 results | Progress, traceability and handover updates reviewed; final diff check passed | Passed |
+
+## M01-F03 acceptance
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-01 | Liveness is independent of PostgreSQL | Unit test and container DB-stop probe: live returned `{"status":"ok"}` | Passed |
+| TC-M01-F03-02 | Ready succeeds when PostgreSQL accepts `SELECT 1` | Container readiness probe returned HTTP 200 `{"status":"ok"}` | Passed |
+| TC-M01-F03-03 | Ready fails safely when PostgreSQL is unavailable | Container DB-stop probe returned HTTP 503 `{"status":"unavailable"}` | Passed |
+| TC-M01-F03-04 | Readiness uses a three-second connection timeout | SQLAlchemy engine sets `connect_timeout=3` and `statement_timeout=3000` | Passed |
+| TC-M01-F03-05 | Empty baseline upgrades on a clean isolated database | Isolated DB upgraded to revision `0c7a2f6b1d4e`; no business tables existed | Passed |
+| TC-M01-F03-06 | Explicit downgrade reaches base with no business tables | Isolated DB downgraded to base; Alembic version count was 0 | Passed |
