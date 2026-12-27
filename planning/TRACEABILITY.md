@@ -42,6 +42,12 @@ Results below reflect the executed commands and reviewed F02 records.
 | TC-M01-F02-08 | Progress and handover contain actual F02 results | Progress, traceability and handover updates reviewed; final diff check passed | Passed |
 
 ## M01-F03 acceptance
+Independent review of `cea82b0b021653409356f9f6404036ff901da5b9` reran all six scenarios successfully. Overall review is **FAIL** due to F03-MED-01: the shared engine applies the readiness statement timeout to ordinary queries; see `docs/handover/REVIEW_REPORT.md`. These scenario passes do not constitute owner approval.
+
+Corrective validation supersedes that defect status, not the historical review: readiness-only transaction-local timeout, stricter-policy preservation and long ordinary queries passed; all 20 approved timing cycles passed, and isolated upgrade/downgrade and outage/recovery passed. See the latest TEST_REPORT for actual results. New independent review and owner approval remain pending.
+
+The final commit-gate regression repeated both Windows and Docker backend suites: 35 passed on each, including stalled DNS and recovery; see TEST_REPORT for commands, warnings and limitations.
+
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|
 | TC-M01-F03-01 | Liveness is independent of PostgreSQL | Current stopped-DB and simulated stalled-DNS probes returned live 200 | Passed |

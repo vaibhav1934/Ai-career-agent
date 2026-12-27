@@ -1,6 +1,9 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## Current M01-F03 audit and correction
+The previously failed independent review remains historical. The correction scopes the statement timeout to readiness, adds isolation and TLS regressions, hardens migration cleanup, and upgrades an affected development-only pytest version. Test evidence and remaining limitations are in `docs/handover/TEST_REPORT.md` and `REVIEW_REPORT.md`. F03 still requires independent review and owner approval; F04 has not started.
+
 ## M01-F01
 Status: implemented, verified and accepted by the owner before F02 authorization.
 

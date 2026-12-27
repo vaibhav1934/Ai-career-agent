@@ -1,8 +1,14 @@
+import runpy
 import socket
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
+import alembic.context
 import pytest
 from core.config import DatabaseSettings, Settings
 from core.database import create_database_engine, get_session, session_factory
@@ -40,6 +46,31 @@ def test_database_settings_reject_blank_required_values() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("host", ""),
+        ("name", " "),
+        ("user", ""),
+        ("password", SecretStr(" ")),
+        ("port", 0),
+        ("port", 65536),
+        ("port", "not-a-port"),
+    ],
+)
+def test_database_settings_reject_invalid_values(field: str, value: object) -> None:
+    values: dict[str, object] = {
+        "host": "localhost",
+        "port": 5432,
+        "name": "synthetic",
+        "user": "synthetic",
+        "password": SecretStr("synthetic-only"),
+    }
+    values[field] = value
+    with pytest.raises(ValidationError):
+        DatabaseSettings.model_validate(values)
+
+
 def test_database_password_is_secret_in_settings_validation_error() -> None:
     with pytest.raises(ValidationError) as exc:
         Settings.model_validate(
@@ -71,7 +102,7 @@ def test_percent_and_special_character_password_url_is_safe() -> None:
 
     engine = create_engine(
         url,
-        connect_args={"connect_timeout": 3, "options": "-c statement_timeout=3000"},
+        connect_args={"connect_timeout": 3},
     )
     assert engine.url.password == password
     assert password not in repr(engine.url)
@@ -108,10 +139,11 @@ def test_get_session_reuses_supplied_factory() -> None:
     engine = create_database_engine(settings)
     sessions = session_factory(engine)
 
-    session = next(iter(get_session(sessions)))
-    assert session.is_active
-
-    session.close()
+    with contextmanager(get_session)(sessions) as session:
+        assert session.get_bind() is engine
+        session.begin()
+        assert session.in_transaction()
+    assert not session.in_transaction()
     engine.dispose()
 
 
@@ -136,6 +168,59 @@ def test_readiness_resolver_preserves_numeric_address(monkeypatch: pytest.Monkey
     hosts, addresses = resolve_for_readiness(address, 5432, time.monotonic() + 3)
     assert hosts == address
     assert addresses == address
+
+
+def test_readiness_resolver_preserves_numeric_ipv6(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PGHOSTADDR", raising=False)
+    hosts, addresses = resolve_for_readiness("::1", 5432, time.monotonic() + 3)
+    assert hosts == "::1"
+    assert addresses == "::1"
+
+
+@pytest.mark.parametrize("failure_stage", ["connect", "migration"])
+def test_migration_engine_disposes_after_failure(
+    monkeypatch: pytest.MonkeyPatch, failure_stage: str
+) -> None:
+    engine = MagicMock()
+    if failure_stage == "connect":
+        engine.connect.side_effect = RuntimeError("synthetic migration failure")
+    else:
+        monkeypatch.setattr(alembic.context, "configure", MagicMock())
+        monkeypatch.setattr(alembic.context, "begin_transaction", MagicMock())
+        monkeypatch.setattr(
+            alembic.context,
+            "run_migrations",
+            MagicMock(side_effect=RuntimeError("synthetic migration failure")),
+        )
+    factory = MagicMock(return_value=engine)
+    monkeypatch.setattr("sqlalchemy.create_engine", factory)
+    monkeypatch.setattr(
+        alembic.context, "config", SimpleNamespace(config_file_name=None), raising=False
+    )
+    monkeypatch.setattr(alembic.context, "is_offline_mode", lambda: False)
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    migration_env = Path(__file__).resolve().parents[1] / "migrations" / "env.py"
+    with pytest.raises(RuntimeError, match="synthetic migration failure"):
+        runpy.run_path(str(migration_env))
+    assert factory.call_args.kwargs["connect_args"] == {"connect_timeout": 3}
+    engine.dispose.assert_called_once_with()
+
+
+def test_database_engine_preserves_inherited_timeout_policy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PGOPTIONS", "-c statement_timeout=1700")
+    engine = create_database_engine(Settings.model_validate({}))
+    try:
+        with engine.connect() as connection:
+            assert (
+                connection.exec_driver_sql(
+                    "SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout'"
+                ).scalar_one()
+                == 1700
+            )
+    finally:
+        engine.dispose()
 
 
 def test_readiness_resolver_preserves_inherited_hostaddr(

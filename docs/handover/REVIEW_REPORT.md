@@ -201,3 +201,83 @@ Historical decision point: the owner subsequently approved the resolver subproce
 - The web development process originally failed on read-only `tsconfig.json` and `AGENTS.md` writes. Next's required TypeScript defaults were applied and automatic agent-file generation disabled; `.next` is a disposable writable cache. Initial failures and subsequent passing checks are recorded in TEST_REPORT. The container rebuilds that cache after recreation.
 - Hardened Docker and Windows tests passed 21 each, and 20 primary timing cycles passed. Isolated volume recreation, migrations, outage/recovery, TLS hostname verification and PostgreSQL-stall shutdown also passed. No readiness implementation change was made. Existing named-volume existence was verified; no byte-for-byte data comparison was performed.
 - The existing local finding is corrected, not a blanket production-security approval: production infrastructure is not defined and must verify its own controls, TLS, backups and secrets. F03 independent review and owner approval remain pending.
+
+## Independent review of M01-F03 at `cea82b0b`
+
+**Verdict: FAIL.** The six measured acceptance scenarios passed, but F03-MED-01 violates the approved readiness-scoped statement-timeout decision and the requirement to preserve normal database behavior. No application correction was made during review. Owner approval remains pending; do not begin F04.
+
+### Findings
+
+- **Medium — F03-MED-01: readiness timeout is applied to every application connection.** `apps/backend/src/core/database.py:75-84` passes `options="-c statement_timeout=3000"` unconditionally to the shared engine's connection creator. ADR-10 (`docs/architecture_decisions/ADR_REGISTER.md:17`) specifies a three-second statement timeout for readiness. Against isolated PostgreSQL, an ordinary connection outside `readiness_deadline()` reported `SHOW statement_timeout = 3s`, and `SELECT pg_sleep(3.2)` raised `QueryCanceled` after 3002.2 ms. Legitimate ordinary statements exceeding three seconds therefore fail. The normal-operation test at `apps/backend/tests/test_health.py:355-367` explicitly executes `SET LOCAL statement_timeout = 0`, so its success establishes that the Python driver deadline is scoped, not that default application behavior is unaffected. This timeout was introduced in initial F03 commit `e0bc294`, not by the latest resolver correction. Resolution requires owner authorization before changing code.
+- **Low — F03-LOW-01: TLS security regressions are not repository-controlled.** The resolver preserves the original hostname (`apps/backend/src/core/resolver.py:78-92`) and the independent synthetic `verify-full` probe accepted the correct hostname over TLS and rejected an incorrect one. However, that probe is a session-only artifact, not a tracked regression; `apps/backend/tests/test_config_database.py:118-148` checks returned host/address values, not certificate verification. The versioned scripts do not run the TLS probe. A future upgrade could regress hostname verification without the committed suite detecting it.
+- **Low — F03-LOW-02: stale status wording.** Before this review, `docs/handover/IMPLEMENTATION_STATUS.md:5` described the correction as being in the current worktree although it was already committed and the initial worktree was clean. This review corrects the documentation only.
+
+No critical or high-severity issue was established in the reviewed scope. This is not a comprehensive penetration test or a production security certification.
+
+### Six acceptance scenarios
+
+| Requirement | Independent result | Evidence |
+|---|---|---|
+| TC-M01-F03-01 — live during database outage | PASS | Isolated DB stop and stalled-DNS tests: live 200. |
+| TC-M01-F03-02 — healthy readiness | PASS | Isolated Compose and restored DB: ready 200. |
+| TC-M01-F03-03 — generic unavailable response | PASS | Stopped DB, paused DB and DNS tests returned generic 503 without credentials. |
+| TC-M01-F03-04 — three-second readiness timeout | PASS for authorized test method | 20 Windows/Docker cold/warm cycles, 80 requests each; zero over 3750 ms, maximum 3143.64 ms; server guard remains three seconds. Historical secondary HTTPX failures remain documented. |
+| TC-M01-F03-05 — isolated empty baseline upgrade | PASS | Clean isolated DB reached baseline `0c7a2f6b1d4e` twice, with no business tables. |
+| TC-M01-F03-06 — downgrade to base | PASS | Isolated downgrade completed with no revision rows or business tables. |
+
+These six passes do not resolve F03-MED-01 or constitute F03 owner approval.
+
+### Architecture and security assessment
+
+- The application creates one SQLAlchemy engine with a five-slot pool and no overflow; session factory and readiness use that engine. Readiness is single-flight per process, not deployment-wide. Tested pool exhaustion, stalled queries and stalled resolver operations released resources and recovered. Liveness remained available.
+- The HTTP guard and scoped Psycopg wait deadline are three seconds, but OS scheduling and process creation/termination have no universal hard real-time guarantee. Child termination and reaping were verified for simulated DNS stalls. Exceptions are converted to generic 503 responses, with unexpected errors logged by type rather than details in the tested paths.
+- Resolver code relies on private Psycopg `_conninfo_attempts` and `_conninfo_utils`; the connection subclass also overrides private `_connect_attempt`. `uv.lock` pins the reviewed Psycopg version 3.3.11, but `pyproject.toml` permits `>=3.2,<4`: upgrades require explicit regression testing. Custom NSS environments outside the subprocess environment allowlist are unverified. Address ordering was checked against system resolution; the TLS probe tested hostname and `prefer-standby` fallback, not every possible multi-address/network failure.
+- Local Compose checks verified read-only roots, no-new-privileges, expected capability restrictions and non-root PID 1 with zero effective capabilities. PostgreSQL retains four entrypoint capabilities in container configuration. Tests are excluded from the runtime image and copied into a separate test stage. These controls do not certify an undefined production deployment.
+- Generic failure bodies and redacted unexpected-error logging were checked in tests. A local heuristic scan of the tracked F03 diff found no private-key headers or common GitHub, AWS and Slack token patterns. This limited pattern scan is not proof that all secrets or personal data are absent.
+- The isolated migration database reached the empty baseline twice and downgraded to base without business tables. Migrations remain explicit. The pre-existing development PostgreSQL volume was not mounted, deleted or intentionally modified; its continued existence was inspected, not its contents compared.
+- Independent results agree with the prior acceptance and regression claims for tested paths. They add F03-MED-01, which previous normal-operation evidence did not establish, and F03-LOW-01, a reproducibility gap. Complete commands, timing results, and HTTPX limitations are recorded in TEST_REPORT.
+- The secondary HTTPX diagnostic independently reproduced the intermittent Windows problem: one of five cycles had 74 requests over 3750 ms, maximum 9882.45 ms, with pre-send maximum 8357.28 ms and matched server maximum 3002.18 ms. All five Docker HTTPX cycles passed the threshold. Prior HTTPX and client-pool evidence remains historical; pre-send includes client assignment and scheduling and does not isolate their individual costs.
+
+## M01-F01 through F03 repository audit and correction
+
+The preceding independent review's FAIL is historical and has not been erased. The corrective changes require a **new independent review and owner approval**. At the time of this audit no F04 functionality, commit, push or merge had been performed.
+
+### Findings and dispositions
+
+| ID / severity | Classification, cause and impact | Correction and evidence |
+|---|---|---|
+| F03-MED-01 / Medium | Confirmed defect: `apps/backend/src/core/database.py` previously supplied `statement_timeout=3000` to every connection, so ordinary queries over three seconds were cancelled, contrary to ADR-10's readiness scope. | Removed the connection option; `apps/backend/src/main.py:30-38` sets a transaction-local readiness timeout, preserving stricter configured settings. The long-query test at `apps/backend/tests/test_health.py:357` failed before and passed after the correction before/after successful and failed readiness with the same pooled backend PID. A separate test checks 0/2/5-second policies and rollback. Remaining limit: arbitrary OS scheduling is not hard real time. |
+| F03-SEC-01 / Medium | Confirmed advisory: installed development-only pytest 8.4.2 matched PYSEC-2026-1845, concerning predictable UNIX pytest temporary directories and local denial of service or possible privilege escalation. No exploit was demonstrated. | `pyproject.toml:20` and `uv.lock` now resolve pytest 9.2.0. `pip-audit` initially exited 1, then reported no known vulnerabilities in the installed project environment; Windows and Docker backend suites passed. Advisory scans are snapshots, not proof of security. |
+| F03-MED-02 / Medium | Confirmed code-path gap: `apps/backend/migrations/env.py:34` did not explicitly set the approved connection timeout and skipped engine disposal if connection or migration execution raised. A real hanging migration was not demonstrated. | The online engine now receives `connect_timeout=3` and is disposed in `finally`. `apps/backend/tests/test_config_database.py:181` checks both connection and migration exceptions; isolated upgrade/downgrade passed. Migration DNS resolution is not proven to have a universal hard deadline. |
+| F03-LOW-01 / Low | Confirmed test coverage gap: TLS hostname checks existed only in session artifacts. | `scripts/f03_tls_validation.ps1:1` and `scripts/f03_tls_probe.py:1` exercise real synthetic TLS, correct/incorrect hostnames, inherited hostaddr and multi-address/standby fallback; exit 0. They are test-only and not in the runtime image. |
+| F03-LOW-03 / Low | Confirmed resolver-output gap and potential risk: Psycopg's attempt planner returned an empty hostaddr for numeric `::1`; this could fall back to libpq host resolution outside the explicit child resolver. A real IPv6 connection succeeded, so no outage or DNS hang was demonstrated. | `apps/backend/src/core/resolver.py:88` explicitly preserves a numeric address when the planner returns none. The new IPv6 resolver test failed before and passed after; Windows and container suites passed. Other address and custom NSS cases still require revalidation. |
+| F03-LOW-04 / Low | Confirmed test-infrastructure gap: `scripts/f03_acceptance.ps1:107` previously ignored Docker cleanup return codes, allowing a successful exit despite a cleanup failure. | Cleanup errors are now counted and return exit 1; the 20-cycle run completed with zero cleanup failures. Deliberate cleanup-failure fault injection was not performed. |
+| F03-LOW-05 / Low | Confirmed test-quality gap: `apps/backend/tests/test_config_database.py:130` discarded the session-provider generator and used `Session.is_active`, which does not establish that generator cleanup closed an active transaction. | The test now retains and closes the provider and checks transaction cleanup and engine binding. The focused host test and Docker suite passed. |
+
+### Readiness, security and compatibility assessment
+
+- One SQLAlchemy engine/pool and one in-flight check per process remain. The three-second request guard and scoped driver deadline are unchanged. Tested caller cancellations, pool exhaustion, DNS and SQL stalls, recovery and shutdown did not accumulate checks or checkouts. Shutdown disposes the engine while a checked-out operation may still be completing; SQLAlchemy does not close checked-out connections on dispose. Tested operations subsequently completed, but no universal bound is established for OS process creation/termination, uninterruptible kernel operations or arbitrary blocking outside driver waits.
+- The private Psycopg attempt planner, conninfo helper and connection override are exercised by numeric IPv4/IPv6, hostname, DNS-stall, TLS and multi-address tests. `uv.lock` pins the reviewed version; `pyproject.toml` permits later Psycopg 3.x releases. Public conninfo parsing alone does not provide equivalent bounded DNS plus inherited hostaddr, multi-address, TLS hostname and standby semantics. No safe drop-in replacement was established; replacing it would require reproducing and validating those semantics.
+- The resolver allowlist includes dynamic-loader variables such as `LD_PRELOAD` and `LD_LIBRARY_PATH`. They can affect code loaded by the child and must not be sourced from untrusted input. Existing routes do not provide such input, and removing them without testing could break custom loader/NSS environments; no exploit was demonstrated. Deployment must control the environment and revalidate custom NSS behavior.
+- Hardened local containers and isolated migrations passed; the persistent development volume was not mounted, deleted or modified. The local controls and limited dependency/secret scans are not a production security certification.
+
+### Review coverage inventory
+
+`git ls-files` enumerated all tracked files; `git ls-files --others --exclude-standard` initially reported no untracked source. Review covered the implemented backend source, migrations, tests, Dockerfiles and Compose; web scaffold source/configuration; project manifests and lockfiles; `.env.example`, ignore files and toolchain metadata; all tracked scripts and the new TLS scripts; README, source of truth, HLD, PRD, SOW, historical baseline, LLD, ADR register, threat model, planning and every handover document. Lockfiles were checked by their package managers and advisory scans rather than by manually auditing every dependency's source code.
+
+Exclusions: ignored `.venv`, `node_modules`, generated caches and local `.env` contents; external dependency source and container base-image source; production infrastructure that does not yet exist; exhaustive history-wide personal-data detection; and unimplemented F04/later modules. The secrets scan was heuristic. These exclusions prevent a claim that the entire supply chain or repository is completely secure.
+
+### Corrective validation verdict
+
+**PASS — ready for independent review.** Current six F03 acceptance scenarios, the approved 1,600-request timing run, current Windows and Docker backend suites, isolated migrations, TLS and listed quality checks passed. The earlier DNS-recovery 503 during an overlapping-edit run remains unexplained, despite subsequent focused and complete passing runs; it is recorded as a limitation, not assigned an unproven cause. The acceptance cleanup-failure path was not fault-injected. The prior independent review was of the earlier commit, not approval of these changes. F03 owner approval remains pending.
+
+The final commit-gate diff inspection and repeated Windows and Docker backend suites are recorded in TEST_REPORT. They do not replace independent review of the corrective changes.
+
+### Audit working-tree handover (historical snapshot)
+
+At the end of the audit, branch `feature/m01-f03` was at HEAD `cea82b0b021653409356f9f6404036ff901da5b9`; no commit, push or merge had occurred. Two new TLS scripts were staged; all other changes were unstaged. The pre-existing six review-document changes were preserved and integrated. No other untracked files remained.
+
+- Runtime and migrations: `apps/backend/src/main.py`, `apps/backend/src/core/database.py`, `apps/backend/src/core/resolver.py`, `apps/backend/migrations/env.py`.
+- Tests and scripts: `apps/backend/tests/test_health.py`, `apps/backend/tests/test_config_database.py`, `scripts/f03_acceptance.ps1`, `scripts/f03_tls_probe.py`, `scripts/f03_tls_validation.ps1`.
+- Dependency advisory fix: `pyproject.toml`, `uv.lock`.
+- Usage and handover: `README.md`, `docs/handover/API_INVENTORY.md`, `CODEBASE_MAP.md`, `IMPLEMENTATION_STATUS.md`, `KNOWN_ISSUES.md`, `PROJECT_CONTEXT.md`, `REQUIREMENTS_TRACEABILITY.md`, `REVIEW_REPORT.md`, `TEST_REPORT.md`, `planning/PROGRESS.md`, `planning/TRACEABILITY.md`.

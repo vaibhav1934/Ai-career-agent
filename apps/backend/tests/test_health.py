@@ -15,7 +15,7 @@ import main
 import pytest
 from core.resolver import resolve_for_readiness
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import Connection, event
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.pool import QueuePool
@@ -69,7 +69,7 @@ def test_ready_is_ok_when_database_is_available(monkeypatch: pytest.MonkeyPatch)
             return None
 
         def exec_driver_sql(self, statement: str) -> None:
-            assert statement == "SELECT 1"
+            assert statement == "SELECT 1" or "set_config('statement_timeout'" in statement
 
     monkeypatch.setattr(main.engine, "connect", lambda: AvailableConnection())
 
@@ -148,6 +148,8 @@ def test_concurrent_timeouts_share_one_check_and_recover(
             counts["closed"] += 1
 
         def exec_driver_sql(self, statement: str) -> None:
+            if "set_config('statement_timeout'" in statement:
+                return
             assert statement == "SELECT 1"
             if not available:
                 entered.set()
@@ -358,13 +360,81 @@ def test_normal_database_operation_does_not_inherit_readiness_deadline(
     def unexpected_resolution(_host: str, _port: int, _deadline: float) -> tuple[str, str]:
         raise AssertionError("ordinary connections must not use the readiness resolver")
 
+    def fail_readiness(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        if statement == "SELECT 1":
+            raise OperationalError("SELECT 1", {}, Exception("synthetic readiness failure"))
+
+    def ordinary_query(expected_pid: int | None = None) -> int:
+        with main.engine.connect() as connection:
+            pid: int = connection.exec_driver_sql("SELECT pg_backend_pid()").scalar_one()
+            if expected_pid is not None:
+                assert pid == expected_pid
+            started = time.monotonic()
+            connection.exec_driver_sql("SELECT pg_sleep(3.2)")
+            assert 3.1 <= time.monotonic() - started < 5
+            return pid
+
     main.engine.dispose()
     monkeypatch.setattr("core.database.resolve_for_readiness", unexpected_resolution)
-    with main.engine.connect() as connection:
-        started = time.monotonic()
-        connection.exec_driver_sql("SET LOCAL statement_timeout = 0; SELECT pg_sleep(3.2)")
-        elapsed = time.monotonic() - started
-    assert 3.1 <= elapsed < 5
+    with TestClient(main.app) as client:
+        pid = ordinary_query()
+        assert client.get("/health/ready").status_code == 200
+        ordinary_query(pid)
+        event.listen(main.engine, "before_cursor_execute", fail_readiness)
+        try:
+            response = client.get("/health/ready")
+            assert response.status_code == 503
+            assert response.json() == {"status": "unavailable"}
+        finally:
+            event.remove(main.engine, "before_cursor_execute", fail_readiness)
+        ordinary_query(pid)
+
+
+@pytest.mark.parametrize(("configured", "expected"), [(0, 3000), (2000, 2000), (5000, 3000)])
+def test_readiness_statement_timeout_is_local_and_preserves_stricter_settings(
+    configured: int, expected: int
+) -> None:
+    observed: list[int] = []
+
+    def observe_readiness(
+        connection: Connection,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        if statement == "SELECT 1":
+            value: int = connection.exec_driver_sql(
+                "SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout'"
+            ).scalar_one()
+            observed.append(value)
+
+    main.engine.dispose()
+    with TestClient(main.app) as client:
+        with main.engine.connect() as connection:
+            connection.exec_driver_sql(f"SET statement_timeout = {configured}")
+            connection.commit()
+        event.listen(main.engine, "before_cursor_execute", observe_readiness)
+        try:
+            assert client.get("/health/ready").status_code == 200
+        finally:
+            event.remove(main.engine, "before_cursor_execute", observe_readiness)
+        assert observed == [expected]
+        with main.engine.connect() as connection:
+            assert (
+                connection.exec_driver_sql(
+                    "SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout'"
+                ).scalar_one()
+                == configured
+            )
 
 
 def test_slow_readiness_resolver_uses_shared_pool_and_recovers(

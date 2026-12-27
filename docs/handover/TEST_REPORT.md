@@ -467,3 +467,187 @@ Initial isolated hardening attempts failed because Next.js attempted to rewrite 
 The original persistent `ai-career-agent_postgres_data` volume was not mounted, deleted or modified by these isolated tests; inspection confirmed it still exists, but no byte-for-byte comparison was performed. F03 remains pending independent review and owner approval. Prior HTTPX diagnostic failures and Psycopg private-API/custom-NSS risks remain documented above.
 
 Pre-commit review covered the tracked diff and intended new resolver and test harnesses. Local scans for common private-key, GitHub, AWS, Google, Slack and JWT patterns and for suspicious literal assignments reported no matches; these heuristic scans do not prove absence of all secrets or personal data. `.env`, `.venv`, `node_modules`, `.next`, logs and TypeScript build metadata matched Git ignore rules. `.dockerignore` now excludes TypeScript build metadata. `git diff --check` exited 0; each new-file no-index whitespace check reported no diagnostics. See Git history for the resulting commit rather than treating an earlier historical status as current.
+
+## Independent review of commit `cea82b0b021653409356f9f6404036ff901da5b9`
+
+The initial worktree was clean on `feature/m01-f03`; the tested HEAD and remote branch both matched the SHA above. All infrastructure used for these tests was isolated with synthetic credentials. The existing `ai-career-agent_postgres_data` volume was not mounted or modified and existed after testing; no content comparison was performed. The versioned harness uses dedicated connections, releases 80 requests together, and measures batch release through complete response, including cold connection and client scheduling. Warm connections are established before release. Percentiles use nearest rank; p99 is therefore the maximum of 80 samples.
+
+| Origin / mode / cycle | Min / median / p95 / p99 / max (ms) | Max server (ms) | DB check (ms) | Over 3750 ms |
+|---|---|---:|---:|---:|
+| Windows cold 1 | 3091.54 / 3116.95 / 3137.86 / 3143.64 / 3143.64 | 3027.03 | 3005.85 | 0 |
+| Windows cold 2 | 3082.23 / 3098.70 / 3106.36 / 3110.04 / 3110.04 | 3001.29 | 3001.57 | 0 |
+| Windows cold 3 | 3067.02 / 3081.90 / 3092.20 / 3096.27 / 3096.27 | 3001.47 | 3002.07 | 0 |
+| Windows cold 4 | 3059.13 / 3081.10 / 3096.79 / 3096.96 / 3096.96 | 3014.03 | 3000.88 | 0 |
+| Windows cold 5 | 3082.22 / 3096.68 / 3105.92 / 3107.17 / 3107.17 | 3002.17 | 3001.60 | 0 |
+| Docker cold 1 | 3050.84 / 3064.62 / 3073.85 / 3074.24 / 3074.24 | 3005.51 | 3001.84 | 0 |
+| Docker cold 2 | 3043.60 / 3049.22 / 3055.99 / 3056.41 / 3056.41 | 3002.45 | 3000.80 | 0 |
+| Docker cold 3 | 3046.13 / 3058.24 / 3062.80 / 3063.06 / 3063.06 | 3003.55 | 3001.03 | 0 |
+| Docker cold 4 | 3032.66 / 3038.53 / 3042.37 / 3042.79 / 3042.79 | 3001.18 | 3000.80 | 0 |
+| Docker cold 5 | 3025.68 / 3030.52 / 3033.71 / 3034.08 / 3034.08 | 3001.86 | 3000.42 | 0 |
+| Windows warm 1 | 3006.44 / 3017.14 / 3026.63 / 3030.95 / 3030.95 | 3003.37 | 3000.51 | 0 |
+| Windows warm 2 | 3004.99 / 3013.06 / 3020.44 / 3020.62 / 3020.62 | 3001.94 | 3001.09 | 0 |
+| Windows warm 3 | 3003.95 / 3013.12 / 3022.71 / 3023.83 / 3023.83 | 3002.80 | 3001.98 | 0 |
+| Windows warm 4 | 3003.46 / 3012.28 / 3016.98 / 3017.61 / 3017.61 | 3001.24 | 3000.81 | 0 |
+| Windows warm 5 | 3003.30 / 3015.02 / 3020.06 / 3022.35 / 3022.35 | 3007.97 | 3001.51 | 0 |
+| Docker warm 1 | 3001.21 / 3007.76 / 3011.38 / 3011.81 / 3011.81 | 3000.48 | 3000.32 | 0 |
+| Docker warm 2 | 3004.67 / 3013.54 / 3024.95 / 3025.27 / 3025.27 | 3002.51 | 3001.81 | 0 |
+| Docker warm 3 | 3001.22 / 3006.54 / 3012.50 / 3012.65 / 3012.65 | 3000.58 | 3000.62 | 0 |
+| Docker warm 4 | 3001.75 / 3010.60 / 3014.58 / 3014.78 / 3014.78 | 3001.95 | 3001.14 | 0 |
+| Docker warm 5 | 3001.68 / 3006.57 / 3010.42 / 3010.49 / 3010.49 | 3001.11 | 3001.55 | 0 |
+
+Each primary cycle returned 80 generic 503 responses, live 200, no errors, peak one check, zero active checks and checkouts, and ready 200 after PostgreSQL unpause. A server maximum above 3000 ms reflects scheduling around the asynchronous deadline, not a changed timeout.
+
+Maximum measured scheduling / cold connection / local write-drain times in ms were Windows cold 69.24 / 83.35 / 0.85, Docker cold 40.49 / 48.82 / 0.52, Windows warm 8.34 / not applicable / 0.35 and Docker warm 6.28 / not applicable / 1.40. Warm connections were established before the batch. Dedicated connections have no client pool wait. The write measurement is not a one-way network measurement, and components overlap; Docker network and Windows scheduling costs cannot be independently apportioned from these observations.
+
+| Actual command | Result |
+|---|---|
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_acceptance.ps1` | Exit 0; all 1,600 requests in the table passed. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_hardening_validation.ps1` | Exit 0; hardened Docker suite 21 passed, one warning; read-only roots, capabilities, no-new-privileges, non-root/zero-effective-capability PID 1, isolated volume recreation, upgrade twice, downgrade, zero business tables, outage and recovery passed. Pool-exhaustion cycles 3018.0/3020.1 ms; stalled-query cycle 3016.0 ms; stalled-DNS cycles 3021.0/3021.9 ms, all with zero checked-out connections afterward. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_extra_validation.ps1` | Exit 0; Windows suite 21 passed, one warning; three focused DNS tests passed; PostgreSQL-stall shutdown 3344.69 ms, ready 503, exit 0 with clean shutdown logs and no unretrieved-future event. Session-only TLS probe verified encrypted `verify-full` success for the correct hostname, rejection of an incorrect hostname, inherited host address and `prefer-standby` fallback. `<session>` is the session-artifact directory defined in the preceding section, not a versioned test. |
+| `.\.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0. |
+| `.\.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0; 9 files. |
+| `.\.venv\Scripts\ruff.exe check apps\backend scripts\f03_acceptance_client.py scripts\f03_acceptance_server.py` | Exit 0. |
+| `.\.venv\Scripts\ruff.exe format --check apps\backend scripts\f03_acceptance_client.py scripts\f03_acceptance_server.py` | Exit 0; 11 files. |
+| `.\.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests` | Exit 0; strict mode from `pyproject.toml`, 7 source files. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| `uv lock --check --offline` | Exit 0. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile --ignore-scripts --offline` | Exit 0; lock up to date. |
+| `docker compose --env-file .env.example config --quiet` | Exit 0. |
+| `git diff --check`; `git diff --check cea82b0b021653409356f9f6404036ff901da5b9^ cea82b0b021653409356f9f6404036ff901da5b9` | Both exit 0 before review documentation edits. |
+| `git check-ignore .env .venv\review-probe node_modules\review-probe .next\review-probe review-probe.log review-probe.tsbuildinfo` | Exit 0; all six examples matched ignore rules. |
+
+### Ordinary-session timeout reproduction
+
+An additional isolated synthetic PostgreSQL container used the same pinned image as Compose and a disposable anonymous volume. With `DATABASE_HOST=127.0.0.1`, its allocated port, synthetic database/user/password, and `PYTHONPATH` pointing to `apps/backend/src`, the following was piped to `.\.venv\Scripts\python.exe -`:
+
+```python
+import time
+from sqlalchemy.exc import DBAPIError
+from core.config import get_settings
+from core.database import create_database_engine
+engine = create_database_engine(get_settings())
+try:
+    with engine.connect() as c:
+        print('ordinary_statement_timeout=' + c.exec_driver_sql('SHOW statement_timeout').scalar_one())
+        start = time.monotonic()
+        try:
+            c.exec_driver_sql('SELECT pg_sleep(3.2)')
+            print('ordinary_sleep=completed')
+        except DBAPIError as e:
+            print(f'ordinary_sleep={type(e.orig).__name__} elapsed_ms={(time.monotonic()-start)*1000:.1f}')
+finally:
+    engine.dispose()
+```
+
+Exit 0; output was `ordinary_statement_timeout=3s` and `ordinary_sleep=QueryCanceled elapsed_ms=3002.2`. This is a demonstrated ordinary-session behavioral limitation, not an acceptance test failure for the six health/migration scenarios. See F03-MED-01 in REVIEW_REPORT. The container was stopped and removed. An initial attempt to decode the timing log as UTF-16 failed; the actual log was UTF-8 and was successfully parsed without rerunning or excluding results.
+
+### Independent secondary HTTPX repeat
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_alt_integration.ps1` exited **2**: one Windows HTTPX cycle exceeded the diagnostic threshold, with zero functional failures. The same run repeated 20 alternative-client cycles successfully, ran Windows and container backend suites successfully, verified the runtime image excluded tests, and exercised isolated migrations and outage recovery. The HTTPX client starts timing at each task's start, not at a shared batch barrier; these are secondary diagnostic results, not a substitute for the primary acceptance measurements above.
+
+| Origin / cycle | Min / median / p95 / p99 / max (ms) | Over 3750 ms | Pre-send median / max (ms) | Matched server max (ms) |
+|---|---|---:|---|---:|
+| Windows 1 | 3128.73 / 3325.04 / 3411.74 / 3490.47 / 3490.47 | 0 | 1334.83 / 2355.17 | 3001.66 |
+| Windows 2 | 3121.08 / 3223.25 / 3342.16 / 3411.82 / 3411.82 | 0 | 1255.73 / 2129.46 | 3001.50 |
+| Windows 3 | 3180.84 / 3333.61 / 3507.92 / 3625.75 / 3625.75 | 0 | 1361.23 / 2650.09 | 3001.12 |
+| Windows 4 | 3605.44 / 4223.39 / 9790.14 / 9882.45 / 9882.45 | 74 | 2969.46 / 8357.28 | 3002.18 |
+| Windows 5 | 3170.99 / 3391.99 / 3637.17 / 3730.52 / 3730.52 | 0 | 1655.30 / 2972.29 | 3000.23 |
+| Docker 1 | 3050.14 / 3127.34 / 3188.48 / 3249.55 / 3249.55 | 0 | 616.39 / 968.41 | 3002.07 |
+| Docker 2 | 3056.03 / 3132.48 / 3191.33 / 3251.17 / 3251.17 | 0 | 663.88 / 1112.87 | 3001.48 |
+| Docker 3 | 3032.17 / 3106.93 / 3166.67 / 3207.79 / 3207.79 | 0 | 593.22 / 949.13 | 3000.39 |
+| Docker 4 | 3041.25 / 3111.40 / 3155.12 / 3176.40 / 3176.40 | 0 | 573.55 / 871.12 | 3001.56 |
+| Docker 5 | 3050.24 / 3126.47 / 3185.62 / 3250.72 / 3250.72 | 0 | 657.47 / 1053.41 | 3002.31 |
+
+Pre-send includes client scheduling and connection-pool assignment and cannot apportion those costs separately. Results support substantial client-side delay in the failed Windows cycle but do not prove the separate contribution of HTTPX, Windows scheduling or Docker networking. The five Docker cycles had no requests above the limit. Previous failed results above are retained.
+
+In the same integration run three forced DNS-stall cycles each returned 503, recovered to 200, and ended with zero running resolver children, active checks and checkouts; process thread count remained two. A further shutdown during the DNS stall returned live 200 and ready 503, completed in 3543.82 ms, exited 0 with clean logs and no unretrieved-future event. The existing named volume was present after cleanup. The probe tests simulated failures; arbitrary OS-level termination latency and custom NSS environments remain unverified.
+
+The independent review's overall verdict is **FAIL** due to F03-MED-01, despite all six acceptance scenarios passing. F03 owner approval remains pending.
+
+## M01-F01 through F03 repository audit and corrective validation
+
+Baseline: branch `feature/m01-f03`, HEAD and remote `cea82b0b021653409356f9f6404036ff901da5b9`; the initial worktree contained six prior review-document changes and no untracked source. Those changes were preserved. All current test databases were synthetic isolated containers; the existing development volume was not mounted or modified.
+
+### Red/green and focused regressions
+
+| Actual command or probe | Result |
+|---|---|
+| `.venv\Scripts\python.exe -m pytest apps\backend\tests\test_health.py::test_normal_database_operation_does_not_inherit_readiness_deadline -q -p no:cacheprovider --tb=short` against isolated DB | Before correction: exit **1**, `QueryCanceled` after three seconds on ordinary `SELECT pg_sleep(3.2)`. |
+| Same long-query test plus `test_readiness_statement_timeout_is_local_and_preserves_stricter_settings` | After correction: exit **0**, 4 passed. Ordinary 3.2-second statements completed before and after successful and failed readiness on the same backend PID; transaction-local limits retained stricter 2-second settings and restored 0/2/5-second session settings after reuse. |
+| `python -m pytest apps\backend\tests\test_config_database.py::test_readiness_resolver_preserves_numeric_ipv6 apps\backend\tests\test_config_database.py::test_migration_engine_disposes_after_connection_failure ...` | Initial IPv6 expectation failed: host `::1` produced an empty host address; migration connection-failure test passed. A real IPv6 readiness connection also succeeded before normalization, so the observed issue was a missing explicit numeric `hostaddr`, not a demonstrated connection outage. After normalization both focused tests passed. The migration test was subsequently expanded to cover execution failure too. |
+| Full Windows suite: `.\.venv\Scripts\python.exe -m pytest apps\backend\tests -q -s -p no:cacheprovider` with loopback synthetic DB | Final run after all test adjustments: exit **0**, 35 passed and one Starlette/httpx deprecation warning. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_hardening_validation.ps1` | Final rerun exit **0**, 35 Docker tests passed, one warning. Real pool-exhaustion cycles 3010.3/3007.8 ms, stalled query 3012.4 ms, stalled DNS 3016.8/3016.1 ms; zero checkouts after each. Local Compose web/ready 200, hardening, isolated persistence, upgrade twice, downgrade, zero business tables and outage/recovery passed. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_tls_validation.ps1` | Exit **0** using synthetic certificates and an isolated network: encrypted correct-hostname `verify-full` succeeded; incorrect hostname rejected; inherited hostaddr, `prefer-standby` fallback and multi-address fallback succeeded. |
+| Isolated `psql -h ::1` and a production-image readiness query using `DATABASE_HOST=::1` | Both exit **0** before normalization. The new focused resolver test independently checks explicit numeric hostaddr preservation on Windows and Docker. |
+| Missing settings probe using `Settings(_env_file=None)` after removing synthetic process-local DB variables | Exit **0**; missing name, user and password rejected. Blank, malformed and boundary values are covered by backend tests; invalid DNS hostname returns generic unavailable in the suite. |
+| `docker compose --env-file <session>\f03-missing-password.env -p f03missing config --quiet` | Expected exit **1** naming `POSTGRES_PASSWORD`. Rendered Compose JSON topology assertions exit **0**: DB unexposed/internal, backend and web loopback-only, expected networks and named data volume. |
+| `.venv\Scripts\ruff.exe check apps\backend scripts\f03_acceptance_client.py scripts\f03_acceptance_server.py scripts\f03_tls_probe.py`; corresponding `ruff format --check` | Both exit **0**, 12 Python files formatted. |
+| `.\.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests` | Exit **0**, strict mode, 7 source files. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck`; `npm run check:f01`; `docker compose --env-file .env.example config --quiet` | Each exit **0**. |
+| `uv lock --check --offline`; `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --lockfile-only --frozen-lockfile --ignore-scripts --offline` | Each exit **0**. The project constraint and `uv.lock` were updated with `uv lock --upgrade-package pytest` and `uv sync --locked --group dev` (both exit 0); no global Python installation changed. |
+| `uvx --from pip-audit==2.9.0 pip-audit --path .\.venv\Lib\site-packages --progress-spinner off --desc on` | Initial exit **1**: development pytest 8.4.2, PYSEC-2026-1845, fixed in 9.0.3. After upgrading the project lock to pytest 9.2.0, repeated scan exit **0**, no known vulnerabilities in installed packages. The scanner runs in an isolated uv tool environment; this does not prove all transitive configurations or future advisories are safe. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm audit --offline` | Exit **0**, no known vulnerabilities reported. Despite the flag, a negative control with `--registry http://127.0.0.1:9` failed exit **1** trying the advisory endpoint; this audit requires a reachable registry and must not be described as offline. |
+| Local heuristic scan of 64 tracked/untracked files for common private-key, GitHub, AWS, Slack and Google key patterns | Exit **0**, no matches. This limited pattern scan does not establish absence of other secrets or personal data. |
+
+Failed attempts retained: the initial numeric IPv6 resolver assertion and baseline long-query test failed as above. Strict mypy initially rejected the new resolver helper's overly narrow parameter type (exit 1); using Psycopg's `ConnDict` fixed it. A later mypy run rejected calling `close()` on the session provider's `Iterator` annotation; the test now uses `contextmanager(get_session)`, and its focused test and strict mypy passed. One full Windows suite run exited 1 because a stalled-DNS recovery returned 503; a standalone repeat passed, and the later full suite passed. Source edits overlapped the failed run; the precise cause was not independently established. An offline `uvx pip-audit` attempt failed because the tool was not cached; the pinned tool was then run from an isolated uv environment. A first missing-settings probe accidentally opened an interactive Python process instead of passing stdin; it was stopped, its temporary output removed, and the corrected probe passed. No failure was converted into a pass by changing a timing threshold.
+
+### Approved primary timing run
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_acceptance.ps1` exited **0**. Each row is 80 requests, milliseconds, nearest-rank percentiles. All 1,600 requests returned generic 503 during the pause, zero exceeded 3750 ms, no request errors occurred, peak in-flight check was one, no active checks or checked-out connections remained, and readiness returned 200 after recovery. No unretrieved-future event or cleanup failure was observed.
+
+| Origin / mode / cycle | Min / median / p95 / p99 / maximum (ms) |
+|---|---|
+| Windows cold 1 | 3068.17 / 3091.95 / 3115.26 / 3119.71 / 3119.71 |
+| Windows cold 2 | 3083.03 / 3097.77 / 3113.24 / 3113.43 / 3113.43 |
+| Windows cold 3 | 3059.90 / 3071.27 / 3080.05 / 3081.27 / 3081.27 |
+| Windows cold 4 | 3044.27 / 3051.80 / 3061.28 / 3062.32 / 3062.32 |
+| Windows cold 5 | 3046.09 / 3056.99 / 3065.39 / 3067.16 / 3067.16 |
+| Docker cold 1 | 3036.97 / 3047.72 / 3058.66 / 3060.05 / 3060.05 |
+| Docker cold 2 | 3040.06 / 3050.96 / 3060.81 / 3061.02 / 3061.02 |
+| Docker cold 3 | 3030.29 / 3057.57 / 3073.71 / 3074.56 / 3074.56 |
+| Docker cold 4 | 3041.02 / 3046.34 / 3049.49 / 3049.99 / 3049.99 |
+| Docker cold 5 | 3025.07 / 3027.67 / 3029.78 / 3030.45 / 3030.45 |
+| Windows warm 1 | 3006.14 / 3019.63 / 3026.79 / 3027.06 / 3027.06 |
+| Windows warm 2 | 3004.62 / 3016.95 / 3026.85 / 3030.87 / 3030.87 |
+| Windows warm 3 | 3006.46 / 3016.67 / 3025.98 / 3026.64 / 3026.64 |
+| Windows warm 4 | 3005.42 / 3014.32 / 3022.04 / 3023.47 / 3023.47 |
+| Windows warm 5 | 3003.72 / 3012.19 / 3016.93 / 3019.72 / 3019.72 |
+| Docker warm 1 | 3000.54 / 3004.44 / 3006.47 / 3006.55 / 3006.55 |
+| Docker warm 2 | 3000.75 / 3004.17 / 3006.14 / 3006.32 / 3006.32 |
+| Docker warm 3 | 3001.15 / 3005.01 / 3006.64 / 3006.82 / 3006.82 |
+| Docker warm 4 | 3002.05 / 3005.40 / 3008.79 / 3009.28 / 3009.28 |
+| Docker warm 5 | 3002.35 / 3005.42 / 3008.01 / 3008.16 / 3008.16 |
+
+Maximum scheduling / connection / local write-drain / server / database-check durations (ms) were Windows cold 62.34 / 77.06 / 1.82 / 3019.63 / 3001.77; Docker cold 33.15 / 38.07 / 1.09 / 3028.54 / 3002.94; Windows warm 9.70 / already established / 0.66 / 3008.40 / 3002.77; Docker warm 2.72 / already established / 0.09 / 3001.60 / 3001.21. Dedicated connections have no client pool wait. The write measurement is not a one-way network measurement, components overlap, and OS scheduling means the response guard is not a hard real-time guarantee.
+
+### Secondary HTTPX and DNS-shutdown diagnostics
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_alt_integration.ps1` exited **0**, with zero functional or timing failures. It used the session-only diagnostic client, not the primary acceptance client. Each cycle below contains 80 requests; per-task timing is not batch-release timing. Earlier HTTPX failures remain documented above.
+
+| Origin / cycle | Min / median / p95 / p99 / maximum (ms) | Over 3750 ms | Pre-send median / maximum (ms) | Server maximum (ms) |
+|---|---|---:|---|---:|
+| Windows 1 | 3071.63 / 3212.30 / 3320.77 / 3375.65 / 3375.65 | 0 | 1163.16 / 2072.99 | 3001.79 |
+| Windows 2 | 3097.85 / 3209.37 / 3316.57 / 3379.67 / 3379.67 | 0 | 1190.11 / 1960.98 | 3001.99 |
+| Windows 3 | 3091.16 / 3203.72 / 3298.90 / 3371.79 / 3371.79 | 0 | 993.09 / 1719.54 | 3000.99 |
+| Windows 4 | 3105.38 / 3248.51 / 3374.93 / 3454.31 / 3454.31 | 0 | 1341.18 / 2404.67 | 3001.34 |
+| Windows 5 | 3118.57 / 3234.70 / 3353.74 / 3417.27 / 3417.27 | 0 | 1345.59 / 2318.18 | 3000.51 |
+| Docker 1 | 3033.42 / 3111.05 / 3151.68 / 3184.75 / 3184.75 | 0 | 533.83 / 817.89 | 3000.83 |
+| Docker 2 | 3040.24 / 3114.07 / 3160.00 / 3173.10 / 3173.10 | 0 | 488.08 / 703.93 | 3001.58 |
+| Docker 3 | 3051.10 / 3104.61 / 3155.78 / 3179.66 / 3179.66 | 0 | 449.30 / 676.42 | 3001.46 |
+| Docker 4 | 3039.62 / 3095.76 / 3136.63 / 3150.36 / 3150.36 | 0 | 508.68 / 863.21 | 3000.85 |
+| Docker 5 | 3038.79 / 3103.55 / 3158.07 / 3184.00 / 3184.00 | 0 | 559.78 / 821.70 | 3000.29 |
+
+Pre-send combines client scheduling and pool assignment; it does not separate HTTPX, Windows scheduling and Docker networking costs. In three forced DNS-stall cycles the application returned generic 503 and recovered to 200, with zero running child processes, active checks and checkouts, and unchanged two-thread count. Shutdown during a DNS stall returned live 200 and ready 503, exited 0 in 3580.49 ms with clean logs and no unretrieved-future event. Simulated failures do not establish an OS-level hard real-time guarantee.
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_extra_validation.ps1` exited **0** after the final test adjustment: Windows backend **35 passed**, three additional stalled-DNS repeats each passed, and paused-PostgreSQL shutdown returned 503 and exited 0 in 3333.46 ms with shutdown-complete logs and no unretrieved future. This supplementary script and its debug plugin are session-only; the TLS validation and primary acceptance drivers are repository-controlled. PowerShell's built-in parser reported zero errors for the three repository-controlled F03 PowerShell scripts.
+
+Corrective validation verdict: **PASS — ready for independent review**, subject to the recorded unexplained earlier DNS-recovery failure and other limitations in KNOWN_ISSUES. This is not independent review or owner approval.
+
+### Final F03 commit-gate regression
+
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_hardening_validation.ps1`: exit 0; Docker backend **35 passed, 1 warning in 41.70s**. Two 80-request stalled-DNS cycles completed in 3014.7 ms each with zero checked-out connections. Isolated migrations, container hardening, outage and recovery passed; the existing development volume remained present.
+- `.\.venv\Scripts\python.exe -m pytest apps\backend\tests -q -s -p no:cacheprovider`: exit 0 against a separately created loopback-only temporary PostgreSQL container with synthetic credentials; **35 passed, 1 warning in 67.89s**. Two 80-request stalled-DNS cycles completed in 3032.9 and 3031.4 ms with zero checked-out connections. The temporary container was stopped successfully.
+- Both suites emitted the existing Starlette/httpx deprecation warning. Neither run establishes the cause of the earlier intermittent DNS-recovery failure.
+- A local heuristic scan of the 22 changed files found no common private-key, GitHub, AWS, Slack, Google or JWT token patterns and no non-placeholder literal credential candidates. The scan does not establish absence of other secrets, personal information or confidential data.
+
+These are commit-gate regressions, not a new independent review or owner approval. For the earlier 1,600-request acceptance run and its timing distribution, see the preceding section; it was not rerun at this gate.

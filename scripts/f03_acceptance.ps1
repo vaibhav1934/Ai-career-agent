@@ -11,6 +11,10 @@ $backend = $null
 $paused = $false
 $functionalFailures = 0
 $timingFailures = 0
+$cleanupFailures = 0
+$networkCreated = $false
+$imageBuilt = $false
+$existingVolumePresent = $false
 
 function Wait-Ready($url) {
     for ($retry = 0; $retry -lt 40; $retry++) {
@@ -25,10 +29,14 @@ function Wait-Ready($url) {
 
 try {
     Write-Output "project=$project"
+    docker volume inspect ai-career-agent_postgres_data 2>$null | Out-Null
+    $existingVolumePresent = $LASTEXITCODE -eq 0
     docker build --target production -f apps\backend\Dockerfile -t $image .
     if ($LASTEXITCODE -ne 0) { throw 'runtime image build failed' }
+    $imageBuilt = $true
     docker network create $project | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'isolated network creation failed' }
+    $networkCreated = $true
     $db = docker run --rm -d --name "${project}-db" --network $project --network-alias db `
         --read-only --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add SETGID --cap-add SETUID `
         --security-opt no-new-privileges:true `
@@ -96,15 +104,35 @@ try {
     Write-Output "acceptance_error=$($_.Exception.Message)"
     $functionalFailures++
 } finally {
-    if ($paused -and $db) { docker unpause $db 2>$null | Out-Null }
-    if ($backend) { docker stop -t 5 $backend 2>$null | Out-Null; docker rm $backend 2>$null | Out-Null }
-    if ($db) { docker stop -t 10 $db 2>$null | Out-Null }
-    docker network rm $project 2>$null | Out-Null
-    docker image rm $image 2>$null | Out-Null
-    docker volume inspect ai-career-agent_postgres_data --format '{{.Name}}'
-    Write-Output "existing_volume_inspect_exit=$LASTEXITCODE"
+    if ($paused -and $db) {
+        docker unpause $db 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Output 'cleanup_unpause_failed=true'; $cleanupFailures++ }
+    }
+    if ($backend) {
+        docker stop -t 5 $backend 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Output 'cleanup_backend_stop_failed=true'; $cleanupFailures++ }
+        docker rm $backend 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Output 'cleanup_backend_remove_failed=true'; $cleanupFailures++ }
+    }
+    if ($db) {
+        docker stop -t 10 $db 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Output 'cleanup_db_stop_failed=true'; $cleanupFailures++ }
+    }
+    if ($networkCreated) {
+        docker network rm $project 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Output 'cleanup_network_failed=true'; $cleanupFailures++ }
+    }
+    if ($imageBuilt) {
+        docker image rm $image 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Output 'cleanup_image_failed=true'; $cleanupFailures++ }
+    }
+    if ($existingVolumePresent) {
+        docker volume inspect ai-career-agent_postgres_data --format '{{.Name}}'
+        Write-Output "existing_volume_inspect_exit=$LASTEXITCODE"
+        if ($LASTEXITCODE -ne 0) { $cleanupFailures++ }
+    }
 }
-Write-Output "functional_failures=$functionalFailures timing_failures=$timingFailures"
-if ($functionalFailures -ne 0) { exit 1 }
+Write-Output "functional_failures=$functionalFailures timing_failures=$timingFailures cleanup_failures=$cleanupFailures"
+if ($functionalFailures -ne 0 -or $cleanupFailures -ne 0) { exit 1 }
 if ($timingFailures -ne 0) { exit 2 }
 exit 0

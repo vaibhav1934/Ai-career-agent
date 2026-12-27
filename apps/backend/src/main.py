@@ -29,6 +29,12 @@ class ReadinessCheck:
 
     def _query(self) -> None:
         with readiness_deadline(), self.engine.connect() as connection:
+            connection.exec_driver_sql(
+                "SELECT set_config('statement_timeout', "
+                "CASE WHEN setting::integer = 0 THEN '3000' "
+                "ELSE LEAST(setting::integer, 3000)::text END, true) "
+                "FROM pg_settings WHERE name = 'statement_timeout'"
+            )
             connection.exec_driver_sql("SELECT 1")
 
     @staticmethod

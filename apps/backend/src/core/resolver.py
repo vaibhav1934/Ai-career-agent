@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from ipaddress import ip_address
 from pathlib import Path
 from time import monotonic
 
@@ -79,14 +80,27 @@ def resolve_for_readiness(host: str, port: int, deadline: float) -> tuple[str, s
 def _main() -> None:
     from psycopg._conninfo_attempts import conninfo_attempts
     from psycopg._conninfo_utils import get_param
+    from psycopg.abc import ConnDict
 
     params = json.load(sys.stdin)
     attempts = conninfo_attempts(params)
+
+    def address(attempt: ConnDict) -> str:
+        hostaddr = get_param(attempt, "hostaddr")
+        if hostaddr:
+            return hostaddr
+        host = get_param(attempt, "host") or ""
+        try:
+            ip_address(host)
+        except ValueError:
+            return ""
+        return host
+
     print(
         json.dumps(
             {
                 "hosts": ",".join(get_param(attempt, "host") or "" for attempt in attempts),
-                "addresses": ",".join(get_param(attempt, "hostaddr") or "" for attempt in attempts),
+                "addresses": ",".join(address(attempt) for attempt in attempts),
             }
         )
     )

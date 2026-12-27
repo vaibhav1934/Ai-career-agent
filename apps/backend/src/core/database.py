@@ -80,7 +80,6 @@ def create_database_engine(settings: Settings) -> Engine:
                 user=database.user,
                 password=database.password.get_secret_value(),
                 connect_timeout=database.connect_timeout_seconds,
-                options="-c statement_timeout=3000",
             )
         finally:
             _readiness_attempts.reset(token)
