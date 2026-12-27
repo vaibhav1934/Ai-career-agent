@@ -29,6 +29,21 @@ function WaitStatus($url, $expected) {
     throw "Expected status $expected at $url"
 }
 
+function WaitWebContract($url) {
+    for ($i = 0; $i -lt 60; $i++) {
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing $url -TimeoutSec 6
+            $text = [regex]::Replace($response.Content, '<!--.*?-->|<[^>]+>', '')
+            $text = [System.Net.WebUtility]::HtmlDecode($text)
+            if ($response.StatusCode -eq 200 -and $text -match 'Backend readiness:\s*ok') {
+                return
+            }
+        } catch {}
+        Start-Sleep -Milliseconds 500
+    }
+    throw 'Web API-client smoke did not render the typed backend readiness response'
+}
+
 try {
     docker volume inspect ai-career-agent_postgres_data 2>$null | Out-Null
     $existingVolumePresent = $LASTEXITCODE -eq 0
@@ -51,8 +66,8 @@ try {
     Compose up --build -d
     $backendUrl = "http://127.0.0.1:$env:BACKEND_PORT"
     WaitStatus "$backendUrl/health/ready" 200
-    WaitStatus "http://127.0.0.1:$env:WEB_PORT" 200
-    Write-Output 'initial_ready=200 web=200'
+    WaitWebContract "http://127.0.0.1:$env:WEB_PORT"
+    Write-Output 'initial_ready=200 web=200 backend_readiness_contract=ok'
 
     docker build --target test -f apps\backend\Dockerfile -t $testImage .
     if ($LASTEXITCODE -ne 0) { throw 'Backend test image build failed' }

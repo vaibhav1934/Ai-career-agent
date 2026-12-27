@@ -27,3 +27,13 @@ Docker Compose and Local Configuration:
 - Require local DB settings through Compose variable validation; never commit `.env` or real credentials.
 - Bind application ports to loopback; do not publish PostgreSQL.
 - Run all eight F02 acceptance cases from `docs/lld/M01_FOUNDATION.md`, record results and stop for independent review before F03.
+
+## M01-F04 subtask
+OpenAPI Contracts and TypeScript Integration:
+- Keep FastAPI as the sole API contract source; add explicit schemas and documented success/error responses to the existing health routes.
+- Generate canonical OpenAPI JSON and TypeScript types reproducibly; check for stale generated artifacts without modifying them.
+- Add the typed API client under `packages/api-client/` and integrate it with the Next.js app without changing Docker topology or weakening container controls.
+- Add measurable F04 acceptance cases in `docs/lld/M01_FOUNDATION.md`; run contract/schema checks, strict frontend typecheck, backend regressions, Compose/frontend smoke, and the approved F03 primary timing acceptance unchanged.
+- Record actual evidence and limitations; commit and push on `feature/m01-f04` for independent review. Do not merge F04 or begin F05.
+
+Status: implementation and required validation complete; awaiting independent review and owner approval. See `planning/TRACEABILITY.md` and `docs/handover/TEST_REPORT.md`.

@@ -9,8 +9,10 @@ RUN npm install --prefix /opt/pnpm-tool --no-save pnpm@12.31.0
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web/package.json apps/web/package.json
+COPY packages/api-client/package.json packages/api-client/package.json
 RUN /opt/pnpm-tool/node_modules/.bin/pnpm install --frozen-lockfile
 
+COPY packages/api-client/ packages/api-client/
 COPY --chown=node:node apps/web/ apps/web/
 RUN mkdir -p apps/web/.next && chown -R node:node apps/web
 

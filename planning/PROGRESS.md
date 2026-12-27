@@ -6,7 +6,7 @@ Status: closed with owner approval on 28 December 2026; ready for M01-F04.
 
 Approved branch/commit: `feature/m01-f03` at `78a17f96aaed091a27b414af2d0d51da9a72bfb0`. The owner confirmed that independent static code review and available runtime evidence support proceeding. This closure records the owner's confirmation; it does not claim that the external reviewer or this closure task reran the runtime suite. The recorded implementation validation remains in `docs/handover/TEST_REPORT.md`; known residual risks remain in `docs/handover/KNOWN_ISSUES.md`.
 
-Final engineering hardening after `7105ec7a` reduced resolver startup, constrained Psycopg to `<3.4` with override regression tests, and removed Starlette's `TestClient` warning without a new dependency. The F03 changes are ready to merge; F04 begins only from the clean, merged F03 baseline.
+Final engineering hardening after `7105ec7a` reduced resolver startup, constrained Psycopg to `<3.4` with override regression tests, and removed Starlette's `TestClient` warning without a new dependency. F03 closure is complete, and the approved changes were merged to `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`. F04 was started only from that verified clean baseline.
 
 ## M01-F01
 Status: implemented, verified and accepted by the owner before F02 authorization.
@@ -24,7 +24,7 @@ Status: implemented, verified and accepted by the owner before F02 authorization
 - Latest F01 commit: `f49a58876746e0ad9465a7f1fe7643abc4f5dfbf`
 
 ## M01-F02
-Status: implemented, verified and committed; independent review pending before F03.
+Status: implemented, independently reviewed, owner-approved and committed before F03.
 
 - Approved scope: minimal non-business backend and web startup scaffolds; no F03 health endpoints, DB session or migrations.
 - Official PostgreSQL 17.12 Alpine multi-platform manifest verified; pinned digest is recorded in ADR-09 and `compose.yaml`.
@@ -63,14 +63,26 @@ Status: implemented, validated, independently reviewed and owner-approved for cl
 - Container live/ready smoke tests: passed.
 - Isolated Alembic upgrade/downgrade: passed.
 
+F03 closure documentation was committed on `feature/m01-f03` at `655b7f57daba451e5bfb1040d4382f7855f97b8a`; the approved branch was merged to `main` as `ba280084567aa951adee8a6edd47693fe9241fa3`. The F03 branch and merged baseline were verified clean before beginning F04.
+
+## M01-F04
+Status: implementation and required validation complete on `feature/m01-f04`, based on `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`; awaiting independent review and owner approval.
+
+- Scope and measurable acceptance criteria are recorded in `docs/lld/M01_FOUNDATION.md`.
+- FastAPI remains the sole source for route schemas and OpenAPI.
+- Generated outputs: `packages/contracts/openapi.json` and `packages/api-client/src/generated.ts`.
+- All seven F04 acceptance criteria pass; evidence is in TRACEABILITY and TEST_REPORT.
+- Windows and Docker backend suites each passed 50 tests; the approved primary F03 acceptance passed 20 cycles / 1,600 requests without a threshold or cleanup failure.
+- Changes are prepared for commit and push to this feature branch for independent review; F04 is not merged or independently approved here.
+
 ## M01-F03 external corrective review
-Status: corrective review implemented on `feature/m01-f03`; commit e0bc294 is pending further independent review and owner approval.
+Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.
 
 - Confirmed: readiness needed an end-to-end three-second guard, pool timeout and stale/query controls.
 - Confirmed: SQLAlchemy URLs and Alembic configuration required percent-safe handling.
 - Confirmed: database passwords needed masked `SecretStr` handling.
 - Confirmed: one session factory should be reused per engine.
 - Added repeated isolated migration and pool-exhaustion regressions.
-- F03 owner approval remains not granted.
+- At the time of that historical report, F03 owner approval had not yet been granted.
 - Final pool-validation weakness confirmed and corrected: the prior test used a separate SQLite QueuePool engine; it was replaced with a Docker test holding all five connections in the application's `main.engine`.
 - Same-engine pool cycles passed twice: 503 elapsed 3016.9 ms and 3006.1 ms; live remained 200; pool checked-out count returned 0; ready recovered 200.

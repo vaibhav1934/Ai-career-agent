@@ -56,3 +56,17 @@ Migrations are explicit operations. Application startup must not upgrade or down
 | TC-M01-F03-04 | Database connection and readiness execution use a three-second PostgreSQL connection timeout |
 | TC-M01-F03-05 | Alembic upgrades an isolated clean database to the empty F03 baseline revision |
 | TC-M01-F03-06 | Alembic downgrades the isolated database to base and adds no application/business tables |
+
+## F04 OpenAPI contracts and TypeScript integration
+
+F04 uses the FastAPI application as the API contract source of truth. Response models and documented status codes are declared on the existing health routes; a repository-controlled generator writes canonical OpenAPI JSON under `packages/contracts/`. TypeScript types are generated from that file into `packages/api-client/` and a small typed fetch client is reusable by the Next.js app. No business endpoints, database tables, or later-feature behavior are in scope.
+
+| ID | Measurable pass condition |
+|---|---|
+| TC-M01-F04-01 | From a fresh checkout with locked dependencies, the documented generator emits canonical OpenAPI JSON from `app.openapi()` using synthetic, connection-free settings; a second generation has no diff |
+| TC-M01-F04-02 | OpenAPI validation and backend tests confirm `/health/live` success, `/health/ready` success and generic 503 schemas, and actual responses retain their existing status codes and JSON bodies |
+| TC-M01-F04-03 | TypeScript definitions are generated only from the checked-in OpenAPI document; the generated `paths` types include the health routes and the 200/503 responses, with no manually duplicated endpoint schema |
+| TC-M01-F04-04 | The reusable API client is typed against generated `paths`, is consumed by the web app, and passes the strict frontend type check |
+| TC-M01-F04-05 | Contract check commands compare generated OpenAPI and TypeScript output without rewriting files and exit nonzero for deliberately stale temporary outputs; regeneration restores a passing check |
+| TC-M01-F04-06 | Compose config remains valid; an isolated project starts backend and web with the existing container restrictions, web smoke test succeeds, and the existing development PostgreSQL volume is untouched |
+| TC-M01-F04-07 | Windows and Docker backend regression suites pass; the repository-controlled primary F03 readiness acceptance run retains its existing 20-cycle, 1,600-request, 3,750 ms threshold |

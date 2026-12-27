@@ -760,3 +760,51 @@ These validation results apply to the implementation worktree before commit prep
 ## M01-F03 closure evidence boundary
 
 The owner approved F03 closure on 28 December 2026 for `feature/m01-f03` at `78a17f96aaed091a27b414af2d0d51da9a72bfb0`, based on independent static review and the available runtime evidence. The independent review completion is owner-confirmed; the final reviewer artifact is not stored in this repository. The validation tables above are prior implementation runs, not tests rerun during closure. The known limitations remain in KNOWN_ISSUES.
+
+## M01-F04 implementation validation
+
+Validation was run on `feature/m01-f04`, based on the F03 merge `ba280084567aa951adee8a6edd47693fe9241fa3`. The existing development PostgreSQL volume was inspected before and after the isolated test runs and remained present. No business endpoint, table or migration was added.
+
+### OpenAPI and TypeScript contracts
+
+| Command / check | Actual result |
+|---|---|
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:generate` (two consecutive runs) | Both exit 0. OpenAPI SHA-256 was identical across runs: `AA7854BABBD429091ED062849C2849F5215617ED655231ED4891D2EBA857BEF4`; TypeScript SHA-256 was identical: `3D958132E493060971DB4A611478A8A8269A81DF042F25EC73E91BCEA597A65C`. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Exit 0; FastAPI-derived OpenAPI and generated TypeScript matched the checked-in outputs. |
+| Drift negative controls | Stale OpenAPI and stale TypeScript temporary outputs each returned exit 1 without rewriting the stale file; regeneration restored a passing `api:check`. |
+| `$env:PYTHONPATH='apps/backend/src'; ...; uv run --locked pytest apps/backend/tests/test_openapi_contract.py -q` with synthetic DB settings | Exit 0, **1 passed in 4.46 s**. Asserts OpenAPI 3.1.0, `/health/live` 200, `/health/ready` 200/503 and literal `ok`/`unavailable` schemas. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0 (`tsc --noEmit`). |
+| Frozen frontend dependency check | `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile --ignore-scripts`: exit 0; lockfile current. |
+
+FastAPI remains the source of truth. `openapi-typescript` 7.13.0 is pinned as a root development dependency; `openapi-fetch` 0.17.0 is a runtime dependency of `@ai-career-agent/api-client`. Neither is an AI-provider dependency. The API client consumes generated `paths` types, and the web app calls `/health/ready` through that client.
+
+### Backend, Compose and container validation
+
+| Command / environment | Actual result |
+|---|---|
+| Windows: `uv run --locked pytest apps/backend/tests -q`; loopback PostgreSQL 17.12 in a uniquely named container with synthetic credentials and tmpfs data | Exit 0, **50 passed in 50.04 s**. The database container was removed; the pre-existing named development volume was present both before and after. |
+| `.\scripts\f03_hardening_validation.ps1` | Exit 0. Docker backend suite **50 passed in 46.78 s**. The isolated web smoke returned HTTP 200 and rendered `Backend readiness: ok`; backend readiness was 200, then live 200 / ready 503 during DB outage, then ready 200 after recovery. |
+| Same isolated hardening script | Read-only root filesystems, expected dropped/added capabilities, non-root processes, no-new-privileges and writable tmpfs passed for DB/backend/web. A database sentinel survived container recreation; isolated migration upgrade twice and downgrade to base passed; zero business tables remained. `ai-career-agent_postgres_data` was present after cleanup. |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests apps/backend/migrations scripts` and `uv run --locked ruff format --check apps/backend/src apps/backend/tests apps/backend/migrations scripts` | Both exit 0; all 15 files formatted. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` with synthetic DB settings | Exit 0; no issues in 9 source/test files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| `uv lock --check --offline`; `docker compose --env-file .env.example config --quiet`; `git diff --check` | Each exit 0. |
+
+The first run of the newly added web smoke assertion returned a false negative: HTTP 200 and backend readiness 200 were logged, but React's server-rendered HTML inserted a comment boundary between adjacent text nodes, so the assertion's plain substring did not match. The assertion was corrected to strip HTML/comment boundaries and rerun against a fresh isolated Compose project; the complete hardening, tests, migrations and outage/recovery then passed. No production code was changed for this test-harness issue.
+
+### Preserved primary F03 readiness acceptance
+
+`.\scripts\f03_acceptance.ps1` exited 0. It ran the unchanged 20 cycles × 80 requests (1,600 total), split evenly across Windows/Docker clients and cold/warm modes. All returned the expected outage response, with zero request errors, bad responses, requests above 3,750 ms, nonzero cleanup counts, unretrieved-future events, active checks or checked-out connections after recovery.
+
+| Client / mode | Requests | Minimum request ms | Median of five cycle medians ms | Range of per-cycle p95 ms | Range of per-cycle p99 ms | Maximum request ms | Over 3,750 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Windows / cold | 400 | 3,108.06 | 3,153.02 | 3,139.28–3,189.21 | 3,139.75–3,189.38 | 3,189.38 | 0 |
+| Windows / warm | 400 | 3,005.67 | 3,032.37 | 3,047.01–3,081.46 | 3,047.57–3,081.73 | 3,081.73 | 0 |
+| Docker / cold | 400 | 3,035.21 | 3,060.37 | 3,051.92–3,074.82 | 3,052.02–3,075.16 | 3,075.16 | 0 |
+| Docker / warm | 400 | 3,002.46 | 3,015.10 | 3,022.30–3,036.78 | 3,022.82–3,038.77 | 3,038.77 | 0 |
+
+The median and percentile columns summarize the five individual 80-request cycle reports in each group; they are not recomputed from raw pooled request samples. Maximum observed server duration was 3,051.70 ms. All 20 recovery checks returned ready 200 with zero active/checked-out resources. The approved acceptance client was retained unchanged.
+
+### Remaining evidence boundary
+
+F04 acceptance and regression checks pass; this is implementation evidence, not independent review or owner approval. F04 remains open pending both. The existing F03 risks (custom NSS behavior, OS scheduling/CPU starvation, Psycopg private API upgrade constraints, secondary HTTPX timing history, and future production deployment hardening) remain in KNOWN_ISSUES. Current contract drift detection does not enforce backward compatibility against historical published specifications; no such versioning policy is defined in the current F04 requirements.

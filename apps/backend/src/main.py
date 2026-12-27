@@ -2,6 +2,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from core.config import get_settings
 from core.database import (
@@ -13,6 +14,7 @@ from core.database import (
 )
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -20,6 +22,20 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 engine = create_database_engine(settings)
 sessions = session_factory(engine)
+
+
+class HealthOkResponse(BaseModel):
+    """Successful health response."""
+
+    status: Literal["ok"] = Field(description="The service is healthy for this check.")
+
+
+class HealthUnavailableResponse(BaseModel):
+    """Generic readiness failure response."""
+
+    status: Literal["unavailable"] = Field(
+        description="The service is not ready; internal failure details are not exposed."
+    )
 
 
 class ReadinessCheck:
@@ -69,12 +85,21 @@ app = FastAPI(
 )
 
 
-@app.get("/health/live")
-def health_live() -> dict[str, str]:
-    return {"status": "ok"}
+@app.get("/health/live", response_model=HealthOkResponse)
+def health_live() -> HealthOkResponse:
+    return HealthOkResponse(status="ok")
 
 
-@app.get("/health/ready")
+@app.get(
+    "/health/ready",
+    response_model=HealthOkResponse,
+    responses={
+        503: {
+            "model": HealthUnavailableResponse,
+            "description": "PostgreSQL readiness check failed or exceeded its deadline.",
+        }
+    },
+)
 async def health_ready(request: Request) -> JSONResponse:
     try:
         readiness_check: ReadinessCheck = request.app.state.readiness_check

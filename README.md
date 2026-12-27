@@ -2,7 +2,7 @@
 
 The repository contains the approved design baseline and staged foundation implementation. The Source of Truth governs product scope; other documents are subordinate. Never upload credentials or real candidate data.
 
-## Local development (M01-F02 and M01-F03)
+## Local development (M01-F02 through M01-F04)
 
 Requirements: Docker Desktop with Docker Compose, and the pinned Node/pnpm and uv/Python toolchains for host-side checks.
 
@@ -27,9 +27,23 @@ docker compose --env-file .env.example -p ai-career-agent down
 
 F03 exposes `GET /health/live` and `GET /health/ready`. The live endpoint does not query PostgreSQL. The ready endpoint performs `SELECT 1` and returns HTTP 503 with a generic status when PostgreSQL is unavailable.
 
-Concurrent readiness requests share one in-flight database check per backend process. Each request waits at most three seconds. A transaction-local readiness statement timeout preserves any stricter configured timeout and is rolled back before the connection returns to the shared pool; ordinary sessions do not inherit it. A readiness-scoped driver deadline bounds tested stalled PostgreSQL I/O. For a new readiness connection, the backend plans host and `PGHOSTADDR` attempts in-process and resolves only hostnames in a short-lived, standard-library-only child (`apps/backend/src/core/_resolver_child.py`) that is killed and reaped on timeout; numeric addresses and local sockets start no child. Ordinary database connections continue using normal driver resolution. The child receives only a restricted set of OS and resolver environment variables; custom NSS configurations require validation. F03 remains pending independent review and owner approval.
+Concurrent readiness requests share one in-flight database check per backend process. Each request waits at most three seconds. A transaction-local readiness statement timeout preserves any stricter configured timeout and is rolled back before the connection returns to the shared pool; ordinary sessions do not inherit it. A readiness-scoped driver deadline bounds tested stalled PostgreSQL I/O. For a new readiness connection, the backend plans host and `PGHOSTADDR` attempts in-process and resolves only hostnames in a short-lived, standard-library-only child (`apps/backend/src/core/_resolver_child.py`) that is killed and reaped on timeout; numeric addresses and local sockets start no child. Ordinary database connections continue using normal driver resolution. The child receives only a restricted set of OS and resolver environment variables; custom NSS configurations require validation. F03 was owner-approved and merged to `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`; its remaining limitations are documented in `docs/handover/KNOWN_ISSUES.md`.
 
 Psycopg is constrained to `>=3.3.11,<3.4` because the readiness deadline overrides `Connection._connect_attempt` and `Connection.wait`, which have no public equivalent. Before raising that bound, run the full backend suite on Windows and Docker, `scripts\f03_tls_validation.ps1` and `scripts\f03_acceptance.ps1`. The suite includes the Psycopg attempt-planning parity test, connect-attempt apportioning and cleanup, wait-timeout cleanup and pool reuse, and stalled-DNS tests.
+
+## OpenAPI contracts and TypeScript client (M01-F04)
+
+FastAPI remains the single source of truth. `pnpm api:generate` exports canonical OpenAPI JSON to `packages/contracts/openapi.json` using synthetic connection-free database settings, then generates `packages/api-client/src/generated.ts`. Do not edit either generated file by hand. The reusable `@ai-career-agent/api-client` package uses the generated `paths` types and `openapi-fetch`; the Next.js scaffold consumes it through the Compose-internal backend URL.
+
+Run deterministic generation and the non-mutating stale-contract check through the pinned project pnpm:
+
+```powershell
+npm exec --yes --package=pnpm@12.31.0 -- pnpm api:generate
+npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check
+npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck
+```
+
+The generator is a development dependency only; `openapi-fetch` is the API-client package's runtime dependency. Neither introduces an AI provider or changes database infrastructure.
 
 The default backend image contains no tests. Build the separate test stage with `docker build --target test -f apps/backend/Dockerfile -t career-agent-backend-test .`.
 
