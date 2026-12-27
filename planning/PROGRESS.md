@@ -1,10 +1,12 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
-## Current M01-F03 audit and correction
-The previously failed independent review remains historical. The correction scopes the statement timeout to readiness, adds isolation and TLS regressions, hardens migration cleanup, and upgrades an affected development-only pytest version. Test evidence and remaining limitations are in `docs/handover/TEST_REPORT.md` and `REVIEW_REPORT.md`. F03 still requires independent review and owner approval; F04 has not started.
+## M01-F03 closure
+Status: closed with owner approval on 28 December 2026; ready for M01-F04.
 
-Final engineering hardening after `7105ec7a`: faster bounded resolver child, Psycopg `<3.4` constraint with override regression tests, and removal of Starlette's `TestClient` warning without a new dependency. See the final hardening sections of TEST_REPORT and REVIEW_REPORT. F03 remains pending independent review and owner approval.
+Approved branch/commit: `feature/m01-f03` at `78a17f96aaed091a27b414af2d0d51da9a72bfb0`. The owner confirmed that independent static code review and available runtime evidence support proceeding. This closure records the owner's confirmation; it does not claim that the external reviewer or this closure task reran the runtime suite. The recorded implementation validation remains in `docs/handover/TEST_REPORT.md`; known residual risks remain in `docs/handover/KNOWN_ISSUES.md`.
+
+Final engineering hardening after `7105ec7a` reduced resolver startup, constrained Psycopg to `<3.4` with override regression tests, and removed Starlette's `TestClient` warning without a new dependency. The F03 changes are ready to merge; F04 begins only from the clean, merged F03 baseline.
 
 ## M01-F01
 Status: implemented, verified and accepted by the owner before F02 authorization.
@@ -46,7 +48,7 @@ Status: approved by the owner on 27 December 2026 based on the independent revie
 - Subsequent F03 security correction: implemented and tested read-only roots, capability restrictions and no-new-privileges for the existing Compose services. Future production configuration must be independently verified before deployment; see TEST_REPORT.
 
 ## M01-F03
-Status: implemented and tested; independent review pending; owner approval has not yet been granted.
+Status: implemented, validated, independently reviewed and owner-approved for closure on 28 December 2026 at `78a17f96aaed091a27b414af2d0d51da9a72bfb0`. See the closure record above and the evidence boundaries in TRACEABILITY and TEST_REPORT.
 
 - Added validated Pydantic database settings and SQLAlchemy engine/session lifecycle helpers.
 - Added `/health/live` and bounded `/health/ready` endpoints.

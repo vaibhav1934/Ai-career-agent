@@ -756,3 +756,7 @@ Medians ranged 3072.35-3107.78 (Windows cold), 3039.14-3059.54 (Docker cold), 30
 Not rerun: the secondary HTTPX diagnostic (production code was not changed for client scheduling), the dependency advisory scan (no package version changed), and CPU-saturation interference.
 
 These validation results apply to the implementation worktree before commit preparation. Commit preparation changed only the status wording in documentation; no runtime code changed after these tests.
+
+## M01-F03 closure evidence boundary
+
+The owner approved F03 closure on 28 December 2026 for `feature/m01-f03` at `78a17f96aaed091a27b414af2d0d51da9a72bfb0`, based on independent static review and the available runtime evidence. The independent review completion is owner-confirmed; the final reviewer artifact is not stored in this repository. The validation tables above are prior implementation runs, not tests rerun during closure. The known limitations remain in KNOWN_ISSUES.

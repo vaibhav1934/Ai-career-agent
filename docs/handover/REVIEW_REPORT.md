@@ -297,3 +297,11 @@ Scope: open risks from the `7105ec7a` investigation only; no F04 work, merge or 
 | HTTPX diagnostic | Unchanged | Primary acceptance client retained; no production change for client scheduling. |
 
 Remaining risks: Psycopg upgrades beyond 3.3 require the README validation; parent-side planning must stay aligned with libpq/Psycopg (parity test); custom NSS environments and OS-level hard real-time guarantees remain unverified; CPU starvation can still cause false 503s (not retested); the historical DNS failure cause remains unproven.
+
+## M01-F03 owner-approved closure
+
+- **Approved baseline:** `feature/m01-f03` at `78a17f96aaed091a27b414af2d0d51da9a72bfb0`, verified before closure.
+- **Independent static review:** the owner confirmed on 28 December 2026 that independent code review was completed and supports proceeding. No reviewer identity or separate final-commit review artifact was available in this repository, so no unrecorded reviewer comments or additional review actions are asserted here.
+- **Owner decision:** F03 is approved to close and proceed to F04, based on the independent review and available runtime validation evidence.
+- **Runtime evidence boundary:** this closure session did not rerun the F03 acceptance scripts or backend suites. The latest recorded implementation results are six acceptance criteria passed, Windows and Docker backend suites each 49 passed with zero warnings, and 1,600 primary timing requests with zero over 3,750 ms (maximum 3,127.18 ms); detailed commands, contexts and limitations remain in TEST_REPORT.
+- **Disposition:** historical FAIL findings below describe earlier revisions and remain for audit history; they are superseded by their documented corrections and this owner approval. Known technical and production-deployment risks remain open as listed in KNOWN_ISSUES.

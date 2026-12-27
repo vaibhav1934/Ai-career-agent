@@ -44,7 +44,7 @@ Results below reflect the executed commands and reviewed F02 records.
 ## M01-F03 acceptance
 Independent review of `cea82b0b021653409356f9f6404036ff901da5b9` reran all six scenarios successfully. Overall review is **FAIL** due to F03-MED-01: the shared engine applies the readiness statement timeout to ordinary queries; see `docs/handover/REVIEW_REPORT.md`. These scenario passes do not constitute owner approval.
 
-Corrective validation supersedes that defect status, not the historical review: readiness-only transaction-local timeout, stricter-policy preservation and long ordinary queries passed; all 20 approved timing cycles passed, and isolated upgrade/downgrade and outage/recovery passed. See the latest TEST_REPORT for actual results. New independent review and owner approval remain pending.
+Corrective validation superseded the defect status, not the historical review: readiness-only transaction-local timeout, stricter-policy preservation and long ordinary queries passed; all 20 approved timing cycles passed, and isolated upgrade/downgrade and outage/recovery passed. The reports below record those historical implementation results.
 
 The final commit-gate regression repeated both Windows and Docker backend suites: 35 passed on each, including stalled DNS and recovery; see TEST_REPORT for commands, warnings and limitations.
 
@@ -60,6 +60,17 @@ Evidence below applies to commit `7105ec7a50e42447e4dca592ba460a93c3bb8b9c` unle
 | TC-M01-F03-06 | Explicit downgrade reaches base with no business tables | Commit-gate Compose run: downgrade to base succeeded; zero business tables | Passed |
 
 The later pool, single-flight, timing, DNS and independent-client sections are historical records of earlier working trees; their "current" wording refers to the time each was recorded. The final open-risk investigation section applies to `7105ec7a`.
+
+## M01-F03 closure and approval
+
+| Gate | Evidence | Status |
+|---|---|---|
+| Approved branch and commit | Owner-approved F03 branch `feature/m01-f03`, commit `78a17f96aaed091a27b414af2d0d51da9a72bfb0`; branch and SHA were verified before closure. | Verified |
+| Independent static review | Owner confirmed that independent static code review was completed and supports proceeding. This repository does not contain reviewer identity or a separate review artifact for the final commit; this closure does not attribute unrecorded findings or claim a new review was run. | Owner-confirmed |
+| Runtime acceptance evidence | Prior implementation records report six F03 acceptance criteria passed; Windows and Docker backend suites each passed 49 tests with zero warnings; the approved primary timing run completed 1,600 requests with zero over 3,750 ms and a 3,127.18 ms maximum. See `docs/handover/TEST_REPORT.md` for commands, scope, and limitations. These results were not rerun during closure. | Previously reported; not rerun at closure |
+| Owner approval | Owner approved proceeding with F04 on 28 December 2026 based on the independent review and available runtime evidence. | Approved |
+
+Residual compatibility, DNS, CPU-starvation, historical HTTPX diagnostic, and future-production container risks remain documented; approval does not imply those limitations were eliminated. F03 acceptance evidence is historical implementation validation, not a new runtime result from the closure task.
 
 ## F02-LOW-01 container hardening verification
 | Test ID | Acceptance | Evidence | Status |
