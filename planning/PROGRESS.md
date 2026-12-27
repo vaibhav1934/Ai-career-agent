@@ -73,7 +73,7 @@ Status: implementation and required validation complete on `feature/m01-f04`, ba
 - Generated outputs: `packages/contracts/openapi.json` and `packages/api-client/src/generated.ts`.
 - All seven F04 acceptance criteria pass; evidence is in TRACEABILITY and TEST_REPORT.
 - Windows and Docker backend suites each passed 50 tests; the approved primary F03 acceptance passed 20 cycles / 1,600 requests without a threshold or cleanup failure.
-- Changes are prepared for commit and push to this feature branch for independent review; F04 is not merged or independently approved here.
+- Implementation commit `5240e386977a3d0722e42b0b9d76a34715144076` was pushed to `origin/feature/m01-f04`; the branch remains open for independent review. F04 is not merged or independently approved here.
 
 ## M01-F03 external corrective review
 Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.

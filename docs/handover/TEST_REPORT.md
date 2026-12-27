@@ -763,7 +763,7 @@ The owner approved F03 closure on 28 December 2026 for `feature/m01-f03` at `78a
 
 ## M01-F04 implementation validation
 
-Validation was run on `feature/m01-f04`, based on the F03 merge `ba280084567aa951adee8a6edd47693fe9241fa3`. The existing development PostgreSQL volume was inspected before and after the isolated test runs and remained present. No business endpoint, table or migration was added.
+Validation was run on `feature/m01-f04`, implementation commit `5240e386977a3d0722e42b0b9d76a34715144076`, based on the F03 merge `ba280084567aa951adee8a6edd47693fe9241fa3`. The existing development PostgreSQL volume was inspected before and after the isolated test runs and remained present. No business endpoint, table or migration was added.
 
 ### OpenAPI and TypeScript contracts
 

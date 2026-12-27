@@ -36,4 +36,4 @@ OpenAPI Contracts and TypeScript Integration:
 - Add measurable F04 acceptance cases in `docs/lld/M01_FOUNDATION.md`; run contract/schema checks, strict frontend typecheck, backend regressions, Compose/frontend smoke, and the approved F03 primary timing acceptance unchanged.
 - Record actual evidence and limitations; commit and push on `feature/m01-f04` for independent review. Do not merge F04 or begin F05.
 
-Status: implementation and required validation complete; awaiting independent review and owner approval. See `planning/TRACEABILITY.md` and `docs/handover/TEST_REPORT.md`.
+Status: implementation and required validation complete; commit `5240e386977a3d0722e42b0b9d76a34715144076` is pushed to `feature/m01-f04`; awaiting independent review and owner approval. See `planning/TRACEABILITY.md` and `docs/handover/TEST_REPORT.md`.

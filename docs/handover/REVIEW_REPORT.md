@@ -308,7 +308,7 @@ Remaining risks: Psycopg upgrades beyond 3.3 require the README validation; pare
 
 ## M01-F04 implementation handoff
 
-F04 is implemented on `feature/m01-f04` from the owner-approved F03 merge baseline `ba280084567aa951adee8a6edd47693fe9241fa3`. FastAPI remains the single OpenAPI source; the checked-in OpenAPI document and TypeScript path types are deterministic generated outputs, and the web scaffold consumes a typed workspace API client. No business endpoint, table, migration or later-feature behavior was added.
+F04 is implemented on `feature/m01-f04` at pushed commit `5240e386977a3d0722e42b0b9d76a34715144076`, from the owner-approved F03 merge baseline `ba280084567aa951adee8a6edd47693fe9241fa3`. FastAPI remains the single OpenAPI source; the checked-in OpenAPI document and TypeScript path types are deterministic generated outputs, and the web scaffold consumes a typed workspace API client. No business endpoint, table, migration or later-feature behavior was added.
 
 The F04 validation recorded in TEST_REPORT and TRACEABILITY passed: two-pass generation was hash-identical; current and deliberately stale contract checks behaved as expected; the schema test passed; frontend strict typecheck passed; Windows and Docker backend suites each passed 50 tests; isolated Compose startup, web contract smoke, container hardening, migration and outage/recovery checks passed; and the unchanged primary F03 acceptance passed all 1,600 requests under 3,750 ms with zero failures or cleanup leaks.
 

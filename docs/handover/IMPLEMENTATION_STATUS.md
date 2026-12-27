@@ -4,7 +4,7 @@ M01-F01 and M01-F02 are implemented and verified. M01-F02 has owner approval.
 
 M01-F03 is implemented and owner-approved for closure on 28 December 2026 at commit `78a17f96aaed091a27b414af2d0d51da9a72bfb0`; it was merged to `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`. The owner confirmed independent static review and approved proceeding based on that review and recorded runtime evidence. Historical review findings and corrective evidence remain in REVIEW_REPORT and TEST_REPORT; this status update does not claim those runtime checks were rerun during closure.
 
-M01-F04 implementation and required validation are complete on `feature/m01-f04`, based on the clean F03 merge. Scope is deterministic FastAPI OpenAPI export, generated TypeScript types, a reusable `openapi-fetch` client, Next.js integration, drift detection, and the F04 acceptance matrix in the M01 LLD. It introduces no business endpoint, table, AI provider or later-feature behavior. F04 is pending independent review and owner approval; it is not merged.
+M01-F04 implementation and required validation are complete on `feature/m01-f04`, implementation commit `5240e386977a3d0722e42b0b9d76a34715144076`, based on the clean F03 merge. Scope is deterministic FastAPI OpenAPI export, generated TypeScript types, a reusable `openapi-fetch` client, Next.js integration, drift detection, and the F04 acceptance matrix in the M01 LLD. It introduces no business endpoint, table, AI provider or later-feature behavior. The branch is pushed and F04 is pending independent review and owner approval; it is not merged.
 
 F02 implementation commit: `9bb9fa1a2a1f51718a5769a7c3477273508a1546`.
 

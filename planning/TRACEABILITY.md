@@ -76,6 +76,8 @@ Additional F03 regression evidence collected during F04 on `feature/m01-f04`: th
 
 ## M01-F04 OpenAPI and TypeScript integration
 
+Validated implementation revision: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a34715144076`, pushed to `origin`. F04 remains pending independent review and owner approval.
+
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|
 | TC-M01-F04-01 | Deterministic canonical OpenAPI generated from FastAPI with synthetic, connection-free settings | `pnpm api:generate` ran twice. OpenAPI SHA-256 was `AA7854BABBD429091ED062849C2849F5215617ED655231ED4891D2EBA857BEF4` both times; generated TypeScript SHA-256 was `3D958132E493060971DB4A611478A8A8269A81DF042F25EC73E91BCEA597A65C` both times. | Passed |
