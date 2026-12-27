@@ -6,7 +6,9 @@ M01-F03 is implemented and tested. Independent review and owner approval are pen
 
 F02 implementation commit: `9bb9fa1a2a1f51718a5769a7c3477273508a1546`.
 
-F03 implementation is present in the uncommitted worktree. F03 adds health endpoints, SQLAlchemy configuration/session helpers and an empty Alembic baseline only.
+M01-F03 implementation commit: `e0bc2941b3624328ec080244ab224164834f7ef3`. This commit is on `feature/m01-f03` and remains pending independent review and owner approval. Corrective review changes are in the current worktree.
+
+Final pool validation is complete: the application `main.engine` pool was exhausted inside Docker with all five connections held. Live remained 200, ready returned 503 in 3006.1-3016.9 ms, checked-out connections returned to 0, and ready recovered 200 twice.
 
 Implemented:
 - Local Git repository initialization

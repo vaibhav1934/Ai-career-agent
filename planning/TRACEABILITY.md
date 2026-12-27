@@ -47,6 +47,13 @@ Results below reflect the executed commands and reviewed F02 records.
 | TC-M01-F03-01 | Liveness is independent of PostgreSQL | Unit test and container DB-stop probe: live returned `{"status":"ok"}` | Passed |
 | TC-M01-F03-02 | Ready succeeds when PostgreSQL accepts `SELECT 1` | Container readiness probe returned HTTP 200 `{"status":"ok"}` | Passed |
 | TC-M01-F03-03 | Ready fails safely when PostgreSQL is unavailable | Container DB-stop probe returned HTTP 503 `{"status":"unavailable"}` | Passed |
-| TC-M01-F03-04 | Readiness uses a three-second connection timeout | SQLAlchemy engine sets `connect_timeout=3` and `statement_timeout=3000` | Passed |
+| TC-M01-F03-04 | Readiness uses an end-to-end three-second timeout | SQLAlchemy pool timeout and connect/statement timeouts are set to 3 seconds; DB-down 3053 ms, unreachable-host 3008.5 ms, same-engine pool 3006.1-3016.9 ms | Passed |
 | TC-M01-F03-05 | Empty baseline upgrades on a clean isolated database | Isolated DB upgraded to revision `0c7a2f6b1d4e`; no business tables existed | Passed |
 | TC-M01-F03-06 | Explicit downgrade reaches base with no business tables | Isolated DB downgraded to base; Alembic version count was 0 | Passed |
+
+## M01-F03 corrective pool validation
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-POOL-01 | `/health/ready` uses the running application's exhausted engine pool | Docker temp-container test held all five `main.engine` PostgreSQL connections, invoked live and ready through `TestClient`, measured 503 recovery and repeated twice | Passed |
+| TC-M01-F03-POOL-02 | Ready remains bounded under exhaustion and live remains 200 | Cycles measured 3016.9 ms and 3006.1 ms for 503; live returned 200 in both cycles | Passed |
+| TC-M01-F03-POOL-03 | Pool exhaustion has no leak after timed-out checks | Each held connection closed; `pool.checkedout()` returned 0; ready recovered 200 in both cycles | Passed |

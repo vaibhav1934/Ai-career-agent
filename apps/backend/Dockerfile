@@ -15,6 +15,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
 COPY apps/backend/src/ ./apps/backend/src/
+COPY apps/backend/tests/ ./apps/backend/tests/
 COPY apps/backend/alembic.ini apps/backend/alembic.ini
 COPY apps/backend/migrations/ apps/backend/migrations/
 

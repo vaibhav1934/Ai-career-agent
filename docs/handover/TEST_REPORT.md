@@ -60,3 +60,45 @@ The initial env rejection probe used an empty process variable alongside `.env.e
 | Isolated migration downgrade | Backend Alembic `downgrade base`; queried `alembic_version` count | Passed: count 0 |
 | Isolated database cleanup | `dropdb f03_migration_test_final` | Passed |
 | Final container shutdown | `docker compose down` | Passed: containers removed; named volume preserved |
+
+## M01-F03 External Corrective Review
+
+| Test | Command/evidence | Result |
+|---|---|---|
+| Unit suite | `uv run pytest apps/backend/tests -q` | Passed: 10 tests passed before Docker rerun |
+| Pool timeout regression | SQLAlchemy pool with one held connection and a second checkout | Passed: timeout between 2.9 and 3.5 seconds |
+| Database shutdown | Stop DB, request live and ready | Passed: live 181 ms/200; ready 3037 ms/503 |
+| Database recovery | Wait for `pg_isready`, retry ready | Passed: ready 125 ms/200 |
+| Special-character migration | Isolated role/database and synthetic password containing `%@/!` | Upgrade twice, downgrade, upgrade, downgrade: passed |
+
+## Final Corrective Review Validation
+
+| Check | Actual command/result | Exit code |
+|---|---|---|
+| Pytest | `uv run pytest apps/backend/tests -q` | 0, 11 passed |
+| Ruff | `uv run ruff check apps/backend/src apps/backend/tests apps/backend/migrations` | 0 |
+| Mypy | `uv run mypy apps/backend/src apps/backend/tests` | 0 |
+| Frontend | `pnpm --filter career-agent-web typecheck` | 0 |
+| Python lock | `uv lock --check` | 0 |
+| pnpm lock | `pnpm install --frozen-lockfile --ignore-scripts` | 0 |
+| Compose | `docker compose --env-file .env.example -p ai-career-agent config --quiet` | 0 |
+| Diff | `git diff --check` | 0 |
+| Docker shutdown | Live 181 ms/200; ready 3037 ms/503 | 0 |
+| Docker recovery | Ready 125 ms/200 after `pg_isready` | 0 |
+| Docker healthy | Live 94 ms/200; ready 7 ms/200 | 0 |
+| Isolated migrations | Two upgrade cycles and repeated downgrade/upgrade/downgrade; Alembic version count 0 after final downgrade | 0 |
+
+## M01-F03 Final Pool-Exhaustion Validation
+
+| Test | Actual command/evidence | Exit code/result |
+|---|---|---|
+| Same-engine pool test | Temporary Docker container attached to application/database networks; imports `main`; holds `main.engine.pool.size()` PostgreSQL connections; invokes live and ready through `TestClient`; repeats twice | 0, 1 passed |
+| Repeat run | Repeated the same-engine focused pytest test twice across separate Docker runs | 0, 1 passed each |
+| Full Docker backend suite | `uv run --locked --group dev pytest apps/backend/tests -q` inside temporary Docker container with database-network PostgreSQL | 0, 11 passed |
+| Pool cycle 1 | Live 200; ready 503; 3016.9 ms; 5 checked out; close; ready 200; 0 checked out | Passed |
+| Pool cycle 2 | Live 200; ready 503; 3006.1 ms; 5 checked out; close; ready 200; 0 checked out | Passed |
+| Unreachable host | Synthetic `DATABASE_HOST=192.0.2.1`; live 200; ready 503; 3008.5 ms | Passed |
+| Database shutdown | Stop DB; live 200 at 28 ms; ready 503 at 3053 ms | Passed |
+| Database recovery | Wait for `pg_isready`; ready 200 at 209 ms | Passed |
+| Standard migrations | Repeated upgrade/downgrade/upgrade in isolated database; final Alembic version count 0 | 0 |
+| Special-character migrations | Synthetic password containing `%@/!`; repeated upgrade/downgrade/upgrade; version `0c7a2f6b1d4e` | 0 |

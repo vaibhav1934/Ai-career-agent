@@ -54,3 +54,15 @@ Status: implemented and tested; independent review pending; owner approval has n
 - Frontend typecheck: passed.
 - Container live/ready smoke tests: passed.
 - Isolated Alembic upgrade/downgrade: passed.
+
+## M01-F03 external corrective review
+Status: corrective review implemented on `feature/m01-f03`; commit e0bc294 is pending further independent review and owner approval.
+
+- Confirmed: readiness needed an end-to-end three-second guard, pool timeout and stale/query controls.
+- Confirmed: SQLAlchemy URLs and Alembic configuration required percent-safe handling.
+- Confirmed: database passwords needed masked `SecretStr` handling.
+- Confirmed: one session factory should be reused per engine.
+- Added repeated isolated migration and pool-exhaustion regressions.
+- F03 owner approval remains not granted.
+- Final pool-validation weakness confirmed and corrected: the prior test used a separate SQLite QueuePool engine; it was replaced with a Docker test holding all five connections in the application's `main.engine`.
+- Same-engine pool cycles passed twice: 503 elapsed 3016.9 ms and 3006.1 ms; live remained 200; pool checked-out count returned 0; ready recovered 200.

@@ -77,3 +77,56 @@ Outstanding issues:
 - M01-F03 independent review is pending.
 - F02-LOW-01 remains deferred before production deployment.
 - No CI workflow or F04 contract/client work was introduced.
+
+## M01-F03 External Corrective Review
+
+Status: corrective review in progress; commit e0bc294 is pending independent review and owner approval.
+
+Confirmed findings:
+- Readiness timeout needed pool, connection and query controls plus an end-to-end guard.
+- Alembic config must avoid percent interpolation by passing a SQLAlchemy `URL` object directly.
+- Database passwords should be `SecretStr` and URL/validation representations must mask them.
+- Session factories should be reused per engine.
+
+Corrections:
+- Added pool timeout, pool pre-ping, statement timeout and an asyncio three-second readiness guard.
+- Added SecretStr database password handling and SQLAlchemy URL construction.
+- Reused one session factory in the application lifecycle.
+- Added migration, masking and pool-exhaustion regressions.
+
+Final corrective-review verdict: PASS.
+
+Confirmed:
+- Readiness timeout: medium/high severity defect confirmed and corrected with end-to-end, pool, connection and statement timeout controls.
+- Alembic special-character credentials: medium/high severity defect confirmed and corrected with direct SQLAlchemy URL objects.
+- Plain-text password handling: medium/high severity defect confirmed and corrected with SecretStr masking.
+- Session-factory recreation: medium severity defect confirmed and corrected by reuse.
+
+Rejected as a separate finding:
+- No database startup migration was present; startup still explicitly omits migration execution.
+- No business tables or F04 functionality were introduced.
+
+Remaining risk:
+- The async readiness guard protects the HTTP response using a three-second shield; individual SQLAlchemy operations also have PostgreSQL and pool timeout controls.
+- F02-LOW-01 container hardening remains deferred to production.
+
+## M01-F03 Final Pool-Exhaustion Validation
+
+Root cause: the earlier reported PASS exercised a separate SQLite `QueuePool`, not the PostgreSQL engine and pool used by `main.health_ready()`.
+
+Correction:
+- Added a Docker-backed integration test that holds all five connections in `main.engine`, which is the exact engine used by `/health/ready`.
+- Verified live 200 while ready was exhausted.
+- Verified 503 within HTTP-overhead allowance.
+- Closed all held connections and verified `pool.checkedout()` returned 0 and ready recovered 200.
+- Repeated the cycle twice.
+
+Evidence:
+- Cycle 1: live 200, ready 503, 3016.9 ms, checked-out 5, recovery 200, checked-out 0.
+- Cycle 2: live 200, ready 503, 3006.1 ms, checked-out 5, recovery 200, checked-out 0.
+- Full Docker backend suite: 11 passed.
+- Unreachable host: live 200, ready 503, 3008.5 ms.
+- Database shutdown: live 200, ready 503, 3053 ms.
+- Database recovery: ready 200, 209 ms.
+
+Final PASS remains subject to independent review and explicit owner approval.

@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-12-27
 
 """
+
 from collections.abc import Sequence
 
 revision: str = "0c7a2f6b1d4e"

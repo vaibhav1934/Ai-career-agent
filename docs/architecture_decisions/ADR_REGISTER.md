@@ -18,6 +18,8 @@ Status: approved for M01-F03 implementation.
 - Keep migrations explicit and prohibit automatic schema changes during application startup.
 - Return generic readiness failures; never expose database credentials or exception details.
 - Preserve the F02 named volume and isolate migration tests in separate databases.
+- Enforce a three-second end-to-end readiness guard, SQLAlchemy pool timeout, PostgreSQL connection timeout and statement timeout.
+- Use SecretStr for database passwords and SQLAlchemy URL objects for password-safe Alembic/Alembic URL handling.
 
 Consequences: application startup remains independent of schema migration, while readiness accurately reports database connectivity and F03 introduces no business schema.
 
