@@ -1,5 +1,5 @@
 # Requirements traceability
-All pending; test IDs are proposed, not executed.
+Product requirement tests below remain pending; executed M01 foundation tests are recorded separately.
 | Requirement | Epic | Test ID | Acceptance | Code/evidence | Status |
 |---|---|---|---|---|---|
 | R01 | M02 | TC-R01-01 | two-user isolation; no candidate charge | TBD | Pending |
@@ -40,3 +40,90 @@ Results below reflect the executed commands and reviewed F02 records.
 | TC-M01-F02-06 | Ports, named volume, networks and deferred-service inventory match design | Rendered Compose JSON assertions passed | Passed |
 | TC-M01-F02-07 | Local/build artifacts are ignored and diff is whitespace-clean | `git check-ignore` matched `.env`, `.venv`, `node_modules`, `.next`, `*.tsbuildinfo` and logs; final `git diff --check` passed | Passed |
 | TC-M01-F02-08 | Progress and handover contain actual F02 results | Progress, traceability and handover updates reviewed; final diff check passed | Passed |
+
+## M01-F03 acceptance
+Independent review of `cea82b0b021653409356f9f6404036ff901da5b9` reran all six scenarios successfully. Overall review is **FAIL** due to F03-MED-01: the shared engine applies the readiness statement timeout to ordinary queries; see `docs/handover/REVIEW_REPORT.md`. These scenario passes do not constitute owner approval.
+
+Corrective validation superseded the defect status, not the historical review: readiness-only transaction-local timeout, stricter-policy preservation and long ordinary queries passed; all 20 approved timing cycles passed, and isolated upgrade/downgrade and outage/recovery passed. The reports below record those historical implementation results.
+
+The final commit-gate regression repeated both Windows and Docker backend suites: 35 passed on each, including stalled DNS and recovery; see TEST_REPORT for commands, warnings and limitations.
+
+Evidence below applies to commit `7105ec7a50e42447e4dca592ba460a93c3bb8b9c` unless labelled otherwise. The 20-cycle primary timing run was executed on the uncommitted corrective working tree that preceded this commit; the five post-commit primary cycles were executed on a clean extract of the commit itself.
+
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-01 | Liveness is independent of PostgreSQL | `scripts/f03_hardening_validation.ps1` commit-gate run: stopped DB gave live 200; backend suites returned live 200 during simulated stalled DNS | Passed |
+| TC-M01-F03-02 | Ready succeeds when PostgreSQL accepts `SELECT 1` | Commit-gate Compose run: ready 200 initially and after DB restart; backend suites recovered to ready 200 after DNS and pool failures | Passed |
+| TC-M01-F03-03 | Ready fails safely when PostgreSQL is unavailable | Commit-gate Compose run and backend suites returned generic 503 for stopped DB, DNS failure and stalled checks | Passed for tested failures |
+| TC-M01-F03-04 | Readiness uses an end-to-end three-second timeout | Owner-authorized primary driver: 20 cold/warm Windows/Docker cycles, 80 requests each, zero over 3750 ms; maximum 3119.71 ms. Post-commit investigation: five further Windows cold cycles, maximum 3056.33 ms. Secondary HTTPX is diagnostic only: historical Windows cycles exceeded 3750 ms intermittently (see TEST_REPORT); the post-commit run had 0/5 Windows cycles over, maximum 3474.58 ms, with server-side duration at most 3004.44 ms. | Passed using authorized primary method; diagnostic limitation remains |
+| TC-M01-F03-05 | Empty baseline upgrades on a clean isolated database | Commit-gate Compose run: isolated DB upgraded twice to revision `0c7a2f6b1d4e`; zero business tables | Passed |
+| TC-M01-F03-06 | Explicit downgrade reaches base with no business tables | Commit-gate Compose run: downgrade to base succeeded; zero business tables | Passed |
+
+The later pool, single-flight, timing, DNS and independent-client sections are historical records of earlier working trees; their "current" wording refers to the time each was recorded. The final open-risk investigation section applies to `7105ec7a`.
+
+## M01-F03 closure and approval
+
+| Gate | Evidence | Status |
+|---|---|---|
+| Approved branch and commit | Owner-approved F03 branch `feature/m01-f03`, commit `78a17f96aaed091a27b414af2d0d51da9a72bfb0`; branch and SHA were verified before closure. | Verified |
+| Independent static review | Owner confirmed that independent static code review was completed and supports proceeding. This repository does not contain reviewer identity or a separate review artifact for the final commit; this closure does not attribute unrecorded findings or claim a new review was run. | Owner-confirmed |
+| Runtime acceptance evidence | Prior implementation records report six F03 acceptance criteria passed; Windows and Docker backend suites each passed 49 tests with zero warnings; the approved primary timing run completed 1,600 requests with zero over 3,750 ms and a 3,127.18 ms maximum. See `docs/handover/TEST_REPORT.md` for commands, scope, and limitations. These results were not rerun during closure. | Previously reported; not rerun at closure |
+| Owner approval | Owner approved proceeding with F04 on 28 December 2026 based on the independent review and available runtime evidence. | Approved |
+
+Residual compatibility, DNS, CPU-starvation, historical HTTPX diagnostic, and future-production container risks remain documented; approval does not imply those limitations were eliminated. F03 acceptance evidence is historical implementation validation, not a new runtime result from the closure task.
+
+## F02-LOW-01 container hardening verification
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F02-SEC-01 | Restrict existing Compose containers without changing topology or persistent volume | `scripts/f03_hardening_validation.ps1`: read-only roots, dropped capabilities, no-new-privileges and non-root PID 1 with zero effective capabilities for all three services; DB startup permits four named capabilities. | Passed on local Docker Desktop; future production configuration requires separate validation |
+| TC-M01-F02-SEC-02 | Preserve startup, volume recreation, F03 health and migrations | Same isolated harness: web and ready 200, sentinel survived DB recreation, isolated upgrade twice and downgrade to base, no business tables, outage live 200/ready 503 and recovery 200. | Passed |
+| TC-M01-F02-SEC-03 | Retain F03 timing and resolver behavior under hardening | `scripts/f03_acceptance.ps1`: 20 cycles, 1,600 requests, zero above 3750 ms; hardened test-stage backend suite 21 passed, including stalled DNS and shared-pool cleanup. | Passed for tested environments |
+
+## M01-F03 corrective pool validation
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-POOL-01 | `/health/ready` uses the running application's exhausted engine pool | Docker temp-container test held all five `main.engine` PostgreSQL connections, invoked live and ready through `TestClient`, measured 503 recovery and repeated twice | Passed |
+| TC-M01-F03-POOL-02 | Ready remains bounded under exhaustion and live remains 200 | Cycles measured 3016.9 ms and 3006.1 ms for 503; live returned 200 in both cycles | Passed |
+| TC-M01-F03-POOL-03 | Pool exhaustion has no leak after timed-out checks | Historical sequential test observed `pool.checkedout()` return to 0; it did not establish that background work had drained. | Superseded by concurrent validation below |
+
+## M01-F03 single-flight corrective validation
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-CONC-01 | At least 80 concurrent requests and repeated failures do not accumulate database operations | Synthetic test: two cycles, 80 responses each plus 80 additional cancelled callers per cycle; one submission/open connection per cycle and both connections closed. | Passed in test process |
+| TC-M01-F03-CONC-02 | PostgreSQL pool contention remains bounded and recovers | Two 80-request cycles exhaust the actual test-process application engine's five-connection pool; one database check per failure cycle, zero checked out after release, and readiness 200. | Passed in test process |
+| TC-M01-F03-CONC-03 | Running Compose backend remains live and recovers | Two in-network 80-request paused-database cycles returned 503; live 200, recovery 200 in 28.0/26.0 ms; stopped DB also gave live 200 and ready 503, then recovered. | Passed in-network; Windows-host timing attempt failed as recorded in TEST_REPORT |
+| TC-M01-F03-CONC-04 | Late failures are observed without exposing details | Synthetic late failures logged only exception type, closed connections and produced no event-loop exception-handler events; Compose logs had no unretrieved-future event. | Passed for tested failures |
+
+## M01-F03 timing and shutdown investigation
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-TIMING-01 | Locate latency in five 80-request runs from each client location | Current Windows cycles had 76, 16, 67, 66 and 30 requests over 3750 ms; all five Docker cycles met it. Pre-send maximum 5661.29 ms; server maximum 3003.10 ms. Full distributions in TEST_REPORT. | Measured; Windows threshold failed all five cycles |
+| TC-M01-F03-TIMING-02 | Bound background checks and verify recovery | Ten paused-DB cycles: peak one check, one checked-out connection; after unpause, zero active and checked out, readiness 200. | Passed for recoverable pauses |
+| TC-M01-F03-TIMING-03 | Recovery and graceful shutdown with a stalled operation | After the resolver correction, simulated stalled DNS returned generic 503, released its child and checkout, recovered and shut down in 3734.7 ms; paused-DB production-backend shutdown completed in 3201.5 ms. Both exited 0 with shutdown-complete logs. | Passed for tested stalls; OS-level and custom-NSS limits remain |
+| TC-M01-F03-TIMING-04 | Bound and release readiness I/O without changing the application pool | Corrected host and test-stage suites: 14 passed each; real stalled-query regression returned 80 generic 503s, one check and zero checked-out connections. Ten raw-TCP outage cycles recovered after unpause with at most one check. | Passed for tested I/O |
+| TC-M01-F03-DNS-01 | Bound a stalled resolver, release shared-pool resources and recover without a new pool | Owner-approved subprocess integrated with shared pool; 20 backend tests passed on host and in container; two 80-request stalled-DNS cycles per suite, additional three runtime cycles, shutdown and TLS tests passed. | Passed for tested cases; custom-NSS and private-driver-API risks remain |
+
+## M01-F03 independent client investigation
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-TIMING-01 | Locate latency in repeated 80-request runs from both client locations | Twenty non-HTTPX cold/warm Windows/Docker cycles had zero requests over 3750 ms. Five new Windows HTTPX cycles had 43/74/45/27/1 over; all five Docker HTTPX cycles had zero. Full E2E distributions and component timings in TEST_REPORT. | Measured; original Windows HTTPX criterion failed |
+| TC-M01-F03-TIMING-02 | Bound background checks and verify recovery | Twenty alternate-client cycles each submitted and started one check, peak one, with zero active/checkouts after completion and ready 200 after DB restore. | Passed for tested pauses |
+| TC-M01-F03-TIMING-03 | Recovery and graceful shutdown with a stalled operation | Three simulated DNS stall cycles recovered; separate DNS and PostgreSQL stall shutdowns exited 0 in 3694.77/3301.28 ms with shutdown-complete logs. | Passed for tested stalls, not a universal OS guarantee |
+| TC-M01-F03-DNS-01 | Bound stalled DNS and verify cleanup | Corrected tests force a synthetic hostname and assert resolver entry; numeric-IP coverage is separate. Current numeric-host and hostname-host suites and container suite passed 21 tests each; repeated stalled DNS recovered and cleaned up. | Passed for tested cases; compatibility risks remain |
+
+## M01-F03 open-risk investigation at `7105ec7a`
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-RISK-01 | Reproduce the historical DNS-recovery 503 from a clean commit | Clean `git archive` extract, hashes verified after runs: 30/30 focused stalled-DNS runs and 5/5 full suites (35 tests) passed; 70 recovery checks took 1718.1-2617.9 ms (minimum margin 382.1 ms). A partial write to the extract's `resolver.py` during recovery reproduced the historical signature 2/2 (child `SyntaxError`, recovery 503). Identical-byte rewrites 3/3 passed. | Not reproduced from unmodified code; consistent with concurrent-edit test interference; historical run cannot be proven retrospectively |
+| TC-M01-F03-RISK-02 | Compare Windows HTTPX with server timing | Five paired Windows cycles at `7105ec7a`: primary maximum 3056.33 ms; HTTPX maximum 3474.58 ms, zero over 3750 ms; matched server maximum 3011.08 ms; HTTPX pre-send up to 2464.55 ms with no new connections, client CPU 52-78% and loop lag up to 261.84 ms. Historical failing cycles show pre-send up to 8357.28 ms and server maximum 3003.13 ms. | Excess is client-side; HTTPX/client loop components not separately quantified |
+| TC-M01-F03-RISK-03 | Identify test warning source | `starlette/testclient.py:40` warns at import when `httpx2` is absent; reached through `fastapi/testclient.py:1` from `apps/backend/tests/test_health.py:17`. No project code calls a deprecated API. | Identified; test-only dependency deprecation |
+| TC-M01-F03-RISK-04 | Inventory private or undocumented Psycopg use | `resolver.py:81-82` private modules; `database.py:34,43` private `_connect_attempt`; `database.py:45-58` undocumented `Connection.wait` override that calls `close()`. Tests and scripts use none. Lock pins 3.3.11, the latest PyPI release; `pyproject.toml` permits `<4`. | Located; upgrade revalidation required |
+
+## M01-F03 final engineering hardening after `7105ec7a`
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F03-HARD-01 | Reduce resolver startup without weakening bounds | Stdlib-only child; 30/30 instrumented stalled-DNS runs; recovery check maximum 2617.9 to 1646.2 ms, minimum margin 382.1 to 1353.8 ms; child killed/reaped tests pass | Passed |
+| TC-M01-F03-HARD-02 | Preserve Psycopg attempt planning, IPv4/IPv6 and TLS | Parity test vs Psycopg planner (6 cases), numeric IPv4/IPv6/`PGHOSTADDR`/socket no-child tests, mismatched `PGHOSTADDR` rejected; `scripts/f03_tls_validation.ps1` exit 0 | Passed |
+| TC-M01-F03-HARD-03 | Cover retained private overrides | Connect-attempt apportioning and stalled-socket close; wait-timeout server cancellation and pool reuse of a healthy connection; both fail when the override is removed; Psycopg `>=3.3.11,<3.4` | Passed |
+| TC-M01-F03-HARD-04 | Remove Starlette warning without new dependency or suppression | Tests use httpx `ASGITransport`; Windows 49 passed with 0 warnings; Docker 49 passed with 0 warnings | Passed |
+| TC-M01-F03-HARD-05 | Repeat approved outage acceptance after timeout-path change | `scripts/f03_acceptance.ps1`: 1,600 requests, zero over 3750 ms, maximum 3127.18 ms, zero cleanup failures | Passed |

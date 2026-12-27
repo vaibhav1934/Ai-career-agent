@@ -2,4 +2,4 @@
 
 M01-F01 supports M01 foundation and R14 modular/extensible implementation.
 
-No R01-R13 requirement is claimed complete. F01 test IDs are in `planning/TRACEABILITY.md`; statuses remain pending until command evidence is recorded.
+No R01-R13 product requirement is claimed complete. Foundation test IDs, F03 closure approval and recorded evidence are in the canonical [traceability matrix](../../planning/TRACEABILITY.md).

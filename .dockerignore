@@ -16,4 +16,6 @@ __pycache__
 .ruff_cache
 dist
 coverage
+*.tsbuildinfo
+**/*.tsbuildinfo
 *.log

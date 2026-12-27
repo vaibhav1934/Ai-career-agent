@@ -3,6 +3,19 @@ name: ai-career-agent
 services:
   db:
     image: docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
+      - /run/postgresql:rw,nosuid,nodev,noexec,mode=1775
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
@@ -24,6 +37,13 @@ services:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_HOST: db
@@ -45,6 +65,14 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
+      - /workspace/apps/web/.next:rw,nosuid,nodev,noexec,uid=1000,gid=1000,mode=0755
     environment:
       NODE_ENV: development
       NEXT_TELEMETRY_DISABLED: "1"

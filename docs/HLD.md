@@ -20,6 +20,7 @@ M01 toolchain and environment:
 - F02 pins the official PostgreSQL 17.12 Alpine multi-platform image manifest by digest. The database is reachable only from the internal database network and is not published to the host.
 - F02 application ports bind to loopback only. The web and backend share an application network; only the backend also joins the internal database network.
 - F02 database persistence uses a named volume. Only PostgreSQL receives a health check; application HTTP health endpoints are deferred to F03.
+- Local Compose hardening restricts all three service root filesystems and privileges; writable PostgreSQL data and ephemeral runtime paths are explicit. PostgreSQL's official entrypoint retains only its tested startup capabilities. Future production deployment controls require separate verification.
 - M03 public ingestion has no dependency on private candidate profile repositories.
 - M04 gap analysis consumes M02/M03 evidence and job data, then M05 consumes M04 output when producing a truthful draft.
 - F05A review-bundle export uses an explicit allowlist, redaction and secret scanning.

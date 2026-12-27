@@ -42,3 +42,17 @@ Compose requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` with fai
 | TC-M01-F02-06 | Rendered config shows only loopback app port bindings, no DB host port, the named volume and no deferred services |
 | TC-M01-F02-07 | `.env`, `.venv`, `node_modules`, `.next` and log artifacts match ignore rules; `git diff --check` exits 0 |
 | TC-M01-F02-08 | Actual commands/results are recorded in progress, traceability and handover before the F02 commit |
+
+## F03 health and migrations
+F03 integrates FastAPI with PostgreSQL through SQLAlchemy, adds validated database settings and session lifecycle helpers, initializes Alembic, and exposes database-independent liveness and bounded database readiness.
+
+Migrations are explicit operations. Application startup must not upgrade or downgrade the schema.
+
+| ID | Measurable pass condition |
+|---|---|
+| TC-M01-F03-01 | `GET /health/live` returns 200 `{"status":"ok"}` while PostgreSQL is unavailable |
+| TC-M01-F03-02 | `GET /health/ready` returns 200 `{"status":"ok"}` when PostgreSQL accepts `SELECT 1` |
+| TC-M01-F03-03 | `GET /health/ready` returns generic 503 `{"status":"unavailable"}` when PostgreSQL is unavailable, with no credential or stack-trace disclosure |
+| TC-M01-F03-04 | Database connection and readiness execution use a three-second PostgreSQL connection timeout |
+| TC-M01-F03-05 | Alembic upgrades an isolated clean database to the empty F03 baseline revision |
+| TC-M01-F03-06 | Alembic downgrades the isolated database to base and adds no application/business tables |
