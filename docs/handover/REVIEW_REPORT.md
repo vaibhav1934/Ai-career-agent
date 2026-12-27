@@ -80,7 +80,7 @@ Outstanding issues:
 
 ## M01-F03 External Corrective Review
 
-Status: corrective review in progress; commit e0bc294 is pending independent review and owner approval.
+Historical status at that review: commit `e0bc294` was pending independent review and owner approval. Its verdict was superseded by the later pre-merge review.
 
 Confirmed findings:
 - Readiness timeout needed pool, connection and query controls plus an end-to-end guard.
@@ -94,7 +94,7 @@ Corrections:
 - Reused one session factory in the application lifecycle.
 - Added migration, masking and pool-exhaustion regressions.
 
-Final corrective-review verdict: PASS.
+Historical corrective-review verdict: PASS, superseded by the failed pre-merge review below.
 
 Confirmed:
 - Readiness timeout: medium/high severity defect confirmed and corrected with end-to-end, pool, connection and statement timeout controls.
@@ -129,4 +129,75 @@ Evidence:
 - Database shutdown: live 200, ready 503, 3053 ms.
 - Database recovery: ready 200, 209 ms.
 
-Final PASS remains subject to independent review and explicit owner approval.
+The earlier PASS was superseded by the failed pre-merge review of `9d18be5`: sequential pool checks did not test executor backlog or concurrent recovery.
+
+## M01-F03 single-flight corrective implementation
+
+- Baseline: `9d18be5e066b8fd5ebf9898536237f6125a0d00b`; corrections are uncommitted on `feature/m01-f03`.
+- Root cause: each readiness request submitted a shielded executor operation; timed-out operations remained running or queued and late failures were unobserved.
+- Correction: each application process shares at most one submitted in-flight check among readiness callers. The three-second deadline applies to each response; a completed check is replaced on the next request. Completion observes exceptions and unexpected errors are logged by type only. The connection context closes when the operation completes.
+- Trade-offs: the bound is per process, not deployment-wide. A driver/network operation that never returns occupies the single slot, delays readiness recovery and can delay executor shutdown; Python cannot safely cancel a running blocking thread. Liveness remains independent. The tests do not establish an upper bound on driver-thread duration in a network blackhole.
+- Image: production excludes tests; an explicitly selected test stage contains test dependencies and fixtures.
+- Changed files: `README.md`, `apps/backend/Dockerfile`, `apps/backend/src/main.py`, `apps/backend/tests/test_health.py`, `docs/handover/IMPLEMENTATION_STATUS.md`, `docs/handover/KNOWN_ISSUES.md`, `docs/handover/PROJECT_CONTEXT.md`, `docs/handover/REVIEW_REPORT.md`, `docs/handover/TEST_REPORT.md`, and `planning/TRACEABILITY.md`.
+- Validation and actual command results are recorded in TEST_REPORT and TRACEABILITY. Two in-network HTTP stress cycles passed. A Windows-host 80-request timing attempt exceeded the 3750 ms test threshold; do not treat it as a pass or as proof of the source of the overhead.
+- The previous recommendation was FAIL pending investigation of the Windows-host timing result; see the subsequent investigation below.
+
+## M01-F03 readiness timing and shutdown investigation
+
+- The 80-request HTTPX timing excess was predominantly client-side, before request headers were sent. Instrumented server request durations were 2999.65-3002.69 ms; warm raw-TCP controls were 3007-3019 ms maximum. The measured residual also includes client/OS scheduling and cannot isolate pure Docker network latency.
+- Independent local-only HTTPX profiling attributed 2.865 s of a 3.621 s profiled run to cumulative httpcore pool assignment, without Docker or PostgreSQL. Profiling adds overhead and is not a production latency measurement.
+- A separate application defect was confirmed: a stalled single-flight operation prevents readiness recovery even when the DB is healthy, and a real paused DB caused the instrumented container to need SIGKILL after its five-second stop grace period. Connection, pool and server-side statement timeouts do not bound this read stall.
+- At this point no further application correction had been made. The subsequent correction and its remaining limitation are recorded below.
+
+## M01-F03 readiness I/O correction and residual risk
+
+- The owner selected the shared-pool approach. A readiness-scoped Psycopg deadline bounds the driver's `wait()` calls and closes a connection on an operational error. Normal session operations do not inherit that deadline. Single-flight continues to limit work to one submitted check per process; the HTTP timeout and generic 503 remain unchanged.
+- In the tested paused-PostgreSQL scenario, 80 concurrent requests returned 503, the driver check ended around three seconds, the checkout was released, and readiness recovered after unpause. A production Compose backend shut down cleanly in 2893.6 ms during the pause; Uvicorn logged shutdown completion and exited 143 on SIGTERM.
+- The deadline is not a universal thread cancellation mechanism. Psycopg performs synchronous DNS resolution outside `Connection.wait()`. An instrumented DNS lookup held indefinitely while the real database was healthy left one check active and one connection checked out after two 503 responses, and the container was killed after its five-second shutdown grace period (exit 137). This is a confirmed residual high-severity limitation of the current design; an actual indefinitely hung system resolver was not observed.
+- Raw TCP controls met the unchanged 3750 ms limit. In post-correction HTTPX repeats, one of five Windows cycles still exceeded it (25/80 requests, max 6612.93 ms); the other four Windows and all five Docker cycles did not. Their dominant pre-send client delay and local-only pool-assignment profile are documented in TEST_REPORT. Do not conflate client and server latency or treat different clients as identical tests.
+- Current files and validation evidence are in TEST_REPORT and TRACEABILITY. Final recommendation: **FAIL** pending a reviewed solution for the stalled-resolver risk and resolution of the original client timing criterion. F03 is not owner-approved.
+
+## M01-F03 bounded DNS investigation — owner decision required
+
+Historical decision point: the owner subsequently approved the resolver subprocess approach, not F03 itself.
+
+- The installed Psycopg 3.3.11 synchronous connection path calls `socket.getaddrinfo()` before its timed connection attempts. The asynchronous resolver also calls `asyncio`'s executor-backed `getaddrinfo()`, so cancelling its future alone does not stop a blocked resolver thread. A switch to a separate asynchronous pool would also violate the required shared-pool constraint.
+- A session-only experiment demonstrated that an independently spawned Python process executing a simulated indefinitely blocked resolver can be killed and reaped, and that a subsequent process can resolve `localhost` on Windows and inside a container. This was not an application integration, real DNS outage, TLS verification test, or evidence that all OS-level process termination is instantaneous.
+- A potential design is a short-lived resolver process per single-flight connection attempt, passing resolved addresses back to the existing pool while retaining the original hostname for authentication and TLS. It would add subprocess lifecycle and interprocess communication to the runtime. Safe support still requires proving DNS/NSS behavior, multiple addresses, timeout budgeting, child cleanup, least-privilege environment handling and certificate hostname verification. Psycopg's existing connect path retries resolved addresses with a timeout per attempt, so merely resolving in a process does not establish a total connection deadline.
+- Alternatives: a custom asynchronous DNS client may bypass OS hostname-resolution rules and add a dependency; caching or pinning addresses can become stale and change routing or security semantics; a separate pool or worker redesign conflicts with the current constraint. Simply cancelling a future is insufficient.
+- No application code was changed in this investigation. This process-isolation design is a material runtime change and has not been approved or validated as a complete solution. Owner approval is requested before implementing it. Until then the stalled-resolver risk and inconsistent HTTPX timing remain open; recommendation **FAIL**, F03 not owner-approved.
+
+## M01-F03 owner-approved DNS correction and final validation
+
+- The owner approved a short-lived DNS resolver subprocess. The existing SQLAlchemy engine, pool and per-process single-flight check remain in use. The subprocess performs the installed Psycopg system hostname resolution without database credentials and is killed and reaped on timeout. Resolved addresses are passed with the original hostnames to preserve libpq identity checks. Ordinary database connections do not use this subprocess.
+- The remaining deadline is apportioned among multiple connection attempts to allow fallback without extending the total budget. This can fail an individual slow address earlier than three seconds; normal non-readiness connections are unchanged. The implementation uses Psycopg private internals and a resolver environment allowlist, so dependency upgrades and custom NSS environments require review.
+- In isolated tests, nonexistent, delayed and deliberately stalled resolver paths returned the expected safe results, released the actual pool slot and recovered. Repeated stall cycles maintained three application threads and zero live resolver children after each failure. A synthetic TLS `verify-full` test accepted the correct hostname, rejected an incorrect hostname, and passed inherited `PGHOSTADDR` and `prefer-standby` fallback cases.
+- Simulated stalled-DNS shutdown completed without forced termination in 3734.7 ms; production-backend shutdown during a paused PostgreSQL connection completed in 3201.5 ms. Test logs showed no unretrieved-future event. These are tested scenarios, not a universal OS-level hard real-time guarantee.
+- Final strict HTTPX 80-request outage tests: **all five Windows cycles failed** the unchanged 3750 ms threshold; 76, 16, 67, 66 and 30 requests respectively exceeded it. All five Docker cycles met the threshold. Server handling peaked at 3003.10 ms, while Windows pre-send delay peaked at 5661.29 ms. The full distributions, earlier failed harnesses, quality checks and migration evidence are in TEST_REPORT.
+- Final recommendation: **FAIL** due to the Windows client timing criterion. Independent review and explicit F03 owner approval remain pending; approval of the subprocess design is not approval of F03.
+
+## M01-F03 independent non-HTTPX investigation
+
+- Baseline: `feature/m01-f03` at `9d18be5`; existing application and test corrections remain uncommitted. This investigation changes handover and traceability documentation only; session-only measurement scripts are not production code.
+- **High — unresolved timing criterion:** five new Windows HTTPX 80-request cycles each failed the unchanged 3750 ms limit, with 43/74/45/27/1 requests over it and maximum 7216.84 ms. All five matching Docker HTTPX cycles passed. Pre-send delay reached 5814.63 ms, while matched server processing peaked at 3003.13 ms. This repeats rather than erases the prior failures.
+- Independent standard-library TCP client: five Windows and five Docker cycles each for cold and pre-established connections, 80 requests per cycle, all returned generic 503 below the unchanged limit. Maxima were Windows cold 3072.27 ms, Windows warm 3013.68 ms, Docker cold 3042.75 ms and Docker warm 3013.25 ms. Each cycle used one submitted and active database check at peak, released its checkout, remained live and recovered. Its dedicated connections have no client pool, so it is a useful control, not a substitute pass for HTTPX.
+- Fresh instrumented HTTPX runs observed hundreds of repeated httpcore pool assignment attempts and substantial synchronous assignment time. Combined with the matched non-HTTPX control, this supports client-side pool churn and Windows scheduling as major contributors; the exact division between those factors and all sources of Docker networking delay remains unquantified. No new production defect was established and no production code was changed.
+- **Medium — DNS regression test portability:** with a legitimate numeric `DATABASE_HOST`, the slow/stalled-DNS tests patch `getaddrinfo` even though Psycopg intentionally skips DNS for IP literals. A host suite returned 18 passed/2 failed; three focused stalled-DNS repeats also failed with 80 healthy 200 responses and a successfully exited child. A preceding numeric-host run returned 19 passed/1 failed: process startup can satisfy the slow test's elapsed-time assertion without exercising DNS. With a resolvable `localhost` hostname, the full host suite passed 20 tests and the focused test passed three times. The tests remain unmodified and the numeric-host test weakness remains open.
+- Current container suite passed 20 tests; isolated migrations, TLS hostname verification, shutdown, recovery, lint, formatting, strict mypy, frontend typecheck and lock checks passed as detailed in TEST_REPORT. A first harness attempt also failed because it attached published test ports only to an internal Docker network; this was corrected in the session harness and recorded.
+- Verdict remains **FAIL**: the original HTTPX threshold still fails and DNS test portability is unresolved. The separate subprocess design approval is not F03 approval. Independent review and explicit owner approval remain pending; no commit, push, merge, or F04 work occurred.
+
+## M01-F03 final corrective validation
+
+- DNS test defect confirmed: Psycopg bypasses DNS for numeric IPs; the old injection could fail to run or accidentally pass from process startup latency. Tests now force a synthetic hostname and verify resolver entry, and test numeric IPs separately. No production code was changed in this validation.
+- The owner authorized the non-HTTPX primary timing driver without changing 3750 ms, the three-second server guard, or 80-request concurrency. The repository-controlled harness passed all 20 Windows/Docker cold/warm cycles (1,600 requests, maximum 3071.75 ms); the historical and current HTTPX failures are retained in TEST_REPORT. HTTPX pool churn and scheduling are supported contributors, not a fully apportioned root cause.
+- The same application engine and pool, single-flight mechanism, liveness independence, generic 503, resolver termination and TLS hostname verification were exercised. Tests showed recovery and no remaining children, active checks or checked-out connections in the simulated failures. The resolver uses private Psycopg internals; upgrades and custom NSS environments require revalidation.
+- All six F03 acceptance scenarios passed with the authorized method; actual commands, timings and limitations are in TEST_REPORT and TRACEABILITY. This is implementation validation, not independent review or owner approval.
+- **Closure/push verdict: FAIL.** F02-LOW-01 remains an unresolved security hardening issue, expressly deferred until before production; the current instruction prohibits commit or push while any security issue remains unresolved. It was not silently waived or expanded into this F03 task. No commit, push, merge or F04 work occurred.
+
+## F02-LOW-01 correction during F03
+
+- The previous closure block above is superseded for the existing local Compose configuration. The finding concerned missing explicit read-only root filesystems, capability dropping and no-new-privileges. These controls limit post-compromise modification and privilege escalation; no direct exploit was demonstrated. It was classified LOW; the available record does not state the severity rationale. The loopback-only, internal-DB, non-root development context reduces exposure but does not imply production exposure would be harmless.
+- Compose now applies those restrictions to DB, backend and web. PostgreSQL's official root-starting entrypoint needs `CHOWN`, `DAC_OVERRIDE`, `SETGID` and `SETUID`; tested steady-state PID 1 for every service is non-root with zero effective capabilities. The database data volume and explicit ephemeral writable mounts remain available.
+- The web development process originally failed on read-only `tsconfig.json` and `AGENTS.md` writes. Next's required TypeScript defaults were applied and automatic agent-file generation disabled; `.next` is a disposable writable cache. Initial failures and subsequent passing checks are recorded in TEST_REPORT. The container rebuilds that cache after recreation.
+- Hardened Docker and Windows tests passed 21 each, and 20 primary timing cycles passed. Isolated volume recreation, migrations, outage/recovery, TLS hostname verification and PostgreSQL-stall shutdown also passed. No readiness implementation change was made. Existing named-volume existence was verified; no byte-for-byte data comparison was performed.
+- The existing local finding is corrected, not a blanket production-security approval: production infrastructure is not defined and must verify its own controls, TLS, backups and secrets. F03 independent review and owner approval remain pending.

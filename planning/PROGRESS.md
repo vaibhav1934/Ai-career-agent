@@ -38,6 +38,7 @@ Status: approved by the owner on 27 December 2026 based on the independent revie
 - Deferred task: F02-LOW-01 container security hardening.
 - Scope: add production/deployment read-only root filesystems, dropped Linux capabilities and explicit security options.
 - Gate: address and test before production deployment.
+- Subsequent F03 security correction: implemented and tested read-only roots, capability restrictions and no-new-privileges for the existing Compose services. Future production configuration must be independently verified before deployment; see TEST_REPORT.
 
 ## M01-F03
 Status: implemented and tested; independent review pending; owner approval has not yet been granted.

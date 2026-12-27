@@ -1,6 +1,13 @@
+import socket
+import subprocess
+import sys
+import time
+
 import pytest
 from core.config import DatabaseSettings, Settings
 from core.database import create_database_engine, get_session, session_factory
+from core.resolver import resolve_for_readiness
+from psycopg import OperationalError
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
@@ -106,3 +113,69 @@ def test_get_session_reuses_supplied_factory() -> None:
 
     session.close()
     engine.dispose()
+
+
+def test_readiness_resolver_preserves_hostname_and_system_addresses() -> None:
+    hosts, addresses = resolve_for_readiness("localhost", 5432, time.monotonic() + 3)
+    expected = [
+        item[4][0]
+        for item in socket.getaddrinfo(
+            "localhost", 5432, proto=socket.IPPROTO_TCP, type=socket.SOCK_STREAM
+        )
+    ]
+    assert addresses.split(",") == expected
+    assert hosts.split(",") == ["localhost"] * len(expected)
+
+
+def test_readiness_resolver_preserves_numeric_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PGHOSTADDR", raising=False)
+    address = socket.getaddrinfo("localhost", 5432, family=socket.AF_INET, type=socket.SOCK_STREAM)[
+        0
+    ][4][0]
+    assert isinstance(address, str)
+    hosts, addresses = resolve_for_readiness(address, 5432, time.monotonic() + 3)
+    assert hosts == address
+    assert addresses == address
+
+
+def test_readiness_resolver_preserves_inherited_hostaddr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PGHOSTADDR", "192.0.2.1")
+    hosts, addresses = resolve_for_readiness("synthetic.invalid", 5432, time.monotonic() + 3)
+    assert hosts == "synthetic.invalid"
+    assert addresses == "192.0.2.1"
+
+
+def test_readiness_resolver_kills_timed_out_child(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original_popen = subprocess.Popen
+    processes: list[subprocess.Popen[str]] = []
+    monkeypatch.setenv("DATABASE_PASSWORD", "synthetic-private-value")
+    monkeypatch.setenv("SYNTHETIC_API_KEY", "synthetic-private-value")
+
+    def stalled_popen(*_args: object, **kwargs: object) -> subprocess.Popen[str]:
+        environment = kwargs["env"]
+        assert isinstance(environment, dict)
+        assert "DATABASE_PASSWORD" not in environment
+        assert "SYNTHETIC_API_KEY" not in environment
+        process = original_popen(
+            [sys.executable, "-I", "-c", "import time; time.sleep(60)"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            env=environment,
+            close_fds=True,
+        )
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr("core.resolver.subprocess.Popen", stalled_popen)
+    started = time.monotonic()
+    with pytest.raises(OperationalError, match="deadline exceeded"):
+        resolve_for_readiness("localhost", 5432, started + 0.5)
+    assert time.monotonic() - started < 2
+    assert len(processes) == 1
+    assert processes[0].poll() is not None

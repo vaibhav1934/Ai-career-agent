@@ -1,26 +1,58 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from core.config import get_settings
 from core.database import (
+    READINESS_TIMEOUT_SECONDS,
     create_database_engine,
     dispose_database_engine,
+    readiness_deadline,
     session_factory,
 )
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 engine = create_database_engine(settings)
 sessions = session_factory(engine)
 
 
+class ReadinessCheck:
+    def __init__(self, database_engine: Engine) -> None:
+        self.engine = database_engine
+        self.pending: asyncio.Future[None] | None = None
+
+    def _query(self) -> None:
+        with readiness_deadline(), self.engine.connect() as connection:
+            connection.exec_driver_sql("SELECT 1")
+
+    @staticmethod
+    def _observe_result(future: asyncio.Future[None]) -> None:
+        if not future.cancelled():
+            error = future.exception()
+            if error is not None and not isinstance(error, SQLAlchemyError):
+                logger.error("Unexpected readiness check error: %s", type(error).__name__)
+
+    def get(self) -> asyncio.Future[None]:
+        # Requests on this event loop share the same in-flight database operation.
+        if self.pending is None or self.pending.done():
+            self.pending = asyncio.get_running_loop().run_in_executor(None, self._query)
+            self.pending.add_done_callback(self._observe_result)
+        return self.pending
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    yield
-    dispose_database_engine(engine)
+    app.state.readiness_check = ReadinessCheck(engine)
+    try:
+        yield
+    finally:
+        dispose_database_engine(engine)
 
 
 app = FastAPI(
@@ -37,15 +69,15 @@ def health_live() -> dict[str, str]:
 
 
 @app.get("/health/ready")
-async def health_ready() -> JSONResponse:
-    def check_database() -> None:
-        with engine.connect() as connection:
-            connection.exec_driver_sql("SELECT 1")
-
+async def health_ready(request: Request) -> JSONResponse:
     try:
-        loop = asyncio.get_running_loop()
-        check = loop.run_in_executor(None, check_database)
-        await asyncio.wait_for(asyncio.shield(check), timeout=3.0)
+        readiness_check: ReadinessCheck = request.app.state.readiness_check
+        await asyncio.wait_for(
+            asyncio.shield(readiness_check.get()), timeout=READINESS_TIMEOUT_SECONDS
+        )
         return JSONResponse(status_code=200, content={"status": "ok"})
     except (SQLAlchemyError, TimeoutError):
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    except Exception as error:  # noqa: BLE001 - prevent exception details reaching HTTP or logs
+        logger.error("Unexpected readiness request error: %s", type(error).__name__)
         return JSONResponse(status_code=503, content={"status": "unavailable"})

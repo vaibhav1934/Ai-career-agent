@@ -2,7 +2,7 @@
 
 The repository contains the approved design baseline and staged foundation implementation. The Source of Truth governs product scope; other documents are subordinate. Never upload credentials or real candidate data.
 
-## Local development (M01-F02)
+## Local development (M01-F02 and M01-F03)
 
 Requirements: Docker Desktop with Docker Compose, and the pinned Node/pnpm and uv/Python toolchains for host-side checks.
 
@@ -11,7 +11,7 @@ Requirements: Docker Desktop with Docker Compose, and the pinned Node/pnpm and u
 3. Open the web app at `http://localhost:3000`. The backend listens at `http://localhost:8000`; database port 5432 is not published to the host.
 4. Stop containers with `docker compose down`. This preserves the named PostgreSQL data volume.
 
-F02 provides minimal service bootstraps only. Health endpoints, database session wiring and migrations are deferred to F03. PostgreSQL data is local development data; never use production credentials.
+F02 provides the service bootstraps. F03 adds health endpoints, database session wiring and explicit migrations. PostgreSQL data is local development data; never use production credentials.
 
 ## Local database migrations (M01-F03)
 
@@ -25,4 +25,12 @@ docker compose --env-file .env.example -p ai-career-agent exec -T backend sh -c 
 docker compose --env-file .env.example -p ai-career-agent down
 ```
 
-F03 exposes `GET /health/live` and `GET /health/ready`. The live endpoint does not query PostgreSQL. The ready endpoint performs a bounded `SELECT 1` and returns HTTP 503 with a generic status when PostgreSQL is unavailable.
+F03 exposes `GET /health/live` and `GET /health/ready`. The live endpoint does not query PostgreSQL. The ready endpoint performs `SELECT 1` and returns HTTP 503 with a generic status when PostgreSQL is unavailable.
+
+Concurrent readiness requests share one in-flight database check per backend process. Each request waits at most three seconds. A readiness-scoped driver deadline bounds tested stalled PostgreSQL I/O; new readiness connections resolve hostnames in a short-lived subprocess that is killed and reaped on timeout. Ordinary database connections continue using normal driver resolution. The resolver subprocess receives only a restricted set of OS and resolver environment variables; custom NSS configurations depending on other variables require validation. F03 remains pending independent review and owner approval.
+
+The default backend image contains no tests. Build the separate test stage with `docker build --target test -f apps/backend/Dockerfile -t career-agent-backend-test .`.
+
+The F03 timing acceptance harness runs from Windows with `powershell.exe -NoProfile -File scripts\f03_acceptance.ps1`. It uses a uniquely named isolated Docker network, a temporary in-memory PostgreSQL data directory and synthetic credentials; it does not use the persistent development volume. It runs five 80-request cold and warm outage cycles from both Windows and the Docker network, measures from batch release, and reports failures and recovery. The instrumented endpoints are test-only and must not be deployed.
+
+The local Compose services use read-only root filesystems, dropped capabilities and no-new-privileges. PostgreSQL retains only the startup capabilities needed by its official entrypoint; its data volume remains writable. Temporary files and the web `.next` cache use disposable tmpfs mounts, so the web cache is rebuilt after container recreation. Next.js automatic agent-file generation is disabled in this read-only container configuration. Run the isolated security and F03 regression with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\f03_hardening_validation.ps1`. This local development configuration is not a production deployment; any future production deployment must independently verify equivalent controls.

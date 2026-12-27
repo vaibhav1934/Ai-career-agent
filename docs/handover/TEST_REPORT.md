@@ -102,3 +102,368 @@ The initial env rejection probe used an empty process variable alongside `.env.e
 | Database recovery | Wait for `pg_isready`; ready 200 at 209 ms | Passed |
 | Standard migrations | Repeated upgrade/downgrade/upgrade in isolated database; final Alembic version count 0 | 0 |
 | Special-character migrations | Synthetic password containing `%@/!`; repeated upgrade/downgrade/upgrade; version `0c7a2f6b1d4e` | 0 |
+
+## M01-F03 single-flight corrective validation
+
+Baseline `9d18be5e066b8fd5ebf9898536237f6125a0d00b`; results below apply to the uncommitted corrective diff. All database credentials and data used for these tests were synthetic. Isolated PostgreSQL containers and uniquely named Compose projects were used; their temporary volumes were removed and the pre-existing `ai-career-agent_postgres_data` volume was retained.
+
+| Check | Actual command / evidence | Result |
+|---|---|---|
+| Host backend suite | `.venv\Scripts\python.exe -m pytest apps\backend\tests -q -s -p no:cacheprovider` with project `PYTHONPATH` and isolated PostgreSQL settings | Exit 0; 12 passed; 1 FastAPI/Starlette httpx deprecation warning |
+| Synthetic single-flight | Included in host pytest above: two cycles of 80 timed-out requests, then 80 extra cancelled requests while each check remained blocked | 3180.2 and 3106.1 ms; one submitted check per cycle; opened/closed 1/1 then 2/2; no unretrieved event-loop exceptions; recovery 200 |
+| Real PostgreSQL pool | Included in host pytest above: two cycles of 80 requests with all five connections of `main.engine` held | 3020.8 and 3019.2 ms; one check in each failure cycle, zero checked-out connections after release; recovery 200 twice |
+| Test image | `docker build --target test -f apps\backend\Dockerfile -t f03-corrective-test:local .` | Exit 0 |
+| Container backend suite | `docker run --rm --network <isolated-project>_database -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_NAME=<synthetic-db> -e DATABASE_USER=<synthetic-user> -e DATABASE_PASSWORD=<synthetic-password> -e PYTHONPATH=/workspace/apps/backend/src f03-corrective-test:local python -m pytest apps/backend/tests -q -s -p no:cacheprovider` | Exit 0; 12 passed, 1 warning. Synthetic cycles 3024.5/3036.6 ms; PostgreSQL pool cycles 3010.8/3008.5 ms. |
+| Runtime image | `docker compose --env-file .env.example -p <isolated-project> exec -T backend sh -c 'test ! -d /workspace/apps/backend/tests'` | Exit 0; test directory absent |
+| Lint | `.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0 after correcting an initial BLE001 violation |
+| Formatting | `.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0; 8 files already formatted; initial run failed on one line |
+| Strict types | `.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests` | Exit 0; 6 source files |
+| Frontend types | `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0 |
+| Python lock | `uv lock --check --offline` | Exit 0 |
+| pnpm lock | `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile --ignore-scripts --offline` | Exit 0; lock up to date |
+| Compose config | `docker compose --env-file .env.example -p f03-config-check config --quiet` | Exit 0 |
+| Compose integration | `docker compose --env-file .env.example -p <isolated-project> up --build -d`, HTTP probes, `pause db`, `unpause db`, `stop db`, `start db`, then `down` | Exit 0 for final in-network run: web/healthy ready 200; two 80-request batches during DB pause returned generic 503, live 200, max request 3282.0/3234.5 ms, batch 3368.6/3315.6 ms; recovery 200 in 28.0/26.0 ms; stopped DB live 200/ready 503 and restart recovered 200. No unretrieved-future event in backend logs. |
+| Isolated migrations | `.venv\Scripts\alembic.exe -c alembic.ini` with `upgrade head` twice, `downgrade base`, `upgrade head`, `downgrade base`, plus PostgreSQL schema queries | Every operation exited 0 with a synthetic special-character password; revision `0c7a2f6b1d4e`, zero business tables and zero version rows after each downgrade |
+| Compose migrations | Backend container Alembic `upgrade head` twice and `downgrade base` against the temporary Compose database | Exit 0 |
+| Repeat host suite | Same host pytest command against a fresh isolated PostgreSQL container | Exit 0; 12 passed. Synthetic cycles 3130.7/3089.5 ms, one submission per cycle; PostgreSQL pool cycles 3022.8/3014.7 ms, zero checked out after release. |
+| Diff | `git diff --check` | Exit 0 |
+
+HTTP timing caveat: an initial Windows-host HTTP stress run passed its first batch at 3449.5 ms, but its second batch took 4318.9 ms, exceeding the provisional 4000 ms batch limit. A subsequent warmed-connection Windows-host run measured a maximum individual request of 3852.6 ms and failed the 3750 ms limit. Another retry failed before testing because the backend was not yet accepting connections; the next retry included bounded startup polling. The final in-network result does not erase the host failures or establish where their overhead occurred.
+
+The three-second limit bounds the HTTP handler's wait, not the lifetime of a blocking driver call. The single-flight slot may remain occupied until the driver call returns; this can delay recovery or shutdown. F03 remains pending independent review and owner approval.
+
+## M01-F03 timing and shutdown investigation
+
+The existing uncommitted application diff was preserved. A session-only ASGI wrapper measured the actual readiness handler, worker entry/exit and server event-loop scheduling; a test-only HTTPX driver recorded its own event-loop lag and HTTP transport trace events. Both used synthetic data and a unique Compose project and database volume. The wrapper and driver are not production code. Percentiles use the nearest-rank method; each row contains 80 requests and p99 is therefore the maximum.
+
+| Origin/run | Client latency ms: min / median / p95 / p99 / max | Client pre-send ms: min / median / p95 / p99 / max | Server request ms: min / median / p95 / p99 / max |
+|---|---|---|---|
+| Windows 1 | 3503.85 / 4917.55 / 5849.12 / 6062.79 / 6062.79 | 497.34 / 1912.98 / 2843.69 / 3059.05 / 3059.05 | 2999.74 / 3000.64 / 3001.53 / 3001.79 / 3001.79 |
+| Windows 2 | 3228.39 / 4100.86 / 4856.11 / 4959.42 / 4959.42 | 223.13 / 1094.94 / 1848.37 / 1954.31 / 1954.31 | 2999.86 / 3000.84 / 3001.65 / 3002.69 / 3002.69 |
+| Windows 3 | 3271.68 / 4225.55 / 5062.28 / 5180.33 / 5180.33 | 267.50 / 1219.93 / 2057.22 / 2176.07 / 2176.07 | 2999.98 / 3000.73 / 3001.41 / 3001.79 / 3001.79 |
+| Windows 4 | 3241.25 / 4164.23 / 5062.63 / 5193.80 / 5193.80 | 235.16 / 1157.40 / 2054.02 / 2185.16 / 2185.16 | 3000.20 / 3001.04 / 3001.83 / 3002.00 / 3002.00 |
+| Windows 5 | 3586.27 / 5172.85 / 6420.36 / 6686.94 / 6686.94 | 552.90 / 2164.81 / 3414.01 / 3678.15 / 3678.15 | 2999.92 / 3000.90 / 3001.75 / 3001.93 / 3001.93 |
+| Docker 1 | 3230.69 / 3705.15 / 4073.20 / 4179.31 / 4179.31 | 228.40 / 701.34 / 1070.35 / 1177.20 / 1177.20 | 2999.72 / 3000.75 / 3001.54 / 3001.85 / 3001.85 |
+| Docker 2 | 3183.32 / 3684.25 / 4000.70 / 4084.28 / 4084.28 | 181.83 / 680.48 / 998.50 / 1082.98 / 1082.98 | 2999.69 / 3000.63 / 3001.49 / 3002.04 / 3002.04 |
+| Docker 3 | 3159.51 / 3618.90 / 3941.83 / 4009.75 / 4009.75 | 156.49 / 614.81 / 937.91 / 1005.98 / 1005.98 | 2999.65 / 3000.83 / 3001.54 / 3002.17 / 3002.17 |
+| Docker 4 | 3196.32 / 3859.40 / 4256.77 / 4339.72 / 4339.72 | 193.07 / 855.82 / 1253.67 / 1336.44 / 1336.44 | 2999.67 / 3000.86 / 3001.58 / 3002.00 / 3002.00 |
+| Docker 5 | 3179.90 / 3687.31 / 3999.59 / 4069.37 / 4069.37 | 176.69 / 683.59 / 995.68 / 1066.34 / 1066.34 | 2999.67 / 3000.87 / 3001.62 / 3001.67 / 3001.67 |
+
+All outage responses were generic 503; live was 200. Client pre-send is measured from request coroutine start to the HTTPX `http11.send_request_headers.started` trace event. It includes client pool assignment and scheduling, not merely network time. Server request duration runs from ASGI entry until response completion. Server event-loop watchdog p95 was 0.74-0.96 ms and maximum 1.46 ms over these runs. Windows client-loop watchdog p95 was 36.57-61.50 ms, with a maximum 533.24 ms; Docker client-loop p95 was 17.81-26.51 ms, maximum 208.69 ms. Watchdog samples are not independent per-request measurements.
+
+Control evidence:
+- Warm raw TCP, Windows: maximum 3012.93 and 3017.79 ms in two 80-request outage cycles; Docker: 3011.94 and 3010.95 ms. Each had one active check and one checked-out connection while the DB was paused.
+- Additional matched raw TCP run: Windows readiness client-minus-server residual min/median/p95/p99/max 1.88/10.13/12.69/14.48/14.48 ms; Docker 0.59/4.22/5.54/5.67/5.67 ms. These are round-trip residuals including scheduling and instrumentation, not isolated wire or Docker-only latencies.
+- HTTPX warm fast-endpoint control without DB work: Windows client latency min/median/p95/p99/max 405.94/1097.28/1863.81/1993.98/1993.98 ms; Docker 264.37/593.54/1016.35/1110.80/1110.80 ms. HTTPX pre-send medians were 1034.91 and 533.89 ms respectively.
+- `cProfile` of 80 warm HTTPX requests to a synthetic Windows loopback server without Docker or PostgreSQL: exit 0; 3620.95 ms profiled wall time, with 2865 ms cumulative in httpcore `AsyncConnectionPool._assign_requests_to_connections`. Profiling changes timings, but independently identifies the client-pool hot path.
+- The normal three-second response deadline was not increased. HTTPX runs exceeded the unchanged 3750 ms limit; raw controls passed. Instrumentation and different clients prevent treating their distributions as identical test conditions.
+
+Database and shutdown:
+- Across the ten HTTPX outages the single-flight peak was one active operation and one checked-out connection; all ten recovered to ready 200, active 0 and checked out 0 after PostgreSQL was unpaused. Their blocked-check durations had min/median/p95/p99/max 4250.38/4734.95/6328.33/6328.33/6328.33 ms. The check remains active after the HTTP response and until its operation returns.
+- A test-only artificial indefinitely blocked check gave two successive 503 responses while `pg_isready` succeeded against the real healthy database; one check remained active. Releasing it restored readiness.
+- With the real database container paused, readiness returned 503 with one active and one checked-out connection. `docker stop -t 5 <instrumented-container-id>` returned after 5521.8 ms; `docker inspect` reported exit 137, demonstrating forced rather than graceful shutdown.
+- `connect_timeout=3` bounds connection establishment, the pool timeout bounds waiting for a checkout, and server-side `statement_timeout=3000` requires the server to execute it. None bounded the observed paused-server read. TCP keepalives or `tcp_user_timeout` can detect some broken connections but do not guarantee a deadline when the TCP peer continues acknowledging traffic. See PostgreSQL 17 [connection parameters](https://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-PARAMKEYWORDS) and [statement timeout](https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-STATEMENT-TIMEOUT).
+
+Commands: uniquely named `docker compose --env-file .env.example -p <project> up --build -d db backend`; `docker pause <isolated-db-id>` / `docker unpause <isolated-db-id>`; project `.venv\Scripts\python.exe <session-files>\f03_measure.py <loopback-url> outage <cycle>` for five Windows cycles; `docker run --rm --network <project>_database ... f03-corrective-test:local python /tmp/measure.py http://instrumented:8000 outage <cycle>` for five Docker cycles; analogous `f03_raw_measure.py` controls; the local-only cProfile command; and `docker stop -t 5 <instrumented-container-id>`. Measurement suite and raw-control runs exited 0; a preliminary raw-control setup exited 1 because the instrumented container had only an internal network attached, then succeeded after attaching the isolated application network. All temporary containers and their newly created volumes were removed; `ai-career-agent_postgres_data` remained present.
+
+At this point no further application-code correction had been made and the verdict was FAIL. The subsequent correction and validation follow.
+
+## M01-F03 scoped driver deadline correction
+
+The owner selected the shared-pool approach. The readiness check now supplies a three-second context deadline to a Psycopg connection subclass using the existing SQLAlchemy engine and pool. Driver `wait()` calls use the remaining deadline; an operational error closes the connection. Ordinary session operations do not inherit the deadline. The response timeout, generic 503, pool limit and per-process single-flight behavior are unchanged. This bounds the tested stalled driver I/O, not synchronous DNS or arbitrary blocking outside `wait()`.
+
+| Check | Actual command / evidence | Result |
+|---|---|---|
+| Host backend suite | `.venv\Scripts\python.exe -m pytest apps\backend\tests -q -s -p no:cacheprovider` with project `PYTHONPATH` and isolated PostgreSQL settings | Exit 0; 14 passed, one Starlette/httpx deprecation warning. The real stalled-query regression returned 80 generic 503s in 3012.4 ms, one check, zero checked out. |
+| Test-stage backend suite | `docker build --target test -f apps\backend\Dockerfile -t f03-corrective-test:local .`, then `docker run --rm --network <isolated-project>_database ... f03-corrective-test:local python -m pytest apps/backend/tests -q -s -p no:cacheprovider` | Build and test exited 0; 14 passed, one warning. Real stalled-query regression: 3020.1 ms, one check, zero checked out. |
+| Ruff lint | `.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0 after correcting an initial import-sort failure. |
+| Ruff format | `.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0 after formatting an initial failure. |
+| Strict mypy | `.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests` | Exit 0. |
+| Frontend types | `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| Python lock | `uv lock --check --offline` | Exit 0. |
+| pnpm lock | `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile --ignore-scripts --offline` | Exit 0. |
+| Compose runtime | Isolated `docker compose --env-file .env.example -p <project> up --build -d`, HTTP probes, DB pause/unpause and stop/start | Healthy ready 200; stopped DB live 200 and ready 503; restart recovered ready 200. Runtime image had no `/workspace/apps/backend/tests` directory. |
+| Isolated migrations | `.venv\Scripts\alembic.exe -c alembic.ini` with `upgrade head` twice, `downgrade base`, `upgrade head`, `downgrade base`; SQL schema checks | Every operation exited 0; synthetic special-character password; revision `0c7a2f6b1d4e`; zero business tables and zero version rows after downgrade. |
+| Raw TCP outage cycles | `f03_raw_measure.py` against an isolated instrumented Compose backend, five Windows and five Docker-network 80-request cycles; DB paused during each | All batches had generic 503s, one started/peak check, zero active and checked out while DB remained paused, and recovery 200 after unpause. Windows maxima 3013.87-3016.88 ms; Docker maxima 3004.61-3007.07 ms. Driver check durations approximately 3000.32-3001.43 ms. |
+| Paused-DB graceful shutdown | `docker stop -t 5 <isolated-compose-backend>` while its PostgreSQL container was paused | In-flight ready 503; 2893.6 ms; Uvicorn logged application shutdown complete and server process finished; container exit 143 on SIGTERM. After DB health recovered and backend restart, ready 200. |
+| Stalled resolver | A session-only wrapper patched `socket.getaddrinfo` for the database host to wait indefinitely, then invoked two ready requests and `docker stop -t 5 <instrumented-container>` | Reproduction command exit 0: both ready responses 503 while real PostgreSQL `pg_isready` exited 0; one active check and one checked-out pool slot persisted. Stop took 5721.8 ms and container exit was 137. This simulates a stuck resolver; it does not assert an actual resolver failed. |
+
+The original larger shutdown harness exited 1 because it expected exit 0 rather than Uvicorn's SIGTERM-derived exit 143. A first targeted rerun verified the graceful shutdown but failed its restart check because PostgreSQL was still unhealthy immediately after unpause. The final rerun waited for database health and passed; neither failure was silently treated as a pass.
+
+All six original acceptance scenarios were exercised again. The liveness, healthy readiness, safe unavailable response and isolated migration scenarios passed for tested conditions. The server response guard held at three seconds in instrumented tests, but the original HTTPX client timing exceeded the unchanged 3750 ms limit and indefinitely stalled resolver recovery/shutdown remains unbounded. Thus the overall recommendation remains **FAIL**, not owner approval. Temporary isolated resources were removed; `ai-career-agent_postgres_data` was retained.
+
+### Post-correction HTTPX repeat
+
+The same session-only HTTPX instrumented outage driver was rerun for five 80-request cycles from Windows and five from the Docker network. Each cycle used a paused PostgreSQL container, followed by unpause and verified readiness recovery. Results below are milliseconds, nearest-rank percentiles. The driver reports but does not assert the 3750 ms threshold; its exit 0 means the status, body, liveness and recovery assertions passed, not that every timing met the threshold.
+
+| Origin/run | Client latency: min / median / p95 / p99 / max | Requests over 3750 ms |
+|---|---|---|
+| Windows 1 | 3113.29 / 3321.18 / 3468.99 / 3548.14 / 3548.14 | 0 |
+| Windows 2 | 3113.72 / 3256.62 / 3381.07 / 3432.44 / 3432.44 | 0 |
+| Windows 3 | 3123.16 / 3265.76 / 3384.10 / 3463.93 / 3463.93 | 0 |
+| Windows 4 | 3140.12 / 3262.58 / 3356.63 / 3466.17 / 3466.17 | 0 |
+| Windows 5 | 3257.75 / 3636.18 / 6403.01 / 6612.93 / 6612.93 | 25 |
+| Docker 1 | 3079.07 / 3222.25 / 3319.43 / 3415.61 / 3415.61 | 0 |
+| Docker 2 | 3048.83 / 3141.70 / 3200.12 / 3264.63 / 3264.63 | 0 |
+| Docker 3 | 3034.16 / 3098.17 / 3145.55 / 3178.09 / 3178.09 | 0 |
+| Docker 4 | 3048.96 / 3112.82 / 3165.26 / 3173.39 / 3173.39 | 0 |
+| Docker 5 | 3186.22 / 3302.54 / 3462.86 / 3569.86 / 3569.86 | 0 |
+
+Across these runs the maximum server request duration was 3002.49 ms; later requests shared an already-running check and therefore often returned sooner. The Windows fifth run had pre-send median 2208.52 ms and maximum 4191.39 ms, demonstrating substantial client-side delay. Server loop-lag p95 ranged from 0.55 to 0.98 ms; its largest individual sample was 56.04 ms. Windows client-loop p95 ranged from 41.19 to 67.68 ms, maximum 537.41 ms; Docker client-loop p95 ranged from 15.68 to 45.77 ms, maximum 268.56 ms. Watchdog samples are not independent per-request measurements. The earlier matched raw-TCP residual estimates include scheduling and instrumentation and are not pure Docker wire latency.
+
+All responses were generic 503, live returned 200, and all cycles recovered to ready 200 with zero active checks and zero checkouts. Peak concurrent checks were one in every cycle. Nine cycles started one check; Windows cycle 5 started two **sequential** checks because late arrivals came after the first timed-out operation completed. Observed check durations were 3000.32-3008.76 ms. The Windows fifth cycle remains a timing failure despite the successful functional assertions.
+
+Commands: unique-project `docker compose --env-file .env.example -p <project> up -d db backend`; `docker pause <isolated-db-id>`; `.venv\Scripts\python.exe <session-files>\f03_measure.py <loopback-url> outage <cycle>` for Windows, and `docker run --rm --network <project>_database ... f03-corrective-test:local python /tmp/f03_measure.py <instrumented-url> outage <cycle>` for Docker; then `docker unpause <isolated-db-id>` and readiness/checkout checks. Final harness exited 0 with the timing exception above. An initial harness invocation was interrupted after its client mode was found incorrect; it produced no valid timing evidence. The uniquely named temporary containers, image and volume were removed.
+
+Final worktree verification: `git diff --check` exited 0; `docker volume inspect ai-career-agent_postgres_data --format '{{.Name}}'` exited 0. Branch `feature/m01-f03` retains the uncommitted corrective diff; no commit, push or merge was performed.
+
+## M01-F03 bounded DNS investigation — decision pending
+
+The current Psycopg 3.3.11 `Connection.connect()` uses synchronous `socket.getaddrinfo()` before `_connect_attempt`. Its async resolver uses `asyncio` `getaddrinfo`, which delegates to `run_in_executor`; a cancelled future does not terminate an already-running resolver thread. The installed driver's `_connect_attempt` is timed per address, not globally across all resolved addresses. Inspection command: `.venv\Scripts\python.exe -c "import inspect, psycopg._conninfo_attempts, psycopg.connection; print(inspect.getsource(psycopg._conninfo_attempts)); print(inspect.getsource(psycopg.connection.Connection.connect))"`; exit 0. Async resolver and loop implementation were inspected using `inspect.getsource`; exit 0.
+
+The session-only `f03_resolver_isolation_probe.py` spawned independent Python child processes. Each healthy child ran `socket.getaddrinfo('localhost', 5432)`; the stalled child replaced `getaddrinfo` with a 60-second sleep. The parent used a one-second timeout, explicitly killed the stalled child and waited for its exit, then started another healthy resolver. This is a feasibility probe, **not** an integrated readiness, genuine network-DNS, security, or shutdown test.
+
+| Environment | Command | Result |
+|---|---|---|
+| Windows | `.venv\Scripts\python.exe <session-only-probe>` | Exit 0; healthy 231.0 ms; stalled child killed/reaped at 1025.5 ms, child exit 1; fresh healthy child 161.7 ms. |
+| Container | `docker run --rm --network none --mount type=bind,source=<session-only-probe>,target=/tmp/f03_resolver_probe.py,readonly f03-corrective-test:local python /tmp/f03_resolver_probe.py` | Exit 0; healthy 215.8 ms; stalled child killed/reaped at 1002.4 ms, child exit -9; fresh healthy child 215.3 ms. |
+
+No application implementation was changed. Subprocess isolation changes the runtime process model and needs owner approval and further validation before integration. Notably, the prototype does not establish preservation of NSS/search-domain behavior, TLS hostname verification, multi-address fallback, secret handling, shared-pool cleanup or the complete three-second connection budget. Prior acceptance and 80-request timing results above are historical; they were **not rerun** in this investigation.
+
+Current quality checks:
+
+| Command | Result |
+|---|---|
+| `.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0. |
+| `.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0; 8 files formatted. |
+| `.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests` | Exit 0; 6 source files. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| `uv lock --check --offline` | Exit 0. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile --ignore-scripts --offline` | Exit 0. |
+| `docker volume inspect ai-career-agent_postgres_data --format '{{.Name}}'` | Exit 0; existing volume retained. |
+
+Current verdict remains **FAIL**. Backend pytest, six acceptance scenarios, new 80-request cycles, Compose integration and migration checks have not been rerun in this investigation; the previous results must not be presented as new passes. No commit, push, merge, or F04 work was performed.
+
+## M01-F03 owner-approved resolver subprocess correction
+
+The preceding investigation was a historical decision point. The owner subsequently approved the resolver subprocess approach, not F03 itself. The current uncommitted implementation keeps the original SQLAlchemy engine, pool and single-flight guard. For a new readiness connection, a short-lived child uses the installed Psycopg/system resolver; hostnames are retained alongside resolved addresses. The child receives a resolver-specific environment allowlist, not database passwords or arbitrary API-key variables. A timed-out child is killed and reaped; ordinary database connections retain the original driver path. The remaining deadline is apportioned among multiple connection attempts so fallback cannot multiply the readiness deadline. This can shorten the time available to an individual address.
+
+Psycopg 3.3.11 private resolution and connection-attempt internals are used and must be revalidated when upgrading. The child environment may not cover unusual NSS modules requiring other environment variables. OS process creation/termination and arbitrary blocking outside the timed driver waits do not have a universal hard real-time guarantee.
+
+| Check | Command / evidence | Result |
+|---|---|---|
+| Host backend suite | `.venv\Scripts\python.exe -m pytest apps\backend\tests -q -s -p no:cacheprovider` with project `PYTHONPATH` and a temporary PostgreSQL container | Exit 0; **20 passed**, one Starlette/httpx deprecation warning. The two 80-request stalled-DNS cycles took 3032.0/3040.3 ms; each reaped its resolver, released the actual pool slot and recovered. Actual pool-exhaustion cycles took 3029.6/3024.5 ms. |
+| Container backend suite | `docker run --rm --network <isolated-project>_database ... f03-dns-test:local python -m pytest apps/backend/tests -q -s -p no:cacheprovider` with current source/tests bind-mounted read-only | Exit 0; **20 passed**, one warning. Stalled-DNS cycles took 3026.4/3041.7 ms; pool-exhaustion cycles took 3027.8/3009.7 ms. |
+| DNS cases | Backend tests exercise an actual failed `.invalid` lookup, a delayed `getaddrinfo`, a deliberately blocked `getaddrinfo` inside the resolver child, child reaping, liveness, repeated recovery and normal database operations without the readiness resolver | Passed on host and in container as part of the suites above. Synthetic blocking is not a real system DNS outage. |
+| Repeated DNS resource check | Session-only `f03_dns_cycles.ps1` against an isolated PostgreSQL container and instrumented backend | Exit 0; three cycles each returned 503 and recovered to 200; child counts 1/2/3 cumulative with zero alive, zero active checks and zero checkouts after each. Application thread count remained 3, initially `MainThread`, `uvloop_0` and `AnyIO worker thread`. No unretrieved-future event in the logs. |
+| DNS shutdown | Session-only instrumented production-image backend; simulated blocked child; `docker stop -t 5 <backend>` | In-flight ready 503; shutdown 3734.7 ms, container exit 0 and shutdown-complete logs. Separate preceding outage check observed one child, then zero live children/active checks/checkouts and recovery 200. |
+| PostgreSQL shutdown | Session-only `f03_pg_shutdown.ps1` with a paused isolated database and production backend | Exit 0; in-flight ready 503; backend shutdown 3201.5 ms, container exit 0 and shutdown-complete logs; no unretrieved-future event. |
+| TLS and host behavior | Synthetic one-day TLS certificate and isolated PostgreSQL; `PGSSLMODE=verify-full` in `f03_tls_probe.py` | Exit 0: correct hostname connected with TLS; incorrect hostname rejected; inherited `PGHOSTADDR` and `prefer-standby` primary fallback succeeded. Synthetic key and certificate were removed afterwards. |
+| Compose | `docker compose --env-file .env.example -p <isolated-project> up --build -d` and `docker compose --env-file .env.example -p f03-config-check config --quiet` | Compose config exit 0; web and healthy ready 200; runtime image had no test directory. Stopped DB gave live 200, ready 503 in 3022 ms; restart recovered ready 200. |
+| Isolated Alembic | Synthetic special-character password; isolated DB; Alembic `upgrade head` twice, `downgrade base`, `upgrade head`, `downgrade base`, querying revision and schema after each | Final harness exit 0; every migration exit 0; each upgrade reached `0c7a2f6b1d4e`; each downgrade had zero revision rows; zero business tables throughout. |
+| Ruff | `.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests apps\backend\migrations`; `.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests apps\backend\migrations` | Both exit 0; 9 files formatted. |
+| Strict mypy | `.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests` | Exit 0; 7 source files. |
+| Frontend | `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| Locks | `uv lock --check --offline`; `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile --ignore-scripts --offline` | Both exit 0. |
+
+### Strict final HTTPX concurrency results
+
+Each row is an 80-request outage cycle; values are milliseconds, nearest-rank percentiles. The driver now asserts the unchanged 3750 ms limit and exits 2 when any request exceeds it. All statuses were generic 503, liveness was 200, peak concurrent database checks were one, and every cycle recovered to 200 with zero active checks and checkouts.
+
+| Origin/run | Client latency: min / median / p95 / p99 / max | Over 3750 ms | Pre-send median / max | Max server duration |
+|---|---|---:|---|---:|
+| Windows 1 | 3370.62 / 6205.08 / 6878.57 / 6945.32 / 6945.32 | 76 | 3736.31 / 5599.71 | 3002.50 |
+| Windows 2 | 3222.95 / 3470.29 / 6308.27 / 6448.97 / 6448.97 | 16 | 1996.31 / 4005.38 | 3001.32 |
+| Windows 3 | 3440.77 / 4076.21 / 6774.21 / 7079.72 / 7079.72 | 67 | 2885.43 / 5566.33 | 3003.10 |
+| Windows 4 | 3456.27 / 4111.42 / 6714.58 / 6851.66 / 6851.66 | 66 | 3035.60 / 5661.29 | 3001.54 |
+| Windows 5 | 3339.21 / 3591.29 / 6404.30 / 6485.42 / 6485.42 | 30 | 2334.40 / 4640.56 | 3001.67 |
+| Docker 1 | 3087.10 / 3154.40 / 3232.40 / 3297.26 / 3297.26 | 0 | 681.86 / 1063.82 | 3001.84 |
+| Docker 2 | 3074.13 / 3189.84 / 3293.80 / 3395.30 / 3395.30 | 0 | 963.92 / 1574.24 | 3002.47 |
+| Docker 3 | 3050.93 / 3160.49 / 3238.80 / 3309.31 / 3309.31 | 0 | 843.84 / 1348.10 | 3000.40 |
+| Docker 4 | 3042.13 / 3181.24 / 3278.62 / 3331.30 / 3331.30 | 0 | 786.37 / 1259.24 | 3000.71 |
+| Docker 5 | 3050.55 / 3140.62 / 3198.86 / 3266.82 / 3266.82 | 0 | 721.82 / 1143.68 | 3000.69 |
+
+Windows server event-loop p95 was 0.75-0.83 ms and maximum sample 96.50 ms; Windows client-loop p95 was 78.23-137.19 ms and maximum 835.50 ms. Docker server-loop p95 was 0.61-0.71 ms and maximum 6.50 ms; Docker client-loop p95 was 22.46-35.49 ms and maximum 254.59 ms. Watchdog samples are not independent per-request measurements. Observed database-check durations were 3000.33-3001.55 ms. Five Windows cycles each started two **sequential** checks because requests arrived after the first ended; peak concurrent work remained one.
+
+Commands: unique-project `docker compose --env-file .env.example -p <project> up --build -d`; pause/unpause the isolated database; `.venv\Scripts\python.exe <session-files>\f03_measure.py <loopback-url> outage <cycle>` for Windows and `docker run --rm --network <project>_database ... f03-dns-test:local python /tmp/f03_measure.py <instrumented-url> outage <cycle>` for Docker. Five Windows threshold assertions exited 2; five Docker assertions exited 0. The complete integration harness exited 2 because of the five Windows timing failures, not because functional assertions were treated as passes.
+
+Earlier attempts are retained as evidence: an initial host suite exited 1 with 16 passed/2 failed because slow resolution plus an IPv6-first attempt exhausted the budget before IPv4 fallback; allocating the remaining budget across attempts corrected the retest. A probe also found that an inherited `PGHOSTADDR` initially produced an empty child result; it was corrected and regression-tested. A preliminary integration run recorded Windows cycle 2 at 6456.06 ms with 17 over threshold and cycle 3 at 6411.20 ms with 9 over; its other Windows and all Docker cycles met the limit, but the harness exited 1 because PowerShell had not loaded `System.Net.Http`. Two preliminary migration harnesses exited 1 after successful downgrade because they attempted `.Trim()` on an empty result; the corrected harness above passed. Initial Ruff import/format and mypy errors were corrected before the final checks.
+
+Overall recommendation: **FAIL** because the mandatory Windows HTTPX threshold failed. The existing PostgreSQL volume was retained. No F03 owner approval, commit, push, merge, or F04 work occurred.
+
+Final worktree: `git diff --check` exited 0 for tracked changes; `git status --short --branch` showed `feature/m01-f03`, 12 modified tracked files and the new untracked `apps/backend/src/core/resolver.py`. The untracked file was included in Ruff, mypy, host tests and container tests, but not in `git diff --check`. The temporary `f03-dns-test:local` image was removed; the pre-existing PostgreSQL volume was verified present.
+
+## M01-F03 independent client investigation
+
+This section reports a new investigation, not a replacement for the failed HTTPX results above. No production code was changed. The existing resolver, shared SQLAlchemy engine/pool and single-flight implementation were retained. All test databases and synthetic TLS certificates were isolated; the existing `ai-career-agent_postgres_data` volume was not modified and its final inspection exited 0.
+
+### Methods and limitations
+
+The independent driver uses Python standard-library asyncio streams and HTTP/1.1, not HTTPX. Each request owns a dedicated TCP connection, so there is no client connection-pool acquisition or queue: pool wait is **not applicable**, not a measured zero-duration HTTPX wait. Cold runs opened 80 new connections after the batch barrier. Warm runs pre-established 80 connections and issued liveness requests before the barrier. Client DNS was resolved once before the measured burst. The server was the existing production-image application wrapped by session-only ASGI timing and database-check instrumentation; it used the actual application engine and pool. The isolated PostgreSQL container was paused for each outage and unpaused for each recovery.
+
+The table gives milliseconds, in **minimum / median / p95 / p99 / maximum** order for the 80 completed requests; percentiles use nearest rank. E2E starts when each request task begins and ends when its complete response is read, matching the original client's start convention. Scheduling is barrier release to task start; its maximum is listed separately and is not included in that task's E2E. Connect is cold TCP establishment or zero during an already-warm burst. Write is `writer.write` plus `drain` into the local transport, **not** measured one-way wire transmission. Server is ASGI invocation to completion; DB is the one observed `_query` duration. Residual is client E2E minus matched server duration; it combines local scheduling, connection setup, buffering, network and instrumentation, and is not pure network latency. Host/container clocks were not subtracted. One-way wire time and Docker networking alone cannot be isolated with these probes.
+
+| Origin / mode / cycle | E2E min / med / p95 / p99 / max | Scheduling max | Connect max | Write max | Server max | DB check | Residual max | Over 3750 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Windows cold 1 | 3034.50 / 3053.93 / 3068.21 / 3070.07 / 3070.07 | 52.28 | 65.00 | 1.08 | 3001.10 | 3000.63 | 71.70 | 0 |
+| Windows cold 2 | 3050.38 / 3061.79 / 3067.76 / 3071.72 / 3071.72 | 53.19 | 61.81 | 0.32 | 3018.97 | 3002.05 | 72.45 | 0 |
+| Windows cold 3 | 3043.35 / 3059.34 / 3069.95 / 3072.27 / 3072.27 | 54.39 | 65.18 | 0.35 | 3010.79 | 3000.73 | 70.67 | 0 |
+| Windows cold 4 | 3031.81 / 3043.09 / 3051.91 / 3052.95 / 3052.95 | 38.15 | 46.04 | 0.14 | 3009.23 | 3000.49 | 52.87 | 0 |
+| Windows cold 5 | 3031.53 / 3051.64 / 3067.45 / 3068.77 / 3068.77 | 52.26 | 61.28 | 0.33 | 3003.96 | 3000.95 | 69.91 | 0 |
+| Docker cold 1 | 3011.56 / 3027.91 / 3029.44 / 3029.60 / 3029.60 | 23.20 | 27.06 | 0.22 | 3001.20 | 3000.84 | 30.96 | 0 |
+| Docker cold 2 | 3011.22 / 3034.99 / 3038.63 / 3038.81 / 3038.81 | 33.75 | 37.28 | 0.12 | 3000.45 | 3000.41 | 42.30 | 0 |
+| Docker cold 3 | 3017.15 / 3039.87 / 3042.64 / 3042.75 / 3042.75 | 32.79 | 40.30 | 0.25 | 3000.76 | 3000.39 | 43.47 | 0 |
+| Docker cold 4 | 3010.35 / 3031.82 / 3032.54 / 3032.81 / 3032.81 | 27.22 | 30.39 | 0.13 | 3000.99 | 3001.06 | 33.00 | 0 |
+| Docker cold 5 | 3013.74 / 3031.24 / 3032.81 / 3032.91 / 3032.91 | 24.26 | 30.61 | 0.17 | 3001.78 | 3000.55 | 34.75 | 0 |
+| Windows warm 1 | 3003.98 / 3006.93 / 3008.30 / 3008.87 / 3008.87 | 9.09 | 0 | 0.19 | 3002.31 | 3000.44 | 12.56 | 0 |
+| Windows warm 2 | 3003.95 / 3008.44 / 3013.27 / 3013.68 / 3013.68 | 4.76 | 0 | 0.22 | 3001.80 | 3001.46 | 14.96 | 0 |
+| Windows warm 3 | 3003.52 / 3008.94 / 3010.55 / 3010.75 / 3010.75 | 6.84 | 0 | 0.24 | 3001.57 | 3001.14 | 10.86 | 0 |
+| Windows warm 4 | 3002.46 / 3007.38 / 3009.50 / 3009.95 / 3009.95 | 4.74 | 0 | 0.26 | 3000.94 | 3000.31 | 13.63 | 0 |
+| Windows warm 5 | 3001.65 / 3005.95 / 3007.74 / 3008.14 / 3008.14 | 3.10 | 0 | 0.12 | 3001.78 | 3000.50 | 7.59 | 0 |
+| Docker warm 1 | 3002.11 / 3005.79 / 3007.23 / 3007.30 / 3007.30 | 2.13 | 0 | 0.07 | 3001.78 | 3000.46 | 11.47 | 0 |
+| Docker warm 2 | 3002.72 / 3007.89 / 3012.77 / 3013.25 / 3013.25 | 3.75 | 0 | 0.39 | 3001.81 | 3000.57 | 14.35 | 0 |
+| Docker warm 3 | 3001.65 / 3005.64 / 3007.50 / 3007.56 / 3007.56 | 2.73 | 0 | 0.11 | 3001.14 | 3000.40 | 19.80 | 0 |
+| Docker warm 4 | 3001.59 / 3002.93 / 3004.19 / 3004.26 / 3004.26 | 1.89 | 0 | 0.05 | 3001.31 | 3000.39 | 7.68 | 0 |
+| Docker warm 5 | 2998.15 / 2999.67 / 3001.48 / 3001.62 / 3001.62 | 7.66 | 0 | 0.26 | 3000.76 | 3000.71 | 9.96 | 0 |
+
+Across warm setup, per-cycle TCP connection maxima were Windows 44.16/54.44/51.30/45.70/30.96 ms and Docker 25.52/38.03/40.17/30.00/25.62 ms. Including barrier-to-task scheduling, the largest batch-release-to-response times were 3103.57 ms for Windows cold, 3049.96 ms Docker cold, 3017.79 ms Windows warm and 3017.00 ms Docker warm. Client event-loop watchdog maximum was 46.03 ms Windows cold, 18.10 ms Windows warm, 19.08 ms Docker cold and 2.19 ms Docker warm; server watchdog maximum was 59.39/9.93/59.14/8.40 ms respectively. Watchdog samples are not independent per-request measurements.
+
+Every alternative-client cycle returned 80 generic 503s, live 200, peak one check, one submitted/started check, zero active checks and zero checkouts after completion, followed by ready 200 after PostgreSQL unpause. Live probes took 4.41-86.23 ms on Windows and 1.74-64.28 ms in Docker. No unretrieved-future event appeared in the instrumented backend logs.
+
+### Repeated original HTTPX driver, same environment
+
+Five additional warm 80-request outage cycles per location used the original HTTPX driver and unchanged 3750 ms assertion. Every Windows cycle exited 2; every Docker cycle exited 0. All 30 alternative/HTTPX cycles recovered and returned generic 503s while paused. The following latency distributions are ms, min / median / p95 / p99 / max:
+
+| Origin / cycle | E2E | Requests over 3750 ms | Pre-send median / max | Server max |
+|---|---|---:|---|---:|
+| Windows 1 | 3518.64 / 3805.43 / 6481.05 / 6577.84 / 6577.84 | 43 | 2431.19 / 5378.01 | 3001.82 |
+| Windows 2 | 3516.22 / 6271.40 / 6921.33 / 7216.84 / 7216.84 | 74 | 3789.44 / 5814.63 | 3000.61 |
+| Windows 3 | 3390.06 / 3851.19 / 6522.45 / 6636.25 / 6636.25 | 45 | 2880.04 / 5116.00 | 3001.04 |
+| Windows 4 | 3345.65 / 3620.88 / 6369.54 / 6567.07 / 6567.07 | 27 | 2152.12 / 4309.70 | 3003.13 |
+| Windows 5 | 3202.25 / 3415.80 / 3607.60 / 3767.51 / 3767.51 | 1 | 1968.44 / 3378.53 | 3002.12 |
+| Docker 1 | 3040.08 / 3118.11 / 3183.90 / 3194.09 / 3194.09 | 0 | 684.38 / 1038.21 | 3000.77 |
+| Docker 2 | 3066.57 / 3146.53 / 3215.34 / 3286.37 / 3286.37 | 0 | 642.74 / 1005.50 | 3001.38 |
+| Docker 3 | 3080.77 / 3257.71 / 3371.38 / 3498.17 / 3498.17 | 0 | 1157.58 / 1846.08 | 3002.63 |
+| Docker 4 | 3093.41 / 3292.84 / 3420.50 / 3564.37 / 3564.37 | 0 | 1254.02 / 1923.45 | 3002.28 |
+| Docker 5 | 3048.88 / 3161.84 / 3234.32 / 3308.97 / 3308.97 | 0 | 932.75 / 1393.39 | 3000.25 |
+
+A separate two-cycle-per-origin HTTPX pool probe, which adds timing hooks and whose four cycles happened to meet the threshold, measured 808-819 readiness assignment attempts for 80 requests. The synchronous httpcore assignment calls after reset totaled 1338.17-1747.08 ms on Windows and 834.00-1268.04 ms in Docker; this total also includes liveness/metrics pool calls. Explicit `wait_for_connection` await durations were at most 0.01 ms; most observed delay occurred before assignment, including repeated assignment attempts and client scheduling. The 808-819 observations are retry attempts, not independent HTTP requests. Instrumentation has overhead. The controls and fresh traces support client-side HTTPX/httpcore pool churn and Windows scheduling as major contributors, rather than a demonstrated application-processing defect. They do not separately quantify Windows scheduling versus HTTPX computation or prove the exact cause of every HTTPX failure.
+
+### Regression commands and actual outcomes
+
+For these session-only probes, `<session>` means `$env:USERPROFILE\.copilot\session-state\1199c10e-40c6-4573-8f55-53713c32c38b\files`. The scripts and complete raw JSON distributions are session artifacts, not versioned project tests; reproduction requires retaining those files. They use unique container/network names, synthetic credentials and project-local tools; the Compose override publishes only the isolated test DB on loopback.
+
+| Command | Actual result |
+|---|---|
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_alt_integration.ps1` | Corrected harness: exit **1**, because the numeric-host backend suite failed and five Windows HTTPX cycles exited 2. Compose startup/config, web/ready 200, test-free production image, migration sequence, 20 alternative-client cycles, ten HTTPX cycles, repeated DNS cleanup and DNS shutdown were executed. An initial harness run also exited 1: the internal-only Docker network made host ports unavailable, causing six host failures and preventing concurrency tests; its harness network attachment was corrected, not hidden. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_extra_validation.ps1` | With `DATABASE_HOST=localhost`: exit 0; host backend **20 passed**, one Starlette/httpx deprecation warning; three focused stalled-DNS repeats each **1 passed**. Paused-DB graceful shutdown: ready 503, 3301.28 ms, exit 0 and shutdown-complete logs. Synthetic TLS `verify-full` accepted the correct name over TLS, rejected the wrong name, and passed inherited `PGHOSTADDR` and `prefer-standby` fallback. |
+| Same extra validation with `DATABASE_HOST=127.0.0.1` | Exit **1**; host suite **18 passed, 2 failed**, and three focused stalled-DNS tests each failed. Diagnostic: all 80 responses were 200 and the resolver child exited 0, rather than stalling. Psycopg's `_resolve_hostnames` explicitly skips `getaddrinfo` for numeric IPs, so this test injection is not triggered; the slow-DNS test can also pass spuriously when process startup alone takes 600 ms. The preceding corrected Compose harness with numeric host had **19 passed, 1 failed**. These are configuration-dependent test defects, not evidence that a numeric IP needs DNS. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_pool_probe.ps1` | Exit 0; two additional instrumented HTTPX cycles per location happened to meet 3750 ms; see pool timing explanation above. |
+| Container: `python -m pytest apps/backend/tests -q -s -p no:cacheprovider` in isolated test-stage image | Exit 0; **20 passed**, one warning. Two real application-pool exhaustion cycles 3010.4/3010.7 ms; stalled PostgreSQL query 3016.7 ms; two stalled-DNS cycles 3025.2/3029.0 ms; each released checkouts and recovered. |
+| Host: `.venv\Scripts\python.exe -m pytest apps\backend\tests -q -s -p no:cacheprovider -p f03_pytest_debug` with isolated PostgreSQL and `DATABASE_HOST=localhost` | Exit 0; **20 passed**, one warning. Actual-pool cycles 3036.0/3034.9 ms; stalled query 3016.3 ms; stalled DNS 3033.5/3022.0 ms. The session-only plugin reports assertion context without modifying application/test code. |
+| `.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0. |
+| `.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests apps\backend\migrations` | Exit 0; 9 files. |
+| `.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests` | Exit 0; strict mode, 7 source files. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| `uv lock --check --offline` | Exit 0. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --lockfile-only --frozen-lockfile --ignore-scripts --offline` | Exit 0; lock-only validation, no dependency install. |
+| Isolated `alembic -c alembic.ini upgrade head` twice, `downgrade base`, `upgrade head`, `downgrade base` in Compose backend | Every step exited 0 with a synthetic special-character password; each upgrade reached `0c7a2f6b1d4e`, each downgrade had zero revision rows, and no business tables existed at any step. |
+| Isolated Compose outage and shutdown probes in the harnesses | Stopped DB: live 200, ready 503 in 3027.31 ms, restart ready 200. Three blocked-DNS cycles: 503 then 200, zero live children/checks/checkouts, unchanged two application threads. A separate blocked-DNS shutdown: live 200, ready 503, 3694.77 ms, exit 0 and shutdown-complete logs. No unretrieved-future event was observed. |
+| `git diff --check` | Exit 0 for tracked changes; the pre-existing untracked resolver is not included. |
+| `git diff --no-index --check -- NUL apps\backend\src\core\resolver.py` | Exit 1 for the new-file difference; no whitespace diagnostics were emitted. |
+
+**Current recommendation: FAIL.** The original Windows HTTPX timing assertion failed in all five repeated cycles, despite all independent-client cycles passing; the numeric-host DNS test failures are also unresolved. The six acceptance results and remaining limitations are in TRACEABILITY and REVIEW_REPORT. No F03 owner approval, commit, push, merge, or F04 work occurred.
+
+This investigation modified `docs/handover/TEST_REPORT.md`, `REVIEW_REPORT.md`, `IMPLEMENTATION_STATUS.md`, `KNOWN_ISSUES.md`, `PROJECT_CONTEXT.md` and `planning/TRACEABILITY.md`. The already-dirty worktree also contains prior changes to `README.md`, `apps/backend/Dockerfile`, `apps/backend/src/main.py`, `apps/backend/src/core/database.py`, `apps/backend/tests/test_config_database.py` and `apps/backend/tests/test_health.py`, plus untracked `apps/backend/src/core/resolver.py`; those pre-existing application and test changes were preserved.
+
+## M01-F03 final corrective validation
+
+The preceding FAIL and its results are historical, not erased. The owner subsequently authorized the independent non-HTTPX driver as the primary timing method, retaining the 3750 ms limit, three-second readiness deadline and 80-request concurrency. The DNS tests now select a synthetic hostname independently of ambient configuration and assert the child reached the injected lookup; separate numeric-IP coverage was added. No production code was changed during this validation.
+
+### Primary timing measurements
+
+Command: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_acceptance.ps1` (exit 0). The repository-controlled harness used isolated tmpfs PostgreSQL, synthetic credentials, no retries and dedicated client connections. It measured all 80 requests from batch release to response completion; cold connection establishment and scheduling are included. Warm connections were established beforehand and timed separately. Every cycle had zero errors and zero requests above 3750 ms, generic 503, live 200, one submitted/started check and peak one, no active check or checked-out connection afterwards, and ready 200 after DB recovery. The diagnostic wrapper is test-only and must not be deployed.
+
+All values below are milliseconds, nearest-rank percentiles, 80 requests per cycle:
+
+| Origin / mode / cycle | Min | Median | P95 | P99 | Max | DB check | Max server |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Windows cold 1 | 3047.31 | 3056.63 | 3062.46 | 3063.99 | 3063.99 | 3001.80 | 3006.30 |
+| Windows cold 2 | 3046.37 | 3053.23 | 3058.52 | 3059.57 | 3059.57 | 3002.39 | 3001.94 |
+| Windows cold 3 | 3033.75 | 3040.82 | 3046.44 | 3047.25 | 3047.25 | 3001.07 | 3003.31 |
+| Windows cold 4 | 3037.18 | 3044.39 | 3050.12 | 3050.36 | 3050.36 | 3000.56 | 3001.66 |
+| Windows cold 5 | 3055.92 | 3064.18 | 3071.62 | 3071.75 | 3071.75 | 3001.03 | 3001.35 |
+| Docker cold 1 | 3032.99 | 3035.36 | 3036.91 | 3037.15 | 3037.15 | 3000.39 | 3000.62 |
+| Docker cold 2 | 3030.47 | 3033.74 | 3035.45 | 3035.70 | 3035.70 | 3000.80 | 3000.82 |
+| Docker cold 3 | 3040.13 | 3042.95 | 3045.26 | 3045.40 | 3045.40 | 3000.67 | 3000.58 |
+| Docker cold 4 | 3039.68 | 3043.03 | 3043.98 | 3044.09 | 3044.09 | 3000.76 | 3001.04 |
+| Docker cold 5 | 3028.57 | 3031.58 | 3033.19 | 3033.37 | 3033.37 | 3000.77 | 3000.66 |
+| Windows warm 1 | 3004.10 | 3013.79 | 3020.89 | 3021.03 | 3021.03 | 3000.45 | 3001.23 |
+| Windows warm 2 | 3003.49 | 3010.17 | 3017.70 | 3018.50 | 3018.50 | 3001.45 | 3002.18 |
+| Windows warm 3 | 3003.32 | 3009.30 | 3013.41 | 3013.53 | 3013.53 | 3000.64 | 3001.00 |
+| Windows warm 4 | 3004.05 | 3009.80 | 3013.71 | 3017.04 | 3017.04 | 3000.53 | 3001.83 |
+| Windows warm 5 | 3004.58 | 3011.19 | 3018.99 | 3019.17 | 3019.17 | 3000.40 | 3001.76 |
+| Docker warm 1 | 3001.71 | 3004.84 | 3007.07 | 3007.44 | 3007.44 | 3000.90 | 3001.15 |
+| Docker warm 2 | 3001.58 | 3005.03 | 3006.52 | 3006.94 | 3006.94 | 3000.37 | 3001.14 |
+| Docker warm 3 | 3001.21 | 3004.36 | 3005.80 | 3006.06 | 3006.06 | 3001.24 | 3000.79 |
+| Docker warm 4 | 3001.78 | 3005.38 | 3008.15 | 3008.38 | 3008.38 | 3000.89 | 3000.86 |
+| Docker warm 5 | 3001.65 | 3004.35 | 3006.07 | 3006.26 | 3006.26 | 3000.46 | 3001.24 |
+
+Across cycles, task scheduling ranged 0.05-43.83 ms, cold connection setup up to 52.16 ms, warm setup 4.31-51.29 ms before release, and local transport write/drain 0.01-0.29 ms. Dedicated connections have no client pool wait. The write measurement is not one-way transmission latency, which was not isolated; the timing components overlap and cannot be summed as an exact network decomposition. Instrumented server processing ranged 2993.61-3006.30 ms; database-check duration ranged 3000.37-3002.39 ms.
+
+### Secondary HTTPX and regression evidence
+
+`<session>` below is `$env:USERPROFILE\.copilot\session-state\1199c10e-40c6-4573-8f55-53713c32c38b\files`; these supplementary orchestration scripts and raw logs are session artifacts, not tracked standalone tests.
+
+| Command | Actual outcome |
+|---|---|
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_alt_integration.ps1` | Exit **2**, zero functional failures and three secondary Windows HTTPX timing failures. Numeric-host Windows suite 21 passed; container suite 21 passed; each had one Starlette/httpx deprecation warning. The harness also performed the migration, outage, recovery and DNS probes below. |
+| Same integration: Windows HTTPX cycles 1-5 | Requests over 3750 ms: **22 / 30 / 0 / 0 / 35**; maxima **6499.05 / 6415.80 / 3412.28 / 3550.20 / 6659.11 ms**. Docker cycles all had zero over; maxima **3267.23 / 3160.57 / 3183.47 / 3324.98 / 3374.48 ms**. These secondary results are not primary acceptance passes and earlier HTTPX failures remain above. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_extra_validation.ps1` | Exit 0; hostname-host suite 21 passed, one warning; three focused stalled-DNS repeats each 1 passed. Focused cycles 3033.5/3031.1, 3024.3/3019.5 and 3016.4/3015.0 ms; checked out 0 after each. |
+| Isolated Alembic `upgrade head` twice, `downgrade base`, `upgrade head`, `downgrade base` in integration harness | Each exit 0. Upgrades reached `0c7a2f6b1d4e`; downgrades had zero revision rows; no business tables; synthetic special-character password. |
+| Isolated outage and DNS probes in integration harness | Stopped DB: live 200, generic ready 503 in 3010.6 ms, then ready 200. Three blocked-DNS cycles each 503 then recovered 200; no running children, active checks or checkouts; two application threads before and after. DNS shutdown: live 200, ready 503, 3598.49 ms, exit 0 with clean logs and no unretrieved-future event. |
+| Paused PostgreSQL shutdown and synthetic TLS probe in extra harness | Shutdown ready 503, 3327.31 ms, exit 0, clean logs, no unretrieved future. TLS `verify-full` accepted the correct hostname over encryption and rejected the wrong hostname; inherited host address and `prefer-standby` fallback succeeded. |
+| `.\.venv\Scripts\ruff.exe check apps\backend scripts\f03_acceptance_client.py scripts\f03_acceptance_server.py` | Exit 0. Initial check found BLE001 in the new harness; corrected before this rerun. |
+| `.\.venv\Scripts\ruff.exe format --check apps\backend scripts\f03_acceptance_client.py scripts\f03_acceptance_server.py` | Exit 0; 11 files. Initial formatting check failed and was corrected. |
+| `.\.venv\Scripts\mypy.exe --strict apps\backend\src apps\backend\tests` | Exit 0; 7 source files. Initial strict mypy found one test typing error; corrected before rerun. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| `uv lock --check --offline` | Exit 0. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --lockfile-only --frozen-lockfile --ignore-scripts --offline` | Exit 0, no installation. |
+| `docker compose --env-file .env.example config --quiet` | Exit 0. |
+| `git diff --check` | Exit 0 for tracked changes; untracked files require separate review. |
+| `docker volume inspect ai-career-agent_postgres_data --format '{{.Name}}'` | Exit 0 after isolated runs. The existing named volume was not deleted or intentionally modified; inspect confirms existence, not a byte-for-byte data comparison. |
+
+The corrected host DNS test runs demonstrate injected resolver entry and recovery, rather than relying on startup time. Current acceptance results TC-M01-F03-01 through -06 are PASS with the authorized primary method. This is not owner approval. The **closure/push gate is FAIL** because unresolved F02-LOW-01 remains a security issue under the owner's explicit no-unresolved-security-issue condition. Resolver private Psycopg APIs, restricted-environment custom NSS behavior, OS hard-real-time guarantees and intermittent HTTPX overhead remain limitations.
+
+Final local Git checks: `git diff --check` exited 0; `git diff --no-index --check -- NUL <file>` for each of the four untracked files returned 1 for the new-file difference with no whitespace diagnostics. `git diff --cached --name-only` returned no staged files. `git check-ignore .env .venv\test node_modules\test .next\test output.log build.tsbuildinfo` matched all examples. A local pattern scan of all 16 modified/untracked files found zero private-key markers or GitHub, AWS, Google or JWT token patterns; this limited scan does not establish absence of other credentials or personal data. F02-LOW-01 remains unresolved. The resolver and three harness files remain untracked because the conditional commit/push is blocked.
+
+## F02-LOW-01 security correction and hardened F03 rerun
+
+The preceding F02 blocker is historical. The current local Compose configuration adds read-only root filesystems, `cap_drop: ALL` and `no-new-privileges`; PostgreSQL explicitly adds `CHOWN`, `DAC_OVERRIDE`, `SETGID` and `SETUID` for the official entrypoint and existing-volume ownership traversal. `/tmp`, the PostgreSQL socket directory and web `.next` cache use disposable tmpfs; PostgreSQL data retains its named volume. The changes do not establish security of an undefined production deployment.
+
+| Command | Actual outcome |
+|---|---|
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_hardening_validation.ps1` | Exit 0. Isolated Compose startup: web 200, ready 200. Inspected all three containers: read-only roots, expected capability configuration and no-new-privileges; `/proc/1/status` showed non-root, zero effective capabilities and NoNewPrivs=1. Root writes failed and `/tmp` writes succeeded. Isolated sentinel survived DB recreation. A separate clean DB upgraded twice to `0c7a2f6b1d4e`, downgraded to base and contained zero business tables. DB stop yielded live 200/ready 503, followed by ready 200 on restart. Hardened test-stage backend: **21 passed**, one Starlette/httpx warning; stalled-DNS cycles 3010.9/3012.0 ms, zero checkouts. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_acceptance.ps1` | Exit 0 under matching read-only/capability/security settings: 20 cycles of 80 requests, zero errors and zero over 3750 ms. Each cycle used one peak check and recovered. No unretrieved-future event observed. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_extra_validation.ps1` | Exit 0 after adding equivalent runtime restrictions to the session-only probe. Windows backend **21 passed**, one warning; three focused DNS repeats each passed. Paused-DB graceful shutdown: ready 503, 3136.05 ms, exit 0, clean logs, no unretrieved event. TLS `verify-full` accepted the correct name over encryption, rejected the wrong name, and passed inherited hostaddr and standby fallback cases. |
+| `.\.venv\Scripts\ruff.exe check apps\backend scripts\f03_acceptance_client.py scripts\f03_acceptance_server.py` | Exit 0. |
+| `.\.venv\Scripts\ruff.exe format --check apps\backend scripts\f03_acceptance_client.py scripts\f03_acceptance_server.py` | Exit 0; 11 files. |
+| `.\.venv\Scripts\mypy.exe --strict apps\backend\src apps\backend\tests` | Exit 0; 7 source files. |
+| `npm exec --offline --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| `uv lock --check --offline`; `npm exec --offline --package=pnpm@12.31.0 -- pnpm install --lockfile-only --frozen-lockfile --ignore-scripts --offline` | Each exit 0; no package installation. |
+| `docker compose --env-file .env.example config --quiet` | Exit 0. |
+
+Five per-cycle maximum batch-release latencies in milliseconds:
+
+| Origin / mode | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 |
+|---|---:|---:|---:|---:|---:|
+| Windows cold | 3064.49 | 3082.40 | 3061.81 | 3065.99 | 3085.55 |
+| Docker cold | 3056.51 | 3107.80 | 3080.35 | 3051.94 | 3036.27 |
+| Windows warm | 3020.47 | 3020.88 | 3023.74 | 3044.46 | 3050.96 |
+| Docker warm | 3008.55 | 3010.60 | 3007.08 | 3009.38 | 3009.49 |
+
+Initial isolated hardening attempts failed because Next.js attempted to rewrite `tsconfig.json`, then generate `AGENTS.md` on the read-only root. The required Next TypeScript settings were made explicit and automatic agent-file generation disabled. A subsequent test harness attempt failed because Windows shell quoting truncated an SQL command; the harness was corrected. A later DB recreation attempt failed with only `CHOWN`, `SETGID` and `SETUID`; adding `DAC_OVERRIDE` allowed the official entrypoint to traverse the existing owned data directory, and isolated recreation passed. These failed attempts are not acceptance passes.
+
+The original persistent `ai-career-agent_postgres_data` volume was not mounted, deleted or modified by these isolated tests; inspection confirmed it still exists, but no byte-for-byte comparison was performed. F03 remains pending independent review and owner approval. Prior HTTPX diagnostic failures and Psycopg private-API/custom-NSS risks remain documented above.
+
+Pre-commit review covered the tracked diff and intended new resolver and test harnesses. Local scans for common private-key, GitHub, AWS, Google, Slack and JWT patterns and for suspicious literal assignments reported no matches; these heuristic scans do not prove absence of all secrets or personal data. `.env`, `.venv`, `node_modules`, `.next`, logs and TypeScript build metadata matched Git ignore rules. `.dockerignore` now excludes TypeScript build metadata. `git diff --check` exited 0; each new-file no-index whitespace check reported no diagnostics. See Git history for the resulting commit rather than treating an earlier historical status as current.

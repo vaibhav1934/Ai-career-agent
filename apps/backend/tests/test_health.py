@@ -1,13 +1,36 @@
+import asyncio
+import concurrent.futures
+import gc
+import subprocess
+import sys
+import threading
 import time
+from collections.abc import Callable
+from pathlib import Path
 from types import TracebackType
 from typing import Self, cast
 
+import httpx
 import main
 import pytest
+from core.resolver import resolve_for_readiness
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import OperationalError
+from sqlalchemy import event
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.pool import QueuePool
+
+_TEST_DNS_HOST = "f03-resolution.invalid"
+
+
+def _use_test_dns_hostname(patch: pytest.MonkeyPatch) -> None:
+    def resolve(host: str, port: int, deadline: float) -> tuple[str, str]:
+        hosts, addresses = resolve_for_readiness(_TEST_DNS_HOST, port, deadline)
+        assert hosts.split(",") == [_TEST_DNS_HOST] * len(addresses.split(","))
+        return ",".join(host for _ in addresses.split(",")), addresses
+
+    patch.delenv("PGHOSTADDR", raising=False)
+    patch.setattr("core.database.resolve_for_readiness", resolve)
 
 
 def test_live_is_available_without_database(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -103,34 +126,415 @@ def test_ready_maps_pool_timeout_to_generic_503(monkeypatch: pytest.MonkeyPatch)
     assert response.json() == {"status": "unavailable"}
 
 
-def test_application_pool_exhaustion_recovery_is_repeatable() -> None:
+def test_concurrent_timeouts_share_one_check_and_recover(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    release = threading.Event()
+    entered = threading.Event()
+    counts = {"opened": 0, "closed": 0, "submitted": 0}
+    available = False
+
+    class Connection:
+        def __enter__(self) -> Self:
+            counts["opened"] += 1
+            return self
+
+        def __exit__(
+            self,
+            exc_type: type[BaseException] | None,
+            exc: BaseException | None,
+            tb: TracebackType | None,
+        ) -> None:
+            counts["closed"] += 1
+
+        def exec_driver_sql(self, statement: str) -> None:
+            assert statement == "SELECT 1"
+            if not available:
+                entered.set()
+                assert release.wait(10)
+                raise RuntimeError("synthetic private detail")
+
+    monkeypatch.setattr(main.engine, "connect", Connection)
+
+    async def exercise() -> None:
+        nonlocal available
+        loop = asyncio.get_running_loop()
+        original_executor = loop.run_in_executor
+        errors: list[dict[str, object]] = []
+        loop.set_exception_handler(lambda _loop, context: errors.append(context))
+
+        def counted_executor(
+            executor: concurrent.futures.Executor | None, function: Callable[[], None]
+        ) -> asyncio.Future[None]:
+            counts["submitted"] += 1
+            result: asyncio.Future[None] = original_executor(executor, function)
+            return result
+
+        monkeypatch.setattr(loop, "run_in_executor", counted_executor)
+        async with main.app.router.lifespan_context(main.app):
+            transport = httpx.ASGITransport(app=main.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                for cycle in range(2):
+                    release.clear()
+                    entered.clear()
+                    started = time.monotonic()
+                    responses = await asyncio.gather(
+                        *(client.get("/health/ready") for _ in range(80))
+                    )
+                    elapsed = time.monotonic() - started
+                    assert entered.is_set()
+                    assert all(response.status_code == 503 for response in responses)
+                    assert all(
+                        response.json() == {"status": "unavailable"} for response in responses
+                    )
+                    assert 2.9 <= elapsed < 3.75
+                    assert counts["submitted"] == cycle + 1
+                    assert counts["opened"] == cycle + 1
+                    assert counts["closed"] == cycle
+                    live = await client.get("/health/live")
+                    assert live.status_code == 200
+
+                    extra = [asyncio.create_task(client.get("/health/ready")) for _ in range(80)]
+                    await asyncio.sleep(0.05)
+                    assert counts["submitted"] == cycle + 1
+                    for task in extra:
+                        task.cancel()
+                    await asyncio.gather(*extra, return_exceptions=True)
+
+                    release.set()
+                    pending: main.ReadinessCheck = main.app.state.readiness_check
+                    assert pending.pending is not None
+                    while not pending.pending.done():
+                        await asyncio.sleep(0.01)
+                    await asyncio.sleep(0)
+                    assert counts["closed"] == cycle + 1
+                    print(
+                        f"synthetic cycle={cycle + 1} responses=80 elapsed_ms={elapsed * 1000:.1f}"
+                        f" submitted={counts['submitted']} opened={counts['opened']}"
+                        f" closed={counts['closed']}"
+                    )
+
+                available = True
+                recovered = await client.get("/health/ready")
+                assert recovered.status_code == 200
+                assert counts == {"opened": 3, "closed": 3, "submitted": 3}
+                gc.collect()
+                await asyncio.sleep(0)
+                assert not errors
+
+    try:
+        asyncio.run(exercise())
+    finally:
+        release.set()
+    assert "synthetic private detail" not in caplog.text
+    assert "Unexpected readiness check error: RuntimeError" in caplog.text
+
+
+def test_application_pool_exhaustion_recovery_is_repeatable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     pool = cast(QueuePool, main.engine.pool)
     pool_size = pool.size()
     assert pool_size == 5
+    original_connect = main.engine.connect
+    checks = 0
+
+    def counted_connect() -> object:
+        nonlocal checks
+        checks += 1
+        return original_connect()
+
+    monkeypatch.setattr(main.engine, "connect", counted_connect)
+
+    async def exercise() -> None:
+        async with main.app.router.lifespan_context(main.app):
+            transport = httpx.ASGITransport(app=main.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                for cycle in range(2):
+                    held_connections = [original_connect() for _ in range(pool_size)]
+                    try:
+                        live = await client.get("/health/live")
+                        started = time.monotonic()
+                        responses = await asyncio.gather(
+                            *(client.get("/health/ready") for _ in range(80))
+                        )
+                        elapsed = time.monotonic() - started
+                        assert live.status_code == 200
+                        assert all(response.status_code == 503 for response in responses)
+                        assert all(
+                            response.json() == {"status": "unavailable"} for response in responses
+                        )
+                        assert 2.9 <= elapsed < 3.75
+                        assert checks == cycle * 2 + 1
+                        assert pool.checkedout() == pool_size
+                    finally:
+                        for connection in held_connections:
+                            connection.close()
+                    pending: main.ReadinessCheck = main.app.state.readiness_check
+                    assert pending.pending is not None
+                    try:
+                        await pending.pending
+                    except SQLAlchemyTimeoutError:
+                        pass
+                    assert pool.checkedout() == 0
+                    recovered = await client.get("/health/ready")
+                    assert recovered.status_code == 200
+                    assert pool.checkedout() == 0
+                    print(
+                        f"postgres cycle={cycle + 1} responses=80 elapsed_ms={elapsed * 1000:.1f}"
+                        f" checks={checks} checked_out={pool.checkedout()}"
+                    )
+
+    asyncio.run(exercise())
+
+
+def test_stalled_postgres_query_is_bounded_and_recovers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pool = cast(QueuePool, main.engine.pool)
+    original_connect = main.engine.connect
+    checks = 0
+
+    def counted_connect() -> object:
+        nonlocal checks
+        checks += 1
+        return original_connect()
+
+    def stall_query(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> tuple[str, object]:
+        if statement == "SELECT 1":
+            return "SET LOCAL statement_timeout = 0; SELECT pg_sleep(5)", parameters
+        return statement, parameters
+
+    async def exercise() -> None:
+        async with main.app.router.lifespan_context(main.app):
+            transport = httpx.ASGITransport(app=main.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                assert (await client.get("/health/ready")).status_code == 200
+                monkeypatch.setattr(main.engine, "connect", counted_connect)
+                event.listen(main.engine, "before_cursor_execute", stall_query, retval=True)
+                try:
+                    started = time.monotonic()
+                    responses = await asyncio.gather(
+                        *(client.get("/health/ready") for _ in range(80))
+                    )
+                    elapsed = time.monotonic() - started
+                    assert all(response.status_code == 503 for response in responses)
+                    assert all(
+                        response.json() == {"status": "unavailable"} for response in responses
+                    )
+                    assert 2.9 <= elapsed < 3.75
+                    assert checks == 1
+                    assert (await client.get("/health/live")).status_code == 200
+                    check: main.ReadinessCheck = main.app.state.readiness_check
+                    assert check.pending is not None
+                    try:
+                        await asyncio.wait_for(asyncio.shield(check.pending), timeout=1.5)
+                    except SQLAlchemyError:
+                        pass
+                    assert check.pending.done()
+                    assert pool.checkedout() == 0
+                    print(
+                        f"stalled_query requests=80 elapsed_ms={elapsed * 1000:.1f}"
+                        f" checks={checks} checked_out={pool.checkedout()}"
+                    )
+                finally:
+                    event.remove(main.engine, "before_cursor_execute", stall_query)
+                assert (await client.get("/health/ready")).status_code == 200
+                assert pool.checkedout() == 0
+
+    asyncio.run(exercise())
+
+
+def test_normal_database_operation_does_not_inherit_readiness_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected_resolution(_host: str, _port: int, _deadline: float) -> tuple[str, str]:
+        raise AssertionError("ordinary connections must not use the readiness resolver")
+
+    main.engine.dispose()
+    monkeypatch.setattr("core.database.resolve_for_readiness", unexpected_resolution)
+    with main.engine.connect() as connection:
+        started = time.monotonic()
+        connection.exec_driver_sql("SET LOCAL statement_timeout = 0; SELECT pg_sleep(3.2)")
+        elapsed = time.monotonic() - started
+    assert 3.1 <= elapsed < 5
+
+
+def test_slow_readiness_resolver_uses_shared_pool_and_recovers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    original_popen = subprocess.Popen
+    marker = tmp_path / "slow-dns-reached"
+    main.engine.dispose()
+
+    def slow_popen(
+        args: list[str],
+        *,
+        stdin: int,
+        stdout: int,
+        stderr: int,
+        text: bool,
+        env: dict[str, str],
+        close_fds: bool,
+    ) -> subprocess.Popen[str]:
+        assert text
+        return original_popen(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                (
+                    "import os,pathlib,runpy,socket,sys,time; original=socket.getaddrinfo; "
+                    "socket.getaddrinfo=lambda host,*a,**k:("
+                    "pathlib.Path(os.environ['F03_MARKER']).write_text(host),"
+                    "time.sleep(0.6),original(os.environ['F03_DB_HOST'],*a,**k))[2]; "
+                    "runpy.run_path(sys.argv[1],run_name='__main__')"
+                ),
+                args[-1],
+            ],
+            stdin=stdin,
+            stdout=stdout,
+            stderr=stderr,
+            text=True,
+            env={**env, "F03_MARKER": str(marker), "F03_DB_HOST": main.settings.database.host},
+            close_fds=close_fds,
+        )
+
+    with monkeypatch.context() as patch:
+        _use_test_dns_hostname(patch)
+        patch.setattr("core.resolver.subprocess.Popen", slow_popen)
+        with TestClient(main.app) as client:
+            started = time.monotonic()
+            response = client.get("/health/ready")
+            elapsed = time.monotonic() - started
+            assert response.status_code == 200
+            assert marker.read_text() == _TEST_DNS_HOST
+            assert 0.6 <= elapsed < 3.75
+            assert cast(QueuePool, main.engine.pool).checkedout() == 0
+
+
+def test_failed_readiness_resolution_is_generic_and_recovers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    main.engine.dispose()
+
+    def missing_host(_host: str, port: int, deadline: float) -> tuple[str, str]:
+        return resolve_for_readiness("nonexistent.invalid", port, deadline)
 
     with TestClient(main.app) as client:
-        for cycle in range(2):
-            held_connections = [main.engine.connect() for _ in range(pool_size)]
+        with monkeypatch.context() as patch:
+            patch.setattr("core.database.resolve_for_readiness", missing_host)
+            assert client.get("/health/live").status_code == 200
+            response = client.get("/health/ready")
+            assert response.status_code == 503
+            assert response.json() == {"status": "unavailable"}
+            check: main.ReadinessCheck = main.app.state.readiness_check
+            assert check.pending is not None
+            for _ in range(100):
+                if check.pending.done():
+                    break
+                time.sleep(0.02)
+            assert check.pending.done()
+            assert cast(QueuePool, main.engine.pool).checkedout() == 0
+        assert client.get("/health/ready").status_code == 200
+        assert cast(QueuePool, main.engine.pool).checkedout() == 0
 
-            try:
-                live_response = client.get("/health/live")
 
-                started = time.monotonic()
-                ready_response = client.get("/health/ready")
-                elapsed = time.monotonic() - started
+def test_stalled_readiness_resolver_releases_pool_and_recovers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    original_popen = subprocess.Popen
+    processes: list[subprocess.Popen[str]] = []
+    marker = tmp_path / "stalled-dns-reached"
+    main.engine.dispose()
 
-                assert live_response.status_code == 200
-                assert live_response.json() == {"status": "ok"}
-                assert ready_response.status_code == 503
-                assert ready_response.json() == {"status": "unavailable"}
-                assert 2.9 <= elapsed < 3.75
-            finally:
-                for connection in held_connections:
-                    connection.close()
+    def stalled_popen(
+        args: list[str],
+        *,
+        stdin: int,
+        stdout: int,
+        stderr: int,
+        text: bool,
+        env: dict[str, str],
+        close_fds: bool,
+    ) -> subprocess.Popen[str]:
+        assert text
+        process = original_popen(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                (
+                    "import os,pathlib,runpy,socket,sys,time; "
+                    "socket.getaddrinfo=lambda host,*a,**k:("
+                    "pathlib.Path(os.environ['F03_MARKER']).write_text(host),time.sleep(60)); "
+                    "runpy.run_path(sys.argv[1],run_name='__main__')"
+                ),
+                args[-1],
+            ],
+            stdin=stdin,
+            stdout=stdout,
+            stderr=stderr,
+            text=True,
+            env={**env, "F03_MARKER": str(marker)},
+            close_fds=close_fds,
+        )
+        processes.append(process)
+        return process
 
-            time.sleep(0.25)
-            assert pool.checkedout() == 0
+    async def exercise() -> None:
+        loop = asyncio.get_running_loop()
+        errors: list[dict[str, object]] = []
+        loop.set_exception_handler(lambda _loop, context: errors.append(context))
+        async with main.app.router.lifespan_context(main.app):
+            transport = httpx.ASGITransport(app=main.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                for cycle in range(2):
+                    marker.unlink(missing_ok=True)
+                    with monkeypatch.context() as patch:
+                        _use_test_dns_hostname(patch)
+                        patch.setattr("core.resolver.subprocess.Popen", stalled_popen)
+                        started = time.monotonic()
+                        requests = [
+                            asyncio.create_task(client.get("/health/ready")) for _ in range(80)
+                        ]
+                        await asyncio.sleep(0.2)
+                        assert (await client.get("/health/live")).status_code == 200
+                        responses = await asyncio.gather(*requests)
+                        elapsed = time.monotonic() - started
+                        assert all(response.status_code == 503 for response in responses)
+                        assert all(
+                            response.json() == {"status": "unavailable"} for response in responses
+                        )
+                        assert elapsed < 3.75
+                        check: main.ReadinessCheck = main.app.state.readiness_check
+                        assert check.pending is not None
+                        try:
+                            await asyncio.wait_for(asyncio.shield(check.pending), 2)
+                        except SQLAlchemyError:
+                            pass
+                        assert check.pending.done()
+                        assert marker.read_text() == _TEST_DNS_HOST
+                        assert len(processes) == cycle + 1
+                        assert processes[-1].poll() is not None
+                        assert cast(QueuePool, main.engine.pool).checkedout() == 0
+                        print(
+                            f"stalled_dns cycle={cycle + 1} responses=80 "
+                            f"elapsed_ms={elapsed * 1000:.1f} checked_out=0"
+                        )
+                    recovered = await client.get("/health/ready")
+                    assert recovered.status_code == 200
+                    assert cast(QueuePool, main.engine.pool).checkedout() == 0
+                    main.engine.dispose()
+                gc.collect()
+                await asyncio.sleep(0)
+                assert not errors
 
-            recovered = client.get("/health/ready")
-            assert recovered.status_code == 200
-            assert recovered.json() == {"status": "ok"}
+    asyncio.run(exercise())

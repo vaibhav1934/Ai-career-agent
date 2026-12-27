@@ -1,5 +1,8 @@
 # Known Issues
 
-- F02-LOW-01: container security hardening (read-only root filesystem, dropped capabilities and explicit security options) remains deferred until before production deployment.
+- F02-LOW-01: corrected and tested for the existing local Compose deployment: read-only roots, restricted capabilities and no-new-privileges. PostgreSQL retains four entrypoint capabilities, while tested steady-state processes are non-root with zero effective capabilities. A future production deployment is not yet defined and must independently validate equivalent controls before release.
+- F03 readiness: the resolver subprocess and scoped driver deadline released resources and recovered from the tested simulated DNS and paused-PostgreSQL stalls. The subprocess receives a restricted environment; custom NSS resolvers requiring other variables are unverified. OS process creation/termination and arbitrary blocking outside the timed driver waits do not have a universal hard real-time guarantee. The implementation uses Psycopg private connection/resolution internals and requires revalidation on upgrades.
+- F03 secondary diagnostic: Windows HTTPX exceeded 3750 ms in three of five current 80-request cycles (22/30/0/0/35 requests over); Docker HTTPX and all 20 owner-authorized primary non-HTTPX cold/warm cycles passed. Previous HTTPX failures remain in TEST_REPORT. Pool instrumentation supports client assignment churn and scheduling as contributors, but Windows, network and library costs are not individually quantified.
+- F03 DNS test portability (corrected): DNS tests now use a synthetic hostname and assert that the injected resolver stall is reached; numeric-IP handling has separate coverage. Host suites with both numeric and hostname DB configurations passed.
 - The review-bundle generator remains a separate approved task and is not part of F01.
 - Global Python 3.14.7 remains untouched.
