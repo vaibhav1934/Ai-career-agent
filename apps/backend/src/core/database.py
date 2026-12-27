@@ -30,6 +30,9 @@ def readiness_deadline() -> Iterator[None]:
 
 
 class _ReadinessConnection(Connection[TupleRow]):
+    # Psycopg has no public per-attempt deadline or I/O wait hook. These overrides rely on 3.3.x
+    # internals (connect() calling _connect_attempt, execution waiting through wait()); the
+    # dependency is pinned below 3.4 and both paths have behavioral regression tests.
     @classmethod
     def _connect_attempt(cls, conninfo: str, *, timeout: float) -> Self:
         deadline = _readiness_deadline.get()

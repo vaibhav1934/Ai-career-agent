@@ -1,11 +1,13 @@
 import asyncio
 import concurrent.futures
 import gc
+import socket
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from types import TracebackType
 from typing import Self, cast
@@ -14,13 +16,28 @@ import httpx
 import main
 import pytest
 from core.resolver import resolve_for_readiness
-from fastapi.testclient import TestClient
 from sqlalchemy import Connection, event
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.pool import QueuePool
 
 _TEST_DNS_HOST = "f03-resolution.invalid"
+
+
+@asynccontextmanager
+async def _app_client() -> AsyncIterator[httpx.AsyncClient]:
+    async with main.app.router.lifespan_context(main.app):
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client
+
+
+def _get(*paths: str) -> list[httpx.Response]:
+    async def exercise() -> list[httpx.Response]:
+        async with _app_client() as client:
+            return [await client.get(path) for path in paths]
+
+    return asyncio.run(exercise())
 
 
 def _use_test_dns_hostname(patch: pytest.MonkeyPatch) -> None:
@@ -48,8 +65,7 @@ def test_live_is_available_without_database(monkeypatch: pytest.MonkeyPatch) -> 
 
     monkeypatch.setattr(main.engine, "connect", lambda: UnavailableConnection())
 
-    with TestClient(main.app) as client:
-        response = client.get("/health/live")
+    (response,) = _get("/health/live")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
@@ -73,8 +89,7 @@ def test_ready_is_ok_when_database_is_available(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(main.engine, "connect", lambda: AvailableConnection())
 
-    with TestClient(main.app) as client:
-        response = client.get("/health/ready")
+    (response,) = _get("/health/ready")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
@@ -97,8 +112,7 @@ def test_ready_is_generic_503_when_database_is_unavailable(
 
     monkeypatch.setattr(main.engine, "connect", lambda: UnavailableConnection())
 
-    with TestClient(main.app) as client:
-        response = client.get("/health/ready")
+    (response,) = _get("/health/ready")
 
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable"}
@@ -119,8 +133,7 @@ def test_ready_maps_pool_timeout_to_generic_503(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(main.engine, "connect", lambda: ExhaustedPool())
 
-    with TestClient(main.app) as client:
-        response = client.get("/health/ready")
+    (response,) = _get("/health/ready")
 
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable"}
@@ -383,18 +396,22 @@ def test_normal_database_operation_does_not_inherit_readiness_deadline(
 
     main.engine.dispose()
     monkeypatch.setattr("core.database.resolve_for_readiness", unexpected_resolution)
-    with TestClient(main.app) as client:
-        pid = ordinary_query()
-        assert client.get("/health/ready").status_code == 200
-        ordinary_query(pid)
-        event.listen(main.engine, "before_cursor_execute", fail_readiness)
-        try:
-            response = client.get("/health/ready")
-            assert response.status_code == 503
-            assert response.json() == {"status": "unavailable"}
-        finally:
-            event.remove(main.engine, "before_cursor_execute", fail_readiness)
-        ordinary_query(pid)
+
+    async def exercise() -> None:
+        async with _app_client() as client:
+            pid = ordinary_query()
+            assert (await client.get("/health/ready")).status_code == 200
+            ordinary_query(pid)
+            event.listen(main.engine, "before_cursor_execute", fail_readiness)
+            try:
+                response = await client.get("/health/ready")
+                assert response.status_code == 503
+                assert response.json() == {"status": "unavailable"}
+            finally:
+                event.remove(main.engine, "before_cursor_execute", fail_readiness)
+            ordinary_query(pid)
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize(("configured", "expected"), [(0, 3000), (2000, 2000), (5000, 3000)])
@@ -418,23 +435,27 @@ def test_readiness_statement_timeout_is_local_and_preserves_stricter_settings(
             observed.append(value)
 
     main.engine.dispose()
-    with TestClient(main.app) as client:
-        with main.engine.connect() as connection:
-            connection.exec_driver_sql(f"SET statement_timeout = {configured}")
-            connection.commit()
-        event.listen(main.engine, "before_cursor_execute", observe_readiness)
-        try:
-            assert client.get("/health/ready").status_code == 200
-        finally:
-            event.remove(main.engine, "before_cursor_execute", observe_readiness)
-        assert observed == [expected]
-        with main.engine.connect() as connection:
-            assert (
-                connection.exec_driver_sql(
-                    "SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout'"
-                ).scalar_one()
-                == configured
-            )
+
+    async def exercise() -> None:
+        async with _app_client() as client:
+            with main.engine.connect() as connection:
+                connection.exec_driver_sql(f"SET statement_timeout = {configured}")
+                connection.commit()
+            event.listen(main.engine, "before_cursor_execute", observe_readiness)
+            try:
+                assert (await client.get("/health/ready")).status_code == 200
+            finally:
+                event.remove(main.engine, "before_cursor_execute", observe_readiness)
+            assert observed == [expected]
+            with main.engine.connect() as connection:
+                assert (
+                    connection.exec_driver_sql(
+                        "SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout'"
+                    ).scalar_one()
+                    == configured
+                )
+
+    asyncio.run(exercise())
 
 
 def test_slow_readiness_resolver_uses_shared_pool_and_recovers(
@@ -480,14 +501,13 @@ def test_slow_readiness_resolver_uses_shared_pool_and_recovers(
     with monkeypatch.context() as patch:
         _use_test_dns_hostname(patch)
         patch.setattr("core.resolver.subprocess.Popen", slow_popen)
-        with TestClient(main.app) as client:
-            started = time.monotonic()
-            response = client.get("/health/ready")
-            elapsed = time.monotonic() - started
-            assert response.status_code == 200
-            assert marker.read_text() == _TEST_DNS_HOST
-            assert 0.6 <= elapsed < 3.75
-            assert cast(QueuePool, main.engine.pool).checkedout() == 0
+        started = time.monotonic()
+        (response,) = _get("/health/ready")
+        elapsed = time.monotonic() - started
+        assert response.status_code == 200
+        assert marker.read_text() == _TEST_DNS_HOST
+        assert 0.6 <= elapsed < 3.75
+        assert cast(QueuePool, main.engine.pool).checkedout() == 0
 
 
 def test_failed_readiness_resolution_is_generic_and_recovers(
@@ -498,23 +518,26 @@ def test_failed_readiness_resolution_is_generic_and_recovers(
     def missing_host(_host: str, port: int, deadline: float) -> tuple[str, str]:
         return resolve_for_readiness("nonexistent.invalid", port, deadline)
 
-    with TestClient(main.app) as client:
-        with monkeypatch.context() as patch:
-            patch.setattr("core.database.resolve_for_readiness", missing_host)
-            assert client.get("/health/live").status_code == 200
-            response = client.get("/health/ready")
-            assert response.status_code == 503
-            assert response.json() == {"status": "unavailable"}
-            check: main.ReadinessCheck = main.app.state.readiness_check
-            assert check.pending is not None
-            for _ in range(100):
-                if check.pending.done():
-                    break
-                time.sleep(0.02)
-            assert check.pending.done()
+    async def exercise() -> None:
+        async with _app_client() as client:
+            with monkeypatch.context() as patch:
+                patch.setattr("core.database.resolve_for_readiness", missing_host)
+                assert (await client.get("/health/live")).status_code == 200
+                response = await client.get("/health/ready")
+                assert response.status_code == 503
+                assert response.json() == {"status": "unavailable"}
+                check: main.ReadinessCheck = main.app.state.readiness_check
+                assert check.pending is not None
+                for _ in range(100):
+                    if check.pending.done():
+                        break
+                    await asyncio.sleep(0.02)
+                assert check.pending.done()
+                assert cast(QueuePool, main.engine.pool).checkedout() == 0
+            assert (await client.get("/health/ready")).status_code == 200
             assert cast(QueuePool, main.engine.pool).checkedout() == 0
-        assert client.get("/health/ready").status_code == 200
-        assert cast(QueuePool, main.engine.pool).checkedout() == 0
+
+    asyncio.run(exercise())
 
 
 def test_stalled_readiness_resolver_releases_pool_and_recovers(
@@ -607,4 +630,113 @@ def test_stalled_readiness_resolver_releases_pool_and_recovers(
                 await asyncio.sleep(0)
                 assert not errors
 
+    asyncio.run(exercise())
+
+
+def test_connect_attempt_deadline_is_apportioned_and_stalled_socket_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Regression for the _connect_attempt override: an unanswered first address must not consume
+    # Psycopg's whole 3 s connect_timeout, and its socket must be closed when the attempt expires.
+    port = main.settings.database.port
+    stall_address = "127.0.0.2"
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind((stall_address, port))
+    listener.listen(4)
+    listener.settimeout(5)
+    timings: dict[str, float] = {}
+
+    def hold_unanswered() -> None:
+        connection, _ = listener.accept()
+        timings["accepted"] = time.monotonic()
+        with connection:
+            connection.settimeout(5)
+            try:
+                while connection.recv(1024):
+                    pass
+            except OSError:
+                return
+            timings["closed"] = time.monotonic()
+
+    def stalled_first(host: str, port: int, deadline: float) -> tuple[str, str]:
+        hosts, addresses = resolve_for_readiness(host, port, deadline)
+        return f"{host},{hosts}", f"{stall_address},{addresses}"
+
+    holder = threading.Thread(target=hold_unanswered, daemon=True)
+    holder.start()
+    main.engine.dispose()
+    monkeypatch.setattr("core.database.resolve_for_readiness", stalled_first)
+    try:
+        started = time.monotonic()
+        (response,) = _get("/health/ready")
+        elapsed = time.monotonic() - started
+        holder.join(5)
+    finally:
+        listener.close()
+        main.engine.dispose()
+    assert response.status_code == 200
+    assert elapsed < 3.0
+    assert "closed" in timings
+    assert timings["closed"] - timings["accepted"] < 2.0
+    assert cast(QueuePool, main.engine.pool).checkedout() == 0
+
+
+def test_readiness_wait_timeout_releases_server_work_and_pool_reuses_healthy_connection() -> None:
+    # Regression for the wait override: a stalled readiness query is abandoned within the
+    # deadline, the server statement is cancelled, and the pool never reuses the broken connection.
+    stalled: list[int] = []
+
+    def stall_readiness(
+        connection: Connection,
+        _cursor: object,
+        statement: str,
+        parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> tuple[str, object]:
+        if statement == "SELECT 1":
+            stalled.append(connection.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
+            return "SELECT pg_sleep(5)", parameters
+        return statement, parameters
+
+    def stalled_backend_active(pid: int) -> bool:
+        with main.engine.connect() as connection:
+            count: int = connection.exec_driver_sql(
+                "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' "
+                f"AND query = 'SELECT pg_sleep(5)' AND pid = {pid}"
+            ).scalar_one()
+            return count > 0
+
+    async def exercise() -> None:
+        async with _app_client() as client:
+            event.listen(main.engine, "before_cursor_execute", stall_readiness, retval=True)
+            try:
+                started = time.monotonic()
+                response = await client.get("/health/ready")
+                elapsed = time.monotonic() - started
+            finally:
+                event.remove(main.engine, "before_cursor_execute", stall_readiness)
+            assert response.status_code == 503
+            assert response.json() == {"status": "unavailable"}
+            assert elapsed < 3.75
+            check: main.ReadinessCheck = main.app.state.readiness_check
+            assert check.pending is not None
+            for _ in range(100):
+                if check.pending.done():
+                    break
+                await asyncio.sleep(0.02)
+            assert check.pending.done()
+            assert cast(QueuePool, main.engine.pool).checkedout() == 0
+            for _ in range(40):
+                if not stalled_backend_active(stalled[0]):
+                    break
+                await asyncio.sleep(0.05)
+            assert not stalled_backend_active(stalled[0])
+            with main.engine.connect() as connection:
+                pid: int = connection.exec_driver_sql("SELECT pg_backend_pid()").scalar_one()
+            assert pid != stalled[0]
+            assert (await client.get("/health/ready")).status_code == 200
+            assert cast(QueuePool, main.engine.pool).checkedout() == 0
+
+    main.engine.dispose()
     asyncio.run(exercise())

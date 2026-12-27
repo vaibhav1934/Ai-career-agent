@@ -1,3 +1,4 @@
+import json
 import runpy
 import socket
 import subprocess
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import alembic.context
+import core.resolver
 import pytest
 from core.config import DatabaseSettings, Settings
 from core.database import create_database_engine, get_session, session_factory
@@ -175,6 +177,81 @@ def test_readiness_resolver_preserves_numeric_ipv6(monkeypatch: pytest.MonkeyPat
     hosts, addresses = resolve_for_readiness("::1", 5432, time.monotonic() + 3)
     assert hosts == "::1"
     assert addresses == "::1"
+
+
+@pytest.mark.parametrize(
+    ("host", "hostaddr"),
+    [
+        ("localhost", None),
+        ("localhost,127.0.0.1", None),
+        ("127.0.0.1", None),
+        ("nonexistent.invalid,localhost", None),
+        ("/var/run/postgresql", None),
+        ("a.invalid,b.invalid", "192.0.2.1,192.0.2.2"),
+    ],
+)
+def test_readiness_resolver_matches_psycopg_attempt_planning(
+    monkeypatch: pytest.MonkeyPatch, host: str, hostaddr: str | None
+) -> None:
+    # Upgrade canary: the parent-side plan must match the attempts Psycopg itself would build.
+    from psycopg._conninfo_attempts import conninfo_attempts
+
+    for name in ("PGHOSTADDR", "PGTARGETSESSIONATTRS", "PGLOADBALANCEHOSTS"):
+        monkeypatch.delenv(name, raising=False)
+    if hostaddr:
+        monkeypatch.setenv("PGHOSTADDR", hostaddr)
+    expected = [
+        (str(attempt["host"]), str(attempt.get("hostaddr") or hostaddr or ""))
+        for attempt in conninfo_attempts({"host": host, "port": "5432"})
+    ]
+    hosts, addresses = resolve_for_readiness(host, 5432, time.monotonic() + 3)
+    assert list(zip(hosts.split(","), addresses.split(","), strict=True)) == expected
+
+
+def test_readiness_resolver_rejects_mismatched_inherited_hostaddr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PGHOSTADDR", "192.0.2.1,192.0.2.2")
+    with pytest.raises(OperationalError, match="readiness resolution failed"):
+        resolve_for_readiness("synthetic.invalid", 5432, time.monotonic() + 3)
+
+
+@pytest.mark.parametrize(
+    ("host", "hostaddr"),
+    [("127.0.0.1", None), ("::1", None), ("synthetic.invalid", "192.0.2.1"), ("/tmp", None)],
+)
+def test_readiness_resolver_starts_no_child_without_hostname_lookup(
+    monkeypatch: pytest.MonkeyPatch, host: str, hostaddr: str | None
+) -> None:
+    def unexpected_child(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("no resolver child is needed")
+
+    monkeypatch.delenv("PGHOSTADDR", raising=False)
+    if hostaddr:
+        monkeypatch.setenv("PGHOSTADDR", hostaddr)
+    monkeypatch.setattr("core.resolver.subprocess.Popen", unexpected_child)
+    hosts, addresses = resolve_for_readiness(host, 5432, time.monotonic() + 3)
+    assert (hosts, addresses) == (host, hostaddr or ("" if host.startswith("/") else host))
+
+
+def test_readiness_resolver_child_imports_no_database_driver() -> None:
+    child = Path(core.resolver.__file__).with_name("_resolver_child.py")
+    probe = (
+        "import runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__'); "
+        "print(); print(sorted(m for m in sys.modules if m.split('.')[0] in "
+        "('psycopg', 'psycopg_binary', 'sqlalchemy')))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", probe, str(child)],
+        input='{"queries": [["localhost", "5432"]]}',
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    output, imported = result.stdout.splitlines()
+    assert json.loads(output)["results"][0]
+    assert imported == "[]"
 
 
 @pytest.mark.parametrize("failure_stage", ["connect", "migration"])

@@ -246,7 +246,7 @@ Current verdict remains **FAIL**. Backend pytest, six acceptance scenarios, new 
 
 ## M01-F03 owner-approved resolver subprocess correction
 
-The preceding investigation was a historical decision point. The owner subsequently approved the resolver subprocess approach, not F03 itself. The current uncommitted implementation keeps the original SQLAlchemy engine, pool and single-flight guard. For a new readiness connection, a short-lived child uses the installed Psycopg/system resolver; hostnames are retained alongside resolved addresses. The child receives a resolver-specific environment allowlist, not database passwords or arbitrary API-key variables. A timed-out child is killed and reaped; ordinary database connections retain the original driver path. The remaining deadline is apportioned among multiple connection attempts so fallback cannot multiply the readiness deadline. This can shorten the time available to an individual address.
+The preceding investigation was a historical decision point. The owner subsequently approved the resolver subprocess approach, not F03 itself. At that stage, the implementation kept the original SQLAlchemy engine, pool and single-flight guard. For a new readiness connection, a short-lived child used the installed Psycopg/system resolver; hostnames were retained alongside resolved addresses. The child received a resolver-specific environment allowlist, not database passwords or arbitrary API-key variables. A timed-out child was killed and reaped; ordinary database connections retained the original driver path. The remaining deadline was apportioned among multiple connection attempts so fallback could not multiply the readiness deadline. This could shorten the time available to an individual address.
 
 Psycopg 3.3.11 private resolution and connection-attempt internals are used and must be revalidated when upgrading. The child environment may not cover unusual NSS modules requiring other environment variables. OS process creation/termination and arbitrary blocking outside the timed driver waits do not have a universal hard real-time guarantee.
 
@@ -651,3 +651,108 @@ Corrective validation verdict: **PASS — ready for independent review**, subjec
 - A local heuristic scan of the 22 changed files found no common private-key, GitHub, AWS, Slack, Google or JWT token patterns and no non-placeholder literal credential candidates. The scan does not establish absence of other secrets, personal information or confidential data.
 
 These are commit-gate regressions, not a new independent review or owner approval. For the earlier 1,600-request acceptance run and its timing distribution, see the preceding section; it was not rerun at this gate.
+
+## M01-F03 open-risk investigation at `7105ec7a50e42447e4dca592ba460a93c3bb8b9c`
+
+Read-only with respect to application code. Every experiment ran against a temporary `git archive` extract of the commit, isolated tmpfs PostgreSQL containers and synthetic credentials. Hashes of `resolver.py`, `database.py`, `main.py` and `test_health.py` matched the commit after the clean runs. Session-only instrumentation (`f03_dns_diag.py` pytest plugin) logged timestamped resolver, child-process and readiness events and redirected only real resolver children's stderr to files; it is not tracked. `ai-career-agent_postgres_data` remained present and unmounted.
+
+### DNS-recovery failure
+
+Historical evidence: the earlier failing log shows both 80-request stalled-DNS cycles completed (3026.7 and 3061.9 ms), then the post-restoration recovery request returned 503 at `test_health.py:603`. No resolver or child diagnostics existed for that run, and the session store records only first-edit times, so concurrent edit timing cannot be correlated retrospectively.
+
+| Command | Result |
+|---|---|
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_dns_repro.ps1 -FocusedRuns 30 -FullRuns 5` | Exit 0. Focused stalled-DNS test **30/30 passed**; full Windows suite **5/5 passed, 35 tests each, 1 warning**. No failure reproduced. |
+| Event analysis of the same run (110 real resolver children) | Child communicate 369.8 / 573.8 / 1163.4 / 1721.6 / 2003.8 ms (min/median/p95/p99/max). 70 recovery checks: 1718.1 / 1829.7 / 2227.4 / 2617.9 / 2617.9 ms; minimum remaining budget 382.1 ms. The only non-empty child stderr files were the five expected `nonexistent.invalid` resolution failures. |
+| Recovery decomposition | `localhost` resolved to `::1,127.0.0.1`; the isolated container publishes IPv4 only. Native Windows refused connects took 2035.5-2060.8 ms. Check time minus resolver time was 574.4 / 1247.7 / 1343.7 ms (min/median/max), consistent with the first address consuming its apportioned half of the remaining budget before IPv4 succeeded. Bare `python -I` startup took 62.6-72.9 ms; importing Psycopg's conninfo helpers took 480.7-705.8 ms. |
+| `<session>\f03_dns_interference.ps1`, identical-byte rewrite of the extract's `resolver.py` when the stall ended | 3/3 passed; recovery children 461.9-582.6 ms. |
+| Same harness, partial write of the extract's `resolver.py` during recovery, restored after the child exited | **2/2 failed with the historical signature**: stall cycle 503 in 3035.8/3027.1 ms, recovery child exit 1 with `SyntaxError` in its stderr, recovery 503 at the same assertion. Restored file hash matched the commit. |
+| Same harness, all 14 logical CPUs saturated by busy-loop processes | 3/3 failed with a different signature: the stalled child never reached the DNS marker within 3 s (`FileNotFoundError` on the marker). |
+| First interference attempt | The harness itself hung because it read pytest output only after exit; the pipe filled after the expected partial-write failure. It was stopped, its container and extract removed, and the harness corrected to stream output to a file before the reported runs. |
+
+Conclusion: the failure was not reproduced from unmodified code. The resolver child executes `resolver.py` from disk for each readiness check, so a concurrent edit of that file reproduces the exact historical symptom; that is consistent with the recorded overlapping edits but cannot be proven for the uninstrumented historical run. No product defect was confirmed. In Compose the backend root filesystem is read-only and source is not bind-mounted. The Windows-host recovery margin (minimum 382.1 ms) depends on resolver-child startup and on `localhost` including an unreachable IPv6 address; extreme CPU starvation can produce false 503s.
+
+### Windows HTTPX versus server timing
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File <session>\f03_httpx_compare.ps1 -Cycles 5` exited 0. Each cycle paused PostgreSQL, ran the repository primary client (`cold`, Windows), restored, then ran the session-only HTTPX client against the same instrumented server (`scripts/f03_acceptance_server.py`), both timed from batch release. The HTTPX pool was pre-warmed; no new connections were opened during any batch.
+
+| Cycle | Primary max (ms) | HTTPX min / median / p95 / max (ms) | Matched server max (ms) | HTTPX pre-send max (ms) | Send-to-headers minus server, max (ms) | Client CPU / loop-lag max |
+|---|---:|---|---:|---:|---:|---|
+| 1 | 3052.63 | 3241.91 / 3342.25 / 3435.77 / 3443.11 | 3000.54 | 2464.55 | 129.34 | 77.6% / 214.76 ms |
+| 2 | 3052.81 | 3271.03 / 3371.34 / 3462.69 / 3474.58 | 3001.02 | 2235.25 | 135.37 | 68.4% / 240.77 ms |
+| 3 | 3056.33 | 3265.27 / 3377.52 / 3441.41 / 3447.85 | 3004.44 | 2088.07 | 84.00 | 64.8% / 230.83 ms |
+| 4 | 3050.02 | 3228.85 / 3301.63 / 3349.16 / 3353.86 | 3001.06 | 1717.60 | 46.61 | 51.7% / 199.78 ms |
+| 5 | 3050.63 | 3287.33 / 3379.16 / 3432.18 / 3438.05 | 3001.22 | 1978.51 | 57.17 | 60.9% / 261.84 ms |
+
+Primary server maximum was 3011.08 ms. Historical HTTPX logs in the session (45 cycles) show the same pattern: failing Windows cycles reached 9882.45 ms end to end with pre-send up to 8357.28 ms, while matched server duration never exceeded 3003.13 ms. The excess occurs before HTTP request headers are sent, in the client process. HTTPX pool assignment and client event-loop scheduling were not separately instrumented, so their individual shares remain unquantified. No HTTPX cycle exceeded 3750 ms in this run.
+
+### Test warning and Psycopg API inventory
+
+- Warning: `.venv/Lib/site-packages/starlette/testclient.py:40-44` issues `StarletteDeprecationWarning` at import when `httpx2` is not installed and Starlette falls back to `httpx` (installed: Starlette 1.11.2, FastAPI 0.168.5, httpx 0.29.0, httpx2 absent). It is reached via `fastapi/testclient.py:1` from `apps/backend/tests/test_health.py:17`. No project code calls a deprecated API; removing it requires a new development dependency.
+- Private Psycopg modules: `apps/backend/src/core/resolver.py:81` (`psycopg._conninfo_attempts.conninfo_attempts`) and `:82` (`psycopg._conninfo_utils.get_param`).
+- Private method: `apps/backend/src/core/database.py:34` overrides and `:43` calls `Connection._connect_attempt`; in 3.3.11 `Connection.connect` calls it.
+- Undocumented method: `database.py:45-58` overrides `Connection.wait` and calls `close()` after a timeout. `wait` is absent from the published Connection API documentation. That documentation describes a Psycopg 3.4 change in which `close()` cancels a running query and waits for release; this was not tested.
+- Public imports: `psycopg.abc.PQGen` (`database.py:9`) and `psycopg.abc.ConnDict` (`resolver.py:83`). Tests and scripts use no private Psycopg API.
+- The lock pins 3.3.11, which PyPI reported as the latest release; `pyproject.toml:9` permits `>=3.2,<4`.
+
+No confirmed defect required a correction; no application code or tests were changed.
+
+## M01-F03 final engineering hardening after `7105ec7a`
+
+Bounded to the open risks above. All runs used isolated tmpfs PostgreSQL containers and synthetic credentials; `ai-career-agent_postgres_data` remained present and unmounted. Session-only tooling is under `<session>` and is not tracked.
+
+### Evidence that drove the changes
+
+| Command or probe | Result |
+|---|---|
+| `python -I -X importtime -c "import psycopg._conninfo_attempts, psycopg._conninfo_utils"` | 476.3 ms cumulative, almost entirely `psycopg/__init__` (pq 288.6 ms, binary/version and asyncio about 90 ms each). The old child ran `resolver.py` as a script, whose top-level `from psycopg import OperationalError` also loaded the driver. |
+| 10 timed child launches each | Psycopg-importing child median 780.4 ms (max 830.1); stdlib-only `getaddrinfo` child with `-I` median 107.8 ms (max 142.3). Adding `-S` was not faster (137.8 ms), so it was not adopted. |
+| Psycopg 3.3.11 source (`_conninfo_attempts.py`, `_conninfo_utils.py`, `connection.py`, `waiting.py`) | `is_ip_address` is `ipaddress.ip_address`; host/hostaddr planning reads only the parameters and `PGHOSTADDR`; `Connection.connect` calls `_connect_attempt`; `wait_connect_gen` finishes the libpq connection on timeout. No public API bounds a single attempt below the 2 s minimum integer `connect_timeout` or bounds client-side I/O waits. |
+| Current resolver with `PGTARGETSESSIONATTRS=prefer-standby` | Child returned 2 hosts; `connect` planned 4 attempts. Hypothesised duplicate expansion was **not** present (the child does not inherit that variable). |
+| Starlette/FastAPI metadata | Starlette 1.11.2 states `TestClient` requires `httpx2`; its `full` extra allows `httpx>=0.27,<0.29`. Installed httpx is 0.29.0. FastAPI's `standard` extra lists both `httpx<1` and `httpx2`. |
+| Refused loopback connect, three tries | Windows host: about 2.04 s for both `::1` and `127.0.0.1`. Linux container (pinned Python base image, `--network none`): 0.01-1.6 ms. |
+
+### Changes and focused validation
+
+| Command | Result |
+|---|---|
+| `F03_PYTEST_ARGS=<config tests + new and resolver-related health tests> -W error::DeprecationWarning`, run by `<session>\f03_windows_pytest.ps1` against an isolated database | Exit 0, **39 passed**, no warnings. |
+| Same runner with session plugin `f03_disable_override` deleting `_ReadinessConnection._connect_attempt`, then `wait` | Negative controls failed as intended: without `_connect_attempt`, readiness returned 503 (the unanswered first address used the full 3 s); without `wait`, the pool reused stalled backend PID 76. |
+| `<session>\f03_dns_repro.ps1 -FocusedRuns 30 -FullRuns 0 -Worktree` | Exit 0, 30/30 focused stalled-DNS runs passed. |
+
+Before/after recovery after the stalled-DNS cycles (Windows host, `DATABASE_HOST=localhost`, first 30 focused sessions; 60 recovery checks each; min / median / p95 / max, ms):
+
+| Measure | Before (`7105ec7a`) | After |
+|---|---|---|
+| Resolver child | 369.8 / 569.7 / 1278.1 / 2003.8 | 79.6 / 98.5 / 138.4 / 168.3 |
+| Total resolution | 375.6 / 577.9 / 1301.0 / 2043.5 | 88.3 / 109.2 / 148.9 / 186.3 |
+| Connect and SQL | 574.4 / 1247.9 / 1337.4 / 1343.7 | 1454.0 / 1475.8 / 1489.0 / 1495.8 |
+| Full readiness check | 1718.1 / 1824.8 / 2227.4 / 2617.9 | 1565.1 / 1588.5 / 1616.1 / 1646.2 |
+| Minimum remaining budget | 382.1 | 1353.8 |
+
+The connect phase grew because the refused `::1` attempt receives its share of a larger remaining budget; it is bounded by the existing apportioning and is Windows-host specific.
+
+### Regression validation
+
+| Command | Result |
+|---|---|
+| `F03_PYTEST_ARGS='apps/backend/tests -q -s -p no:cacheprovider'` via `<session>\f03_windows_pytest.ps1` | Exit 0, **49 passed in 73.26 s, 0 warnings**. Stalled DNS 3019.5/3028.4 ms, stalled query 3023.5 ms, pool cycles 3020.7/3014.9 ms; zero checkouts. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_hardening_validation.ps1` | Exit 0. Hardened read-only Docker test stage **49 passed in 45.87 s, 0 warnings**; stalled DNS 3035.5/3052.2 ms. Hardening of all three services, isolated volume recreation, upgrade twice, downgrade to base, zero business tables, outage live 200/ready 503 and recovery 200 passed. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_tls_validation.ps1` | Exit 0: encrypted `verify-full` correct hostname, inherited hostaddr, `prefer-standby` fallback and multi-address fallback succeeded; wrong hostname rejected. |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\f03_acceptance.ps1` | Exit 0. 20 cycles x 80 requests = **1,600**, zero over 3750 ms, zero errors or bad responses, peak one check, zero active/checked out, ready 200 after each recovery, no unretrieved future, zero cleanup failures. Maximum 3127.18 ms (previous run 3119.71 ms); maximum server 3040.41 ms. |
+| `ruff check`, `ruff format --check` (13 files), strict `mypy` (8 files), `uv lock --check --offline`, `docker compose --env-file .env.example config --quiet`, pinned-pnpm web typecheck | Each exit 0. `uv lock --offline` changed only the Psycopg specifier; 3.3.11 remains resolved. |
+
+Acceptance per cycle (ms; min / median / p95 / p99 / max; max server; max DB check; over 3750):
+
+| Cycle | Batch end-to-end | Server | DB check | Over |
+|---|---|---:|---:|---:|
+| Windows cold 1-5 | maxima 3092.81 / 3127.18 / 3121.10 / 3121.55 / 3092.25 | 3029.08 | 3004.19 | 0 |
+| Docker cold 1-5 | maxima 3052.96 / 3071.75 / 3050.51 / 3047.30 / 3065.77 | 3018.97 | 3015.23 | 0 |
+| Windows warm 1-5 | maxima 3036.59 / 3035.12 / 3047.58 / 3064.95 / 3050.61 | 3040.41 | 3008.40 | 0 |
+| Docker warm 1-5 | maxima 3021.91 / 3022.06 / 3021.52 / 3014.49 / 3025.45 | 3007.85 | 3002.96 | 0 |
+
+Medians ranged 3072.35-3107.78 (Windows cold), 3039.14-3059.54 (Docker cold), 3023.04-3034.99 (Windows warm) and 3007.56-3017.44 ms (Docker warm). Full per-cycle rows are in the session log `hardening_acceptance.log`.
+
+Not rerun: the secondary HTTPX diagnostic (production code was not changed for client scheduling), the dependency advisory scan (no package version changed), and CPU-saturation interference.
+
+These validation results apply to the implementation worktree before commit preparation. Commit preparation changed only the status wording in documentation; no runtime code changed after these tests.

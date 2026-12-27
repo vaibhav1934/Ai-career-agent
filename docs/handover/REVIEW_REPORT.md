@@ -281,3 +281,19 @@ At the end of the audit, branch `feature/m01-f03` was at HEAD `cea82b0b021653409
 - Tests and scripts: `apps/backend/tests/test_health.py`, `apps/backend/tests/test_config_database.py`, `scripts/f03_acceptance.ps1`, `scripts/f03_tls_probe.py`, `scripts/f03_tls_validation.ps1`.
 - Dependency advisory fix: `pyproject.toml`, `uv.lock`.
 - Usage and handover: `README.md`, `docs/handover/API_INVENTORY.md`, `CODEBASE_MAP.md`, `IMPLEMENTATION_STATUS.md`, `KNOWN_ISSUES.md`, `PROJECT_CONTEXT.md`, `REQUIREMENTS_TRACEABILITY.md`, `REVIEW_REPORT.md`, `TEST_REPORT.md`, `planning/PROGRESS.md`, `planning/TRACEABILITY.md`.
+
+## M01-F03 final engineering hardening review notes
+
+Scope: open risks from the `7105ec7a` investigation only; no F04 work, merge or architecture redesign. The owner-approved resolver-subprocess design, shared engine/pool, single-flight check, 3 s deadline and 3750 ms acceptance threshold are unchanged. These notes are implementation evidence, not independent review or owner approval.
+
+| Item | Classification | Evidence and action |
+|---|---|---|
+| Resolver child startup | Confirmed performance limitation (not a functional defect) | About 476 ms of child startup was Psycopg package import. `core/_resolver_child.py` now uses only `json`, `socket` and `sys`; `core/resolver.py` plans host/`PGHOSTADDR` attempts in-process and starts no child when no hostname needs DNS. Recovery check maximum fell from 2617.9 to 1646.2 ms on the Windows host. |
+| Private Psycopg modules in resolver | Removed | `_conninfo_attempts`/`_conninfo_utils` are no longer imported by production code. A parity test compares the plan with Psycopg's own planner for hostnames, multiple hosts, failed hosts, local sockets and `PGHOSTADDR`; numeric IPv6 intentionally differs as before. |
+| `_connect_attempt` and `wait` overrides | Retained; no public alternative | Public `connect_timeout` is per attempt, integer seconds with a 2 s minimum, and cannot bound a shared deadline or client I/O waits. Psycopg constrained to `>=3.3.11,<3.4`; behavioral tests fail when either override is removed. |
+| `prefer-standby` duplicate expansion | Hypothesis rejected | Measured four attempts for two addresses: one expansion. |
+| Windows `localhost` delay | Environment behavior, not a defect | Windows refuses loopback connections after about 2.04 s; Linux in under 2 ms. Bounded by deadline apportioning. |
+| Starlette warning | Confirmed unsupported combination; resolved without new dependency | Starlette 1.11.2 requires `httpx2` for `TestClient` and supports `httpx<0.29` in `full`; httpx is 0.29.0. Tests use httpx's own `ASGITransport` plus the app lifespan; no suppression. |
+| HTTPX diagnostic | Unchanged | Primary acceptance client retained; no production change for client scheduling. |
+
+Remaining risks: Psycopg upgrades beyond 3.3 require the README validation; parent-side planning must stay aligned with libpq/Psycopg (parity test); custom NSS environments and OS-level hard real-time guarantees remain unverified; CPU starvation can still cause false 503s (not retested); the historical DNS failure cause remains unproven.

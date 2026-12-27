@@ -8,7 +8,7 @@ Key additions:
 - `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`
 - `compose.yaml`, `.dockerignore`, `.env.example`
 - `apps/backend/Dockerfile`, `apps/backend/src/main.py`
-- `apps/backend/src/core/`, `apps/backend/migrations/`, `apps/backend/tests/`
+- `apps/backend/src/core/`, `apps/backend/migrations/`, `apps/backend/tests/` (`core/_resolver_child.py` is the standard-library-only readiness DNS child)
 - `apps/web/Dockerfile`, `apps/web/app/`, `apps/web/package.json`
 - `.gitignore`
 - `scripts/check-f01.mjs`
