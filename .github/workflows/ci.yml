@@ -30,7 +30,7 @@ jobs:
           POSTGRES_USER: f05_ci
           POSTGRES_PASSWORD: synthetic-f05-ci-only
         ports:
-          - 5432:5432
+          - "127.0.0.1:5432:5432"
         options: >-
           --health-cmd "pg_isready --username=f05_ci --dbname=f05_ci"
           --health-interval 10s
