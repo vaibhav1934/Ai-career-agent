@@ -16,7 +16,7 @@ Key additions:
 - `.gitattributes` keeps generated OpenAPI and TypeScript contracts on LF for Windows drift checks
 - `scripts/check-f01.mjs`
 - `scripts/export_openapi.py`, `scripts/generate_api_types.mjs`
-- `.github/workflows/ci.yml` (M01-F05 backend/frontend-contract/security automation; validation run 2 passed on code commit `fc6dcdbf89cc04475bb392d3417c9d2ffb5b978a`)
+- `.github/workflows/ci.yml` (M01-F05 backend/frontend-contract/security automation; corrected run 2 and owner-approved head run 3 passed; see TEST_REPORT for links and evidence boundaries)
 - F05 workflow uses existing `uv.lock` and `pnpm-lock.yaml`; it introduces no runtime or project dependencies
 - `scripts/f03_acceptance.ps1`, `scripts/f03_hardening_validation.ps1`, `scripts/f03_tls_validation.ps1` and their test-only probes
 - `docs/handover/`
