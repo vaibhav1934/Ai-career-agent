@@ -26,7 +26,7 @@ Core estimate: 22–34 engineering person-days. F01 architecture is approved, bu
 
 ### M02-F01 delivery status
 
-F01 implementation is on `feature/m02-f01` from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. Local backend tests, isolated migrations, generated contracts, frontend validation and dependency audits have run; the acceptance matrix records Partial/Pending items. Initial hosted run 52263001458 passed backend/frontend jobs but the secret scanner flagged a credential-free Keycloak JDBC URL; Compose now uses the pinned provider's supported split DB settings, with post-correction CI pending. Independent review and owner closure approval remain pending. F02 must not start until those gates and its separate scope approval are complete.
+F01 implementation is on `feature/m02-f01` from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. Local backend tests, isolated migrations, generated contracts, frontend validation and dependency audits have run; the acceptance matrix records Partial/Pending items. Initial hosted run 52263001458 exposed a credential-free Keycloak JDBC URL scanner false positive; Compose now uses the pinned provider's supported split DB settings. Corrected hosted [run 52263746062](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52263746062) passed all jobs, including 68 backend tests and the secret scan. Independent review and owner closure approval remain pending. F02 must not start until those gates and its separate scope approval are complete.
 
 ## M01-F01 subtask
 Repository Foundation and Toolchain Configuration:
