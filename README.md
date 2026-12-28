@@ -35,13 +35,19 @@ Psycopg is constrained to `>=3.3.11,<3.4` because the readiness deadline overrid
 
 FastAPI remains the single source of truth. `pnpm api:generate` exports canonical OpenAPI JSON to `packages/contracts/openapi.json` using synthetic connection-free database settings, then generates `packages/api-client/src/generated.ts`. Do not edit either generated file by hand. The reusable `@ai-career-agent/api-client` package uses the generated `paths` types and `openapi-fetch`; the Next.js scaffold consumes it through the Compose-internal backend URL.
 
+The server-rendered homepage readiness request uses a two-second `AbortSignal.timeout`. It renders `ok` only for a valid HTTP 200 readiness payload; upstream errors, invalid payloads, network failures and timeout render the generic `unavailable` status. Local Next.js defaults to `http://127.0.0.1:8000`; Compose supplies `http://backend:8000`.
+
 Run deterministic generation and the non-mutating stale-contract check through the pinned project pnpm:
 
 ```powershell
 npm exec --yes --package=pnpm@12.31.0 -- pnpm api:generate
 npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check
 npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck
+npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build
+npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness
 ```
+
+`test:readiness` exercises the production Next.js server against a synthetic local backend, including outage and recovery cases; run it after the production build.
 
 The generator is a development dependency only; `openapi-fetch` is the API-client package's runtime dependency. Neither introduces an AI provider or changes database infrastructure.
 

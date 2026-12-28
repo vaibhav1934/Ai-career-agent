@@ -805,6 +805,23 @@ The first run of the newly added web smoke assertion returned a false negative: 
 
 The median and percentile columns summarize the five individual 80-request cycle reports in each group; they are not recomputed from raw pooled request samples. Maximum observed server duration was 3,051.70 ms. All 20 recovery checks returned ready 200 with zero active/checked-out resources. The approved acceptance client was retained unchanged.
 
+## M01-F04 frontend resilience hardening
+
+The independent source review identified that the original server-rendered homepage awaited the backend readiness route without a request deadline or exception handling. Connection errors, DNS errors, invalid response JSON or a timeout could therefore fail the homepage render instead of showing the scaffold. `apps/web/app/page.tsx` now uses the existing generated-type API client, a native two-second `AbortSignal.timeout`, an HTTP 200 and runtime payload check, and a fixed generic `unavailable` fallback. It never renders the backend URL, response body details or exception text. It performs no retries. This targeted hardening is committed and pushed as `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` on `feature/m01-f04`.
+
+| Command / scenario | Actual result |
+|---|---|
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0 (`tsc --noEmit`). |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Exit 0; production build completed and `/` remained dynamically server-rendered. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | Exit 0. Production Next.js server with synthetic local backend: healthy 200 -> homepage HTTP 200/`ok`; backend 503 -> HTTP 200/`unavailable`; unexpected 500 -> HTTP 200/`unavailable`; malformed JSON -> HTTP 200/`unavailable`; unexpected JSON status -> HTTP 200/`unavailable`; stopped backend -> HTTP 200/`unavailable`; connection-refused port -> HTTP 200/`unavailable`; `.invalid` DNS failure -> HTTP 200/`unavailable`; invalid configured base URL -> HTTP 200/`unavailable`; delayed backend -> aborted request and HTTP 200/`unavailable` in 2,027 ms; backend recovery -> HTTP 200/`ok`. The rendered page assertions reject internal loopback/DNS hostnames, stack/transport errors and synthetic backend error text. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Exit 0; OpenAPI and generated TypeScript remain current. |
+| `node --check scripts/test_web_readiness.mjs` | Exit 0. |
+| Isolated `docker compose --progress quiet --env-file .env.example -p <unique> up --build -d`, HTTP readiness checks and `down --volumes` | Initial run before the container correction logged `EROFS` writing `/workspace/apps/web/next-env.d.ts`; a homepage request timed out. Next.js 16.5.3's type setup writes that file during dev startup, conflicting with the existing read-only root. The Dockerfile now symlinks that generated declaration into the already-writable `/tmp` tmpfs; no read-only/capability controls were weakened. Rebuilt Compose smoke exited 0: backend ready and homepage HTTP 200 rendered `Backend readiness: ok`; isolated containers/networks/volume were removed; `ai-career-agent_postgres_data` remained present. |
+
+The readiness integration runner uses only Node's built-in HTTP, process and assertion modules. It starts and stops its Next.js and mock backend processes in `finally`; the timeout scenario verified that the delayed backend response was aborted. No dependency or generated contract change was needed.
+
+The first post-correction Compose wrapper had exit code 1 after the homepage and backend checks had passed: PowerShell treated the expected nonzero `docker volume inspect` for an already-removed isolated volume as a terminating native-command error. The check was corrected to use `docker volume ls`; the repeated end-to-end Compose smoke and cleanup then exited 0. No application or data test was skipped as a result.
+
 ### Remaining evidence boundary
 
 F04 acceptance and regression checks pass; this is implementation evidence, not independent review or owner approval. F04 remains open pending both. The existing F03 risks (custom NSS behavior, OS scheduling/CPU starvation, Psycopg private API upgrade constraints, secondary HTTPX timing history, and future production deployment hardening) remain in KNOWN_ISSUES. Current contract drift detection does not enforce backward compatibility against historical published specifications; no such versioning policy is defined in the current F04 requirements.

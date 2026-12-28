@@ -4,7 +4,7 @@ M01-F01 and M01-F02 are implemented and verified. M01-F02 has owner approval.
 
 M01-F03 is implemented and owner-approved for closure on 28 December 2026 at commit `78a17f96aaed091a27b414af2d0d51da9a72bfb0`; it was merged to `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`. The owner confirmed independent static review and approved proceeding based on that review and recorded runtime evidence. Historical review findings and corrective evidence remain in REVIEW_REPORT and TEST_REPORT; this status update does not claim those runtime checks were rerun during closure.
 
-M01-F04 implementation and required validation are complete on `feature/m01-f04`, implementation commit `5240e386977a3d0722e42b0b9d76a34715144076`, based on the clean F03 merge. Scope is deterministic FastAPI OpenAPI export, generated TypeScript types, a reusable `openapi-fetch` client, Next.js integration, drift detection, and the F04 acceptance matrix in the M01 LLD. It introduces no business endpoint, table, AI provider or later-feature behavior. The branch is pushed and F04 is pending independent review and owner approval; it is not merged.
+M01-F04 core implementation is commit `5240e386977a3d0722e42b0b9d76a34715144076` on `feature/m01-f04`, based on the clean F03 merge. Final targeted frontend and Docker hardening is pushed commit `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76`. Scope is deterministic FastAPI OpenAPI export, generated TypeScript types, a reusable `openapi-fetch` client, Next.js integration, drift detection, and the F04 acceptance matrix in the M01 LLD. It introduces no business endpoint, table, AI provider or later-feature behavior. The branch is pushed and F04 remains pending independent review and owner approval; it is not merged.
 
 F02 implementation commit: `9bb9fa1a2a1f51718a5769a7c3477273508a1546`.
 
@@ -30,8 +30,10 @@ Not implemented:
 
 F03 health endpoints, DB session wiring and the empty baseline migration are implemented.
 
-F04 evidence: all seven acceptance criteria pass. The OpenAPI and TypeScript outputs regenerated identically on two runs; drift checks and their stale-output negative controls behaved as expected; the schema test passed; frontend strict typecheck passed; Windows and Docker suites each passed 50 backend tests; isolated Compose/web/hardening/migration/outage-recovery checks passed; and the primary F03 acceptance passed all 1,600 requests under its unchanged 3,750 ms threshold. See TEST_REPORT and TRACEABILITY for commands, metrics and evidence boundaries.
+F04 core evidence: the original seven acceptance criteria passed. The OpenAPI and TypeScript outputs regenerated identically on two runs; drift checks and their stale-output negative controls behaved as expected; the schema test passed; frontend strict typecheck passed; Windows and Docker suites each passed 50 backend tests; isolated Compose/web/hardening/migration/outage-recovery checks passed; and the primary F03 acceptance passed all 1,600 requests under its unchanged 3,750 ms threshold. The final targeted resilience hardening adds TC-M01-F04-08, also validated; see TEST_REPORT and TRACEABILITY for commands, metrics and evidence boundaries.
 
 F04 dependencies: `openapi-typescript` 7.13.0 (root development dependency) and `openapi-fetch` 0.17.0 (API-client package runtime dependency). No Python or AI-provider dependency was added.
 
 Automatic CI invocation of contract drift checks and historical API compatibility enforcement are not included in F04; CI is in F05, and an external-consumer versioning policy remains undefined.
+
+Final targeted hardening after the independent source review added a two-second native timeout and safe runtime response validation/fallback to the server-rendered homepage. It also corrected Next.js dev startup under the existing read-only container policy by placing its generated `next-env.d.ts` target on the existing tmpfs. Production build, fault-injection integration tests, contract drift check, typecheck and isolated Compose smoke pass; evidence is in TEST_REPORT and TRACEABILITY. These changes do not constitute independent approval.

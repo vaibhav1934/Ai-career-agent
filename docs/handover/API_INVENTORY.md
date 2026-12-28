@@ -7,3 +7,5 @@ Implemented M01 health endpoints:
 - `GET /health/ready`: HTTP 200 `HealthOkResponse` or generic HTTP 503 `HealthUnavailableResponse` (`{"status":"unavailable"}`); no credentials or internal details are exposed.
 
 Generation and drift checks: `pnpm api:generate` and `pnpm api:check`. Request bodies and parameters are absent for both GET routes.
+
+The Next.js homepage consumes `/health/ready` through the shared generated-type API client, with a two-second native abort timeout. Only a validated HTTP 200 `{"status":"ok"}` is displayed as `ok`; upstream errors and invalid responses produce the fixed `unavailable` label without displaying URL or error details. Local default base URL is loopback; Compose explicitly sets `http://backend:8000`.

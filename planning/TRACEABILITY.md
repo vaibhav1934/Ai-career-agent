@@ -76,7 +76,7 @@ Additional F03 regression evidence collected during F04 on `feature/m01-f04`: th
 
 ## M01-F04 OpenAPI and TypeScript integration
 
-Validated implementation revision: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a34715144076`, pushed to `origin`. F04 remains pending independent review and owner approval.
+F04 core implementation: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a34715144076`. Final targeted frontend/Docker hardening: pushed commit `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` (tests recorded below). F04 remains pending independent review and owner approval.
 
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|
@@ -87,6 +87,7 @@ Validated implementation revision: `feature/m01-f04` commit `5240e386977a3d0722e
 | TC-M01-F04-05 | Contract drift checks are non-mutating and reject stale outputs | `pnpm api:check` exited 0 for current files. Negative controls for stale OpenAPI and TypeScript temporary outputs each exited 1 without rewriting them; regeneration and check then exited 0. | Passed |
 | TC-M01-F04-06 | Compose and restricted-container integration works without touching the development DB volume | Updated `scripts/f03_hardening_validation.ps1` exited 0: web/ready smoke, all three service hardening checks, isolated volume recreation, migration upgrade twice/downgrade, zero business tables, outage/recovery. `ai-career-agent_postgres_data` was present before and after. | Passed |
 | TC-M01-F04-07 | Windows and Docker backend regressions pass and approved primary F03 acceptance remains intact | Windows pytest: 50 passed in 50.04 s. Docker harness: 50 passed in 46.78 s. `scripts/f03_acceptance.ps1`: 20 cycles × 80 requests = 1,600; zero request errors, bad responses, >3,750 ms requests or cleanup failures. Maximum end-to-end was 3,189.38 ms; maximum server time 3,051.70 ms; all 20 recovery checks had zero active/checkouts. | Passed |
+| TC-M01-F04-08 | Homepage resilience: bounded native timeout; safe server-rendered fallback for unhealthy/unavailable/malformed backend and recovery | Production build passed. `test:readiness` exercised healthy 200, 503, 500, stopped backend, refused port, DNS failure, delayed response/abort, malformed JSON, unexpected JSON structure, invalid configured URL and recovery. Each homepage response was HTTP 200; failures showed only `unavailable`, recovery returned `ok`; final run timeout case finished in 2,027 ms. Isolated Compose after Dockerfile correction rendered `Backend readiness: ok` under existing filesystem/capability restrictions. | Passed |
 
 ## F02-LOW-01 container hardening verification
 | Test ID | Acceptance | Evidence | Status |

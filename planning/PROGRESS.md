@@ -71,9 +71,10 @@ Status: implementation and required validation complete on `feature/m01-f04`, ba
 - Scope and measurable acceptance criteria are recorded in `docs/lld/M01_FOUNDATION.md`.
 - FastAPI remains the sole source for route schemas and OpenAPI.
 - Generated outputs: `packages/contracts/openapi.json` and `packages/api-client/src/generated.ts`.
-- All seven F04 acceptance criteria pass; evidence is in TRACEABILITY and TEST_REPORT.
+- The original seven F04 acceptance criteria pass; the additional TC-M01-F04-08 frontend-resilience criterion also passes. Evidence is in TRACEABILITY and TEST_REPORT.
 - Windows and Docker backend suites each passed 50 tests; the approved primary F03 acceptance passed 20 cycles / 1,600 requests without a threshold or cleanup failure.
-- Implementation commit `5240e386977a3d0722e42b0b9d76a34715144076` was pushed to `origin/feature/m01-f04`; the branch remains open for independent review. F04 is not merged or independently approved here.
+- Core implementation commit `5240e386977a3d0722e42b0b9d76a34715144076` and targeted hardening commit `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` are pushed to `origin/feature/m01-f04`; the branch remains open for independent review. F04 is not merged or independently approved here.
+- Final targeted work addresses an unbounded/uncaught readiness fetch and a Next.js dev write to the hardened read-only app root. A two-second timeout, runtime response checks, safe fallback and tmpfs-backed generated declaration are covered by production-server fault injection and isolated Compose smoke; these changes still await independent review and owner approval.
 
 ## M01-F03 external corrective review
 Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.
