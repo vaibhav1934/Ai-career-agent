@@ -66,15 +66,15 @@ Status: implemented, validated, independently reviewed and owner-approved for cl
 F03 closure documentation was committed on `feature/m01-f03` at `655b7f57daba451e5bfb1040d4382f7855f97b8a`; the approved branch was merged to `main` as `ba280084567aa951adee8a6edd47693fe9241fa3`. The F03 branch and merged baseline were verified clean before beginning F04.
 
 ## M01-F04
-Status: implementation and required validation complete on `feature/m01-f04`, based on `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`; awaiting independent review and owner approval.
+Status: owner-approved for closure on 28 December 2026 after independent source code review and reported runtime validation. Approved head: `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`. F04 closure and merge into `main` are being completed before F05 starts.
 
 - Scope and measurable acceptance criteria are recorded in `docs/lld/M01_FOUNDATION.md`.
 - FastAPI remains the sole source for route schemas and OpenAPI.
 - Generated outputs: `packages/contracts/openapi.json` and `packages/api-client/src/generated.ts`.
 - The original seven F04 acceptance criteria pass; the additional TC-M01-F04-08 frontend-resilience criterion also passes. Evidence is in TRACEABILITY and TEST_REPORT.
 - Windows and Docker backend suites each passed 50 tests; the approved primary F03 acceptance passed 20 cycles / 1,600 requests without a threshold or cleanup failure.
-- Core implementation commit `5240e386977a3d0722e42b0b9d76a34715144076` and targeted hardening commit `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` are pushed to `origin/feature/m01-f04`; the branch remains open for independent review. F04 is not merged or independently approved here.
-- Final targeted work addresses an unbounded/uncaught readiness fetch and a Next.js dev write to the hardened read-only app root. A two-second timeout, runtime response checks, safe fallback and tmpfs-backed generated declaration are covered by production-server fault injection and isolated Compose smoke; these changes still await independent review and owner approval.
+- Core implementation commit `5240e386977a3d0722e42b0b9d76a34715144076` and targeted hardening commit `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` are included in the approved head.
+- Final targeted work addresses an unbounded/uncaught readiness fetch and a Next.js dev write to the hardened read-only app root. A two-second timeout, runtime response checks, safe fallback and tmpfs-backed generated declaration are covered by production-server fault injection and isolated Compose smoke; this evidence was presented for the owner's approval and was not rerun during closure.
 
 ## M01-F03 external corrective review
 Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.
