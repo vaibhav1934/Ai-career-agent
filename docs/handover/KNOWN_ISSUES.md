@@ -26,3 +26,9 @@
 - F06 closure: Windows and Docker backend suites each passed 50 tests; frontend build/typecheck/readiness cases, isolated Compose startup, migrations, outage/recovery, API drift controls and dependency audits passed. Hosted runs 7-10 passed all CI jobs on F06 report/evidence/approval commits; post-merge run 11 also passed. Owner-approved F06 head `3f497ff7a0644b863445e6a1e8f39ca95eb70a95` was merged as approved M01 baseline `22c48ec4d60e87a321c7986331f78b994b951199`. The clean clone was removed. This verification does not resolve the custom NSS, OS scheduling/CPU saturation, Psycopg private-hook, production deployment, Node.js action-runtime, branch-protection or non-verifying secret-scan limitations listed above.
 - The review-bundle generator remains a separate approved task and is not part of F01.
 - Global Python 3.14.7 remains untouched.
+
+## M02-F01 / production gates
+
+The owner approved ADR-11 for F01 implementation only. F01 runtime acceptance, independent review, owner closure approval, and production readiness remain pending until their separate gates. Production identity-provider selection, hosting region, retention periods, backup/restore obligations, production availability, profile fields/evidence storage, account export/deletion, and privileged-role design remain undecided.
+
+No privileged application role is introduced by F01. A local Keycloak bootstrap operator credential is required for development administration and is not an application identity; it must remain synthetic, local-only, loopback-restricted and outside version control. Mandatory MFA for production privileged accounts remains a gate before such application roles or production identity administration are introduced.

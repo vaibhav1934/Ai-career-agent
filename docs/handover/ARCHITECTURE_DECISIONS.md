@@ -13,3 +13,9 @@
 ## F06 verification note
 
 F06 reviewed and validated the existing decisions without changing them; no new architecture decision or runtime dependency was introduced. Current checks used the isolated clean-clone baseline recorded in TEST_REPORT. Production hosting/database design and provider integrations remain outside the approved M01 scope.
+
+## M02 identity decision
+
+[ADR-11](../architecture_decisions/ADR-11-IDENTITY.md) is owner-approved for M02-F01 implementation only: OIDC Authorization Code + PKCE (`S256`), local Keycloak through Compose, self-registration with verified-email gating, provider-managed credentials/recovery, immutable `(issuer, subject)` mapping, and opaque PostgreSQL application sessions with 30-minute idle and 12-hour absolute limits. App logout revokes the local session; Keycloak SSO logout is separate. Standard-user MFA is optional; require MFA before adding privileged application roles.
+
+Keycloak data is logically isolated in a dedicated database/role on the local PostgreSQL service; the existing application database/volume must remain intact. F01 excludes profile CRUD/tables, paid services, cloud deployment, and production-provider selection. Local email testing uses Mailpit. Production provider, region, retention, backups, availability, profile/evidence policy, and privileged-role design remain open. Approval does not mean F01 implementation, independent review, M02 closure, or production readiness is complete.

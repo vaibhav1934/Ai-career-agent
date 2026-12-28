@@ -91,8 +91,8 @@ Status: closed with owner approval. Approved F06 head `3f497ff7a0644b863445e6a1e
 - Current `pnpm api:check` passed; stale OpenAPI and TypeScript negative controls each exited 1. `uv audit` found no known vulnerability/adverse status in 42 packages and `pnpm audit` found none.
 - Source review found no confirmed application-code defect. It found README migration instructions that could use the `.env.example` password against a database initialized from `.env`; README now reuses the active Compose environment and documents locked fresh-checkout installs.
 - No application source or generated API output was changed. The clean clone was removed after validation; no temporary F06 test artifacts remain in the repository worktree.
-- The complete F01-F06 acceptance matrix is in `docs/handover/REQUIREMENTS_TRACEABILITY.md`. Product requirements R01-R13 remain pending. Existing DNS/OS scheduling, Psycopg private-hook, Node action-runtime, branch-protection and secret-scan limitations remain documented.
-- The F06 report and evidence-update commits were verified on the remote branch, and hosted runs 7-9 passed. The owner has approved F06 closure; merge and post-merge CI are pending. No M02 implementation has started.
+- The complete F01-F06 acceptance matrix is in `docs/handover/REQUIREMENTS_TRACEABILITY.md`. Product requirements R01-R14 remain pending. Existing DNS/OS scheduling, Psycopg private-hook, Node action-runtime, branch-protection and secret-scan limitations remain documented.
+- The F06 report and evidence-update commits were verified on the remote branch, hosted runs 7-9 passed, the owner approved F06 closure, and F06 was merged as `22c48ec4d60e87a321c7986331f78b994b951199`. Post-merge run 11 passed. This supersedes the earlier branch-stage note that merge and CI were pending. No M02 implementation has started.
 
 ## M01-F06 owner approval
 
@@ -109,3 +109,23 @@ Historical status at the corrective-review stage: commit `e0bc294` was pending f
 - At the time of that historical report, F03 owner approval had not yet been granted.
 - Final pool-validation weakness confirmed and corrected: the prior test used a separate SQLite QueuePool engine; it was replaced with a Docker test holding all five connections in the application's `main.engine`.
 - Same-engine pool cycles passed twice: 503 elapsed 3016.9 ms and 3006.1 ms; live remained 200; pool checked-out count returned 0; ready recovered 200.
+
+## M02 identity/profile planning — initial proposal (historical)
+
+Status at the time of this record: architecture proposal prepared for owner review. The later owner approval and F01 implementation state are recorded below.
+
+- Planning branch: `feature/m02-planning`, created from verified `main` tip `080066e6a8aa8fbca3dc587547fa718b4d53ac27`. The approved M01 merge baseline remains `22c48ec4d60e87a321c7986331f78b994b951199`.
+- Final M01 closure-doc commit `080066e6a8aa8fbca3dc587547fa718b4d53ac27` was synchronized to `origin/main`; GitHub Actions [run 12](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247477791) completed successfully.
+- Initial M02 planning commit `2883b92391fba5bee6b38f37db0e1747bcf7fe4b` was pushed to `origin/feature/m02-planning`; hosted [run 13](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52248819655) passed backend (1m20s), frontend/contracts (41s), and dependency/secret scans (35s). This was repository CI on planning documents, not M02 product acceptance.
+- The hosted-evidence documentation commit `5bd0bf3dded756ca49859f19fe3799a160a1ae44` also passed [run 14](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52249136141): backend 1m19s, frontend/contracts 36s, security 29s. These results validate CI on docs-only changes, not M02 feature acceptance.
+- The prior planning baseline commit `1dc1077424286c10920fc472b635ecd7104bd246` passed [run 15](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52249533388). This is historical CI evidence for that commit, not validation of the current owner-approved documentation changes.
+- Drafted proposed ADR-11, detailed M02 LLD/diagrams/API/schema/security/test plan, feature roadmap, estimates, and M02 planning traceability. Requirements R01-R14 remain product-pending; M02 acceptance IDs are pending implementation and execution.
+- Recommendation for owner decision: standards-based OIDC Authorization Code + PKCE, replaceable provider boundary, local issuer/subject mapping, and opaque server-side app sessions. Keycloak is evaluated as a no-license-cost self-host candidate, not selected for production.
+- Official Keycloak license/database, OIDC/RFC, Auth0, Clerk, Cognito, and OAuth security sources were consulted. Pricing snapshots are dated and explicitly non-binding; provider, budget, registration, recovery, session limits, profile vocabulary, evidence storage, retention, region, and availability decisions remain open.
+- No dependencies, migrations, provider resources, paid services, runtime behavior, or application code were added. Planning acceptance is not feature acceptance and does not imply owner approval.
+
+## M02-F01 owner-approved architecture
+
+The owner approved ADR-11 identity decisions for F01 only: OIDC Authorization Code + PKCE (`S256`), local Keycloak through Compose, self-registration with verified-email gating, provider-managed password and recovery, immutable issuer+subject mapping, and opaque PostgreSQL application sessions with 30-minute idle and 12-hour absolute limits. App logout revokes the local session; Keycloak SSO logout is separate. Standard-user MFA is optional; require MFA before introducing privileged application roles.
+
+The finalized architecture documentation was committed on `feature/m02-planning` as `3adb70d962f5f32b475c14ea2c9f42914f749531` from the verified baseline `1dc1077424286c10920fc472b635ecd7104bd246`; hosted [run 16](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52252288564) passed all three jobs. The scope excludes profiles/F02, paid services, cloud deployment, and production policy decisions. Planning docs are not yet merged at this progress point; F01 implementation, runtime acceptance, independent review, and owner closure approval remain separate gates. See ADR-11, the M02 LLD, backlog, and F01 acceptance matrix for the exact criteria and unresolved production choices.

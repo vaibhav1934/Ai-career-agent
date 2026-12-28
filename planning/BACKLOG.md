@@ -2,14 +2,27 @@
 | Epic | Depends on | Acceptance |
 |---|---|---|
 | M01 foundation | none | See M01 LLD |
-| M02 identity/profile | M01, identity ADR | Owner isolation; evidence-backed facts |
+| M02 identity/profile | M01; F01 owner-approved ADR-11; later features require separate approval | F01 identity/session scope only now; future profile/authorization work remains gated; see feature roadmap below |
 | M03 collection/normalization | M01, source permission | One source, provenance, idempotent dedup |
 | M04 eligibility/matching/gaps | M02,M03 | Explained match, unknown eligibility, gap categories |
 | M05 resume/approval | M04 | No unsupported claims, autosave, edit revokes approval |
 | M06 handoff/tracking | M05 | Official link, manual outcome, no false submitted state |
 | M07 desktop prototype | M01, OS decision | Mock form, isolated session, manual MFA, recovery |
 | M08 later features | MVP review | Separate approved LLDs for RAG/email/learning/interview/analytics/admin |
-Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No dates estimated until capacity and feasibility known.
+Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No calendar dates are committed. The M02 person-day ranges below are planning estimates, not schedule or approval.
+
+## M02 identity/profile — F01 authorized; later features pending
+
+The owner approved ADR-11 identity decisions for M02-F01 only. F01 may add the local Keycloak/OIDC identity boundary, server-side sessions, required identity/session migrations, generated auth contracts, and minimal login/registration/session UI. Do not treat this as approval for F02/F03, profile fields, evidence storage, production deployment, or unresolved production/privacy decisions. Product requirements remain pending in the product traceability matrix. See `docs/lld/M02_IDENTITY_PROFILE.md` and [ADR-11](../docs/architecture_decisions/ADR-11-IDENTITY.md).
+
+| Feature | Objective and dependencies | Proposed scope and acceptance gate | Estimate |
+|---|---|---|---|
+| M02-F01 — Identity and sessions | Implement owner-approved local Keycloak/OIDC identity and server-side sessions; depends on M01 and finalized ADR-11. | Authlib OIDC Authorization Code + PKCE (`S256`), provider registration/verified-email handling, immutable `(issuer, subject)` mapping, opaque app sessions, CSRF, local logout, Keycloak/Mailpit Compose, OpenAPI/client, minimal UI. No profiles. Test real local registration/verification/login/logout and negative, outage, concurrency, migration, security, and regression cases. | 8–12 engineering days |
+| M02-F02 — Authorization and isolation | Enforce user ownership; depends on completed and approved F01 plus approved ownership constraints. | Verified principal derived only from validated session; owner-scoped repositories and database integrity constraints. Two-user direct/nested-ID read/write/delete and cross-owner-link negative tests pass. | 4–6 engineering days |
+| M02-F03 — Candidate profile and facts | Manage approved profile facts and evidence references; depends on approved F01/F02 and approved profile/evidence/retention policy. | Owner-only profile/fact/evidence-reference CRUD with provenance and explicit verification state; no evidence file upload until its storage/security policy is approved. Typed OpenAPI and generated-client checks pass. | 7–11 engineering days |
+| M02-F04 — Security, integration, and handover | Release gate; depends on F01–F03. | Identity/security and two-user regression suites, isolated migrations, fresh-clone/Compose checks, dependency/secret scans, complete traceability and handover. Independent review and owner approval remain required for closure. | 3–5 engineering days |
+
+Core estimate: 22–34 engineering person-days. F01 architecture is approved, but this estimate remains a planning range and is not a schedule commitment. Excludes production provider operations, paid services, production deployment, real email delivery, data export/deletion, evidence-file storage, legal/privacy review, and production availability/backup work pending separate approval. F02/F03 remain blocked on their own approval gates and unresolved product/privacy decisions.
 
 ## M01-F01 subtask
 Repository Foundation and Toolchain Configuration:

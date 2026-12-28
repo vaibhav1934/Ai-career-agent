@@ -105,13 +105,16 @@ One verified profile -> one permitted job source -> deduplicated listing -> elig
 ## 10. Open decisions (not blockers for repository scaffolding)
 - Initial job source and its permission model; portal coverage cannot be guaranteed.
 - Supported desktop OS, hardware, local inference performance and model choice.
-- Identity provider, hosting region, operating budget, capacity and availability targets.
+- Production identity provider, hosting region, operating budget, capacity and availability targets. The owner has approved the M02-F01 local identity architecture recorded in ADR-11; production provider/deployment choices remain open.
 - Exact cloud/local split for resumes, embeddings and application artifacts; retention and deletion rules.
 - MVP resume generation provider, evaluation thresholds and human review UX.
-- Email provider and scopes, later learning policy, and production legal/privacy review.
+- Production email provider/scopes, later learning policy, and production legal/privacy review. Local Mailpit is approved only for development/testing.
+- Candidate-profile fields, evidence storage, account export/deletion, retention periods, backup obligations, and privileged-role design. M02-F01 approval does not decide these policies.
 
 ## 11. Change control
 Store this document in docs/SOURCE_OF_TRUTH.md. Assign requirement IDs to LLDs, tests and tickets. Record changes with date, rationale, affected modules and approval; keep ADRs for architectural choices. This version consolidates available conversation evidence; no repository, integrations, benchmarks or full earlier document were independently verified. Proposed decisions are not final commitments.
 
 ## 12. Change record
 R06C added at user request. The recovered baseline calls the truthfulness rule R06, not R06B; preserve R06 as canonical and treat R06B as a conversational alias pending reconciliation. Basic gap analysis in MVP and advanced roadmap later is a proposed release split.
+
+The owner approved the M02-F01 identity/session architecture recorded in ADR-11: OIDC Authorization Code + PKCE, local Keycloak, self-registration with verified-email gating, provider-managed credentials/recovery, opaque PostgreSQL sessions (30-minute idle, 12-hour absolute), immutable issuer+subject mapping, and the stated MFA, isolation, local-email, and no-paid/no-cloud constraints. This approval authorizes F01 implementation only; it does not mark product requirements, later M02 features, production decisions, or independent review complete.

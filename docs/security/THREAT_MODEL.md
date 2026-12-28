@@ -11,6 +11,12 @@ Assets: profile, resume, tokens, approvals, job provenance. Boundaries: web/API,
 | Unauthorized scraping | Source permission registry, manual fallback | Adapter approval gate |
 Privacy retention/deletion/export, hosting region and incident policy pending; do not use real user data until reviewed.
 
+## M02-F01 owner-approved identity controls
+
+F01 is authorized to implement the OIDC Authorization Code + PKCE (`S256`) flow through local Keycloak and a replaceable provider boundary. Validate state, browser binding, nonce, PKCE verifier, exact issuer/audience/redirect URI, signature and time claims. Require verified email for full application access; never link identities by email. Store only issuer+subject mapping and opaque server-side PostgreSQL sessions; hash session IDs, enforce 30-minute idle/12-hour absolute expiry, rotate on authentication, revoke on logout, and do not persist provider tokens.
+
+Protect state-changing requests with synchronizer CSRF and exact Origin checks. Use exact credentialed CORS, local-only Mailpit, Keycloak brute-force controls, bounded application auth rate limits, short-lived encrypted OIDC transactions, and redacted/no-query-string auth access logs. Keycloak uses a dedicated database/role without changing the existing application volume. Standard-user MFA is optional; do not introduce privileged application roles in F01, and require MFA before adding them. Production identity provider, region, retention, backup, production rate-limit edge, and availability decisions remain open; no real user data or production deployment is approved.
+
 ## F02 local container controls
 - Keep the PostgreSQL credential in ignored, project-local `.env`; commit only the replace-me `.env.example`.
 - Publish web/backend ports only on `127.0.0.1`; publish no PostgreSQL port.

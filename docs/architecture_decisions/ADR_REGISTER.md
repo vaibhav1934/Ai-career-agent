@@ -1,4 +1,4 @@
-# Proposed ADRs (not approved)
+# ADR register and decision status
 | ID | Decision | Rationale / alternative | Validation |
 |---|---|---|---|
 | ADR-01 | Modular monolith | Simpler operations than microservices | Enforce module boundaries |
@@ -8,6 +8,8 @@
 | ADR-05 | Exact-version approval | Prevent unapproved sends | Edit/revoke/race tests |
 | ADR-06 | Defer queues/RAG until needed | Reduce initial complexity | Revisit at feature design |
 | ADR-07 | Identity/hosting/data retention | Undecided | Owner approval before affected feature |
+| ADR-11 | Owner-approved OIDC identity boundary, local Keycloak for development, and server-side application sessions | Keep provider credentials outside the career-agent domain and preserve provider portability; compare in-app auth, self-hosted and managed IdPs | Approved for M02-F01 only; production provider/deployment and profile/privacy policy remain open; see [ADR-11](./ADR-11-IDENTITY.md) |
+
 Record context, alternatives, consequences, status and approval for each ADR.
 
 ## ADR-10 — M01-F03 database and health foundation
@@ -47,3 +49,9 @@ Status: approved for M01-F02.
 - Keep F02 application scaffolds minimal. F03 adds service health endpoints, database session wiring and migrations.
 
 The pin was checked against the official Docker Hub tag metadata and Docker's manifest index. Compose health is not a substitute for application readiness; no backend health claim is made in F02.
+
+## ADR-11 — M02 identity, sessions, and candidate ownership
+
+Status: owner-approved for M02-F01 implementation only.
+
+The approved design uses OIDC Authorization Code + PKCE (`S256`), local Keycloak with self-registration and verified-email gating, provider-managed credentials/recovery, immutable `(issuer, subject)` mapping, and opaque PostgreSQL application sessions with 30-minute idle and 12-hour absolute limits. Application logout revokes the local session; provider SSO logout is separate. Standard-user MFA is optional; require MFA before introducing privileged application roles. Keycloak data uses a dedicated database/role; local email tests use Mailpit. No candidate profile tables/features, paid services, cloud deployment, or production-provider choice are included in F01. Production provider, region, retention, backups, profile/evidence policies, and production availability remain open. See [ADR-11](./ADR-11-IDENTITY.md) and [M02 LLD](../lld/M02_IDENTITY_PROFILE.md).

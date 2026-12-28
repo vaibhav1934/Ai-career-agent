@@ -11,3 +11,7 @@ Generation and drift checks: `pnpm api:generate` and `pnpm api:check`. Request b
 The Next.js homepage consumes `/health/ready` through the shared generated-type API client, with a two-second native abort timeout. Only a validated HTTP 200 `{"status":"ok"}` is displayed as `ok`; upstream errors and invalid responses produce the fixed `unavailable` label without displaying URL or error details. Local default base URL is loopback; Compose explicitly sets `http://backend:8000`.
 
 F06 clean-clone validation confirmed the OpenAPI and TypeScript outputs are current, stale-output checks fail, and the readiness integration cases preserve the documented endpoint behavior. F06 made no API or generated-contract changes. External API compatibility/versioning policy remains undefined.
+
+### M02 API planning — not implemented
+
+The proposed identity and candidate-profile endpoints, auth requirements, status codes, and ownership rules are documented in `docs/lld/M02_IDENTITY_PROFILE.md`. They are not current routes or generated contracts. If approved, implement schemas in FastAPI, regenerate OpenAPI and the TypeScript client, and retain the existing drift checks; do not hand-edit generated files. No identity API has been added to the M01 inventory.

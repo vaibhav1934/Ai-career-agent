@@ -22,3 +22,5 @@ Key additions:
 - `docs/handover/REQUIREMENTS_TRACEABILITY.md` (complete M01 F01-F06 acceptance matrix)
 - `docs/handover/M01_FINAL_HANDOVER.md` (F06 final report; created by F06)
 - `docs/handover/` (test evidence, known issues and implementation context)
+
+M02-F01 identity architecture is owner-approved for implementation only; production identity/provider/privacy decisions and later M02 feature scopes remain open. The finalized ADR, LLD, backlog and acceptance traceability are planning artifacts until their merge and implementation evidence are recorded. The M01 baseline still contains no M02 runtime component, migration, or dependency at this document revision.
