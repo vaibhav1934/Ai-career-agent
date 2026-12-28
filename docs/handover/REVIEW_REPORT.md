@@ -342,3 +342,7 @@ Review result:
 - No confirmed in-scope application-code defect was found. A confirmed README discrepancy was fixed: migration commands previously forced `.env.example`, potentially mismatching an existing database initialized with `.env`; the instructions now use the active Compose project/configuration. Explicit locked clean-checkout installation commands were also added.
 
 Fresh-clone, Windows/Docker, frontend, migration, contract, audit and hosted CI evidence is in TEST_REPORT and the acceptance-level matrix in REQUIREMENTS_TRACEABILITY. F06 introduces no future product feature, business table, provider, service or architecture change. The documentation and evidence update commits were pushed on `feature/m01-f06`; hosted [runs 7](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244243334) and [8](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244645332) passed all jobs. M01 remains pending independent review and owner closure approval.
+
+### M01-F06 owner approval
+
+On 28 December 2026 the owner approved F06 closure, reporting independent repository review, handover review and successful hosted CI. Approved feature head: `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015) passed all jobs on that commit. This records the owner's review statement, not an independent review conducted by this task. F06 merge and post-merge CI remain pending.

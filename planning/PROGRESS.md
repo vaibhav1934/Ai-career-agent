@@ -82,7 +82,7 @@ Status: closed with owner approval on 28 December 2026. The approved feature hea
 The initial hosted run exposed a CI-only PostgreSQL host-port conflict with the stalled-socket test; binding the service to `127.0.0.1` fixed it. Corrected run 2, documentation run 3, approval-record run 4 and post-merge run 5 passed. The Node.js 20 action-runtime warning, unknown branch-protection enforcement and non-verifying secret scan remain limitations; see KNOWN_ISSUES. F06 starts from verified `main` after this closure.
 
 ## M01-F06
-Status: foundation review and fresh-clone validation complete; handover commit `db3a123a4e379a70be46a217a55198b10fbf8aaa` and evidence update `2a1f13a05358df7f46d375bc53b88157a97306bc` are pushed on `feature/m01-f06`. Hosted [runs 7](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244243334) and [8](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244645332) passed all three jobs. The branch was created from verified `main` baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`, whose main CI run 6 passed all jobs. F06 does not implement product functionality, merge, or claim independent M01 approval.
+Status: owner-approved for M01 closure; the approved F06 commit `3f497ff7a0644b863445e6a1e8f39ca95eb70a95` is on `feature/m01-f06`. The owner reports approval following independent repository review, handover review and successful hosted CI; this record does not claim that this task performed the independent review. Hosted run 9 passed all jobs on the approved commit. F06 was created from verified `main` baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`, whose main CI run 6 passed all jobs. The merge and post-merge verification are pending.
 
 - Clean remote clone at the verified baseline; locked Python and pnpm installs, `uv lock --check`, F01 metadata check, Ruff, mypy and OpenAPI/TypeScript current checks passed. Lockfiles were unchanged.
 - Windows backend suite: 50 passed in 41.36s against a disposable PostgreSQL 17.12 container published only on loopback; the container was removed.
@@ -92,7 +92,11 @@ Status: foundation review and fresh-clone validation complete; handover commit `
 - Source review found no confirmed application-code defect. It found README migration instructions that could use the `.env.example` password against a database initialized from `.env`; README now reuses the active Compose environment and documents locked fresh-checkout installs.
 - No application source or generated API output was changed. The clean clone was removed after validation; no temporary F06 test artifacts remain in the repository worktree.
 - The complete F01-F06 acceptance matrix is in `docs/handover/REQUIREMENTS_TRACEABILITY.md`. Product requirements R01-R13 remain pending. Existing DNS/OS scheduling, Psycopg private-hook, Node action-runtime, branch-protection and secret-scan limitations remain documented.
-- The F06 report and evidence-update commits were verified on the remote branch, and both hosted workflows completed successfully. The branch is ready for independent M01 closure review; no merge or M02 implementation has started.
+- The F06 report and evidence-update commits were verified on the remote branch, and hosted runs 7-9 passed. The owner has approved F06 closure; merge and post-merge CI are pending. No M02 implementation has started.
+
+## M01-F06 owner approval
+
+On 28 December 2026, the owner approved M01-F06 for closure following independent repository review, handover review and successful hosted CI verification. The approved feature commit is `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015) passed all jobs on that commit. The owner’s review is recorded as owner-reported; this task did not perform or attribute a separate independent review. The feature merge and post-merge CI are the remaining closure steps.
 
 ## M01-F03 external corrective review
 Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.

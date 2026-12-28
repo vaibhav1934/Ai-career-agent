@@ -57,4 +57,4 @@ Foundation Verification and Handover:
 - Produce the repository-required final M01 handover report.
 - Do not merge F06, claim independent M01 approval/closure, or begin M02.
 
-Status: final handover commit `db3a123a4e379a70be46a217a55198b10fbf8aaa` and evidence update `2a1f13a05358df7f46d375bc53b88157a97306bc` are on `feature/m01-f06`; hosted runs 7 and 8 passed all jobs. Ready for independent M01 closure review; do not merge F06, claim owner approval, or begin M02. F06 acceptance IDs are in `docs/lld/M01_FOUNDATION.md`.
+Status: owner-approved for closure on 28 December 2026 at `feature/m01-f06` commit `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; hosted run 9 passed all jobs. The owner reports independent repository and handover review; this record does not claim an independent review by this task. Merge and post-merge CI remain pending. F06 acceptance IDs are in `docs/lld/M01_FOUNDATION.md`.

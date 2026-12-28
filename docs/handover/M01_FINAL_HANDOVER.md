@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-F01-F05 implementation work is complete; F02-F05 have owner approval, and F05 was merged to `main`. F06 completes the implementation verification and handover on `feature/m01-f06`. M01 is **ready for independent closure review**, but this handover does not provide that review or owner approval and does not mark M01 closed. F06 does not implement M02 or any product feature.
+F01-F05 implementation work is complete; F02-F05 have owner approval, and F05 was merged to `main`. The owner approved F06 closure on 28 December 2026 at `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`, reporting independent repository review, handover review and successful hosted CI. Hosted run 9 passed all jobs on that commit. This record reflects the owner's approval and does not claim a new independent review by this task. F06 merge and post-merge CI are pending; M01 closure is not complete until those steps pass.
 
 F06 baseline: synchronized `main` at `ee16ca52d429ebb8fec44df143823e6605b270fb`. The branch was created from that clean baseline after F05's successful merge and post-merge CI. F05 approval/merge evidence is in [PROGRESS.md](../../planning/PROGRESS.md); the complete acceptance matrix is in [REQUIREMENTS_TRACEABILITY.md](./REQUIREMENTS_TRACEABILITY.md).
 
@@ -103,4 +103,4 @@ Full details and other historical risks remain in [KNOWN_ISSUES.md](./KNOWN_ISSU
 
 The foundation acceptance matrix maps every TC-M01-F01 through TC-M01-F06 ID to implementation, test, actual evidence, status and remaining limitations. Product requirements R01-R13 remain pending and are not represented as delivered by M01. F02-LOW-01 is corrected for the tested local Compose configuration; any production deployment still requires separate verification.
 
-The repository backlog names **M02 identity/profile** as the next planned epic, dependent on M01 and an identity ADR. No M02 work has started. Before it begins, approve a detailed M02 LLD/API/schema/security acceptance, define identity and tenant isolation, and preserve verified-fact/evidence constraints. M01 remains pending independent review and owner closure approval.
+The repository backlog names **M02 identity/profile** as the next planned epic, dependent on M01 and an identity ADR. M02 implementation has not started. The M02 planning branch will prepare the ADR, detailed LLD, acceptance and traceability for owner architecture approval; do not begin implementation until those decisions are approved. Preserve verified-fact/evidence and tenant-isolation constraints.
