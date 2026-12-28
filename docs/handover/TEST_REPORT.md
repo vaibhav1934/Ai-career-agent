@@ -914,4 +914,8 @@ Backend, Docker and migration validation:
 
 Source-review finding: no confirmed F01-F05 application-code defect was found. README migration instructions selected `.env.example` even when an existing Compose database may have been initialized using `.env`, causing credentials to diverge; README now applies the migration using the already-running Compose project and its active `.env`. README also now includes explicit locked fresh-checkout Python and pnpm setup commands. This is a documentation correction, not an application behavior change.
 
-F06 hosted validation for the final feature branch and delivery commit will be appended after push. These checks do not constitute independent M01 approval or closure.
+## M01-F06 hosted GitHub Actions validation
+
+F06 documentation commit `db3a123a4e379a70be46a217a55198b10fbf8aaa` was pushed to `feature/m01-f06`. [Run 7](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244243334) completed successfully on that commit: backend quality/tests/migrations (1m20s; 50 tests passed in 38.09s), frontend/API contracts (40s), and dependency/secret scans (30s). Contract drift, production frontend build, strict typecheck, readiness integration, Ruff, mypy, migration lifecycle and dependency/secret scanning steps all passed.
+
+Run 7 validates the pushed F06 documentation and existing workflows; it is not an independent M01 review or owner closure approval. Branch protection remains unverified.

@@ -57,4 +57,4 @@ Foundation Verification and Handover:
 - Produce the repository-required final M01 handover report.
 - Do not merge F06, claim independent M01 approval/closure, or begin M02.
 
-Status: validation completed on `feature/m01-f06` from verified main baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`; final documentation, commit/push and hosted run are pending. F06 acceptance IDs are in `docs/lld/M01_FOUNDATION.md`.
+Status: final handover is committed on `feature/m01-f06` at `db3a123a4e379a70be46a217a55198b10fbf8aaa`; hosted run 7 passed all jobs. Ready for independent M01 closure review; do not merge F06, claim owner approval, or begin M02. F06 acceptance IDs are in `docs/lld/M01_FOUNDATION.md`.
