@@ -66,7 +66,7 @@ Status: implemented, validated, independently reviewed and owner-approved for cl
 F03 closure documentation was committed on `feature/m01-f03` at `655b7f57daba451e5bfb1040d4382f7855f97b8a`; the approved branch was merged to `main` as `ba280084567aa951adee8a6edd47693fe9241fa3`. The F03 branch and merged baseline were verified clean before beginning F04.
 
 ## M01-F04
-Status: owner-approved for closure on 28 December 2026 after independent source code review and reported runtime validation. Approved head: `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`. F04 closure and merge into `main` are being completed before F05 starts.
+Status: closed with owner approval on 28 December 2026 following independent source code review and reported runtime validation. Approved feature head: `7035bd275a63f89462809e42f836cf6124e01ef5`; merged to `main` at `aa850a851663c86b8e97af0f7b474b1ef31d724d`. The recorded F04 runtime evidence was not rerun during closure.
 
 - Scope and measurable acceptance criteria are recorded in `docs/lld/M01_FOUNDATION.md`.
 - FastAPI remains the sole source for route schemas and OpenAPI.

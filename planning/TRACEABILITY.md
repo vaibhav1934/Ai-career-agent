@@ -76,7 +76,7 @@ Additional F03 regression evidence collected during F04 on `feature/m01-f04`: th
 
 ## M01-F04 OpenAPI and TypeScript integration
 
-F04 core implementation: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a34715144076`; final targeted frontend/Docker hardening and evidence: approved feature head `7035bd275a63f89462809e42f836cf6124e01ef5`. The owner approved F04 closure on 28 December 2026 after independent source code review and reported runtime validation. The existing test evidence below was not rerun during closure; merge verification is recorded after the established merge workflow.
+F04 core implementation: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a34715144076`; approved feature head: `7035bd275a63f89462809e42f836cf6124e01ef5`. The owner approved F04 closure on 28 December 2026 after independent source code review and reported runtime validation; the branch was merged to synchronized `main` at `aa850a851663c86b8e97af0f7b474b1ef31d724d`. The existing test evidence below was not rerun during closure.
 
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|

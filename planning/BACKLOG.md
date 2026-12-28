@@ -34,6 +34,6 @@ OpenAPI Contracts and TypeScript Integration:
 - Generate canonical OpenAPI JSON and TypeScript types reproducibly; check for stale generated artifacts without modifying them.
 - Add the typed API client under `packages/api-client/` and integrate it with the Next.js app without changing Docker topology or weakening container controls.
 - Add measurable F04 acceptance cases in `docs/lld/M01_FOUNDATION.md`; run contract/schema checks, strict frontend typecheck, backend regressions, Compose/frontend smoke, and the approved F03 primary timing acceptance unchanged.
-- Record actual evidence and limitations; commit and push on `feature/m01-f04` for independent review. Do not merge F04 or begin F05.
+- Record actual evidence and limitations; the approved F04 changes were pushed on `feature/m01-f04` and merged only after owner approval (see status below).
 
-Status: owner-approved for closure on 28 December 2026 at `feature/m01-f04` commit `7035bd275a63f89462809e42f836cf6124e01ef5`, following independent source review and reported runtime validation. See `planning/TRACEABILITY.md` and `docs/handover/TEST_REPORT.md`.
+Status: closed with owner approval on 28 December 2026; approved `feature/m01-f04` head `7035bd275a63f89462809e42f836cf6124e01ef5` was merged to `main` at `aa850a851663c86b8e97af0f7b474b1ef31d724d`. Approval followed independent source review and reported runtime validation; see `planning/TRACEABILITY.md` and `docs/handover/TEST_REPORT.md`.
