@@ -47,3 +47,14 @@ CI and Security Automation:
 - Record local and actual hosted results, exact run links, job durations and limits; do not infer branch protection from workflow success. Merge only after owner approval.
 
 Status: closed with owner approval on 28 December 2026. Approved feature head `7ec23983b8af086de9f12727af74d3976f22fc05` was merged as `e309402d7ea49536ff3c2a6426bacd7f19abb78a`; post-merge run 5 passed all three jobs. The owner reports independent review; this record documents owner approval and does not claim an independent review by this task. The Node.js 20 action-runtime warning, unknown branch-protection enforcement and non-verifying secret scan remain documented limitations. Acceptance IDs are in the M01 LLD and traceability matrix.
+
+## M01-F06 subtask
+Foundation Verification and Handover:
+- Review F01-F05 implementation and evidence against the governing architecture and acceptance criteria; fix only confirmed in-scope defects.
+- Verify locked setup and runtime behavior from an isolated clean clone, using synthetic credentials and uniquely scoped Docker resources; preserve the development database volume.
+- Run backend/frontend/contract/migration/outage/security checks and record actual results without claiming unrun checks passed.
+- Maintain the complete F01-F06 acceptance matrix and update README plus all required handover documents.
+- Produce the repository-required final M01 handover report.
+- Do not merge F06, claim independent M01 approval/closure, or begin M02.
+
+Status: validation completed on `feature/m01-f06` from verified main baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`; final documentation, commit/push and hosted run are pending. F06 acceptance IDs are in `docs/lld/M01_FOUNDATION.md`.

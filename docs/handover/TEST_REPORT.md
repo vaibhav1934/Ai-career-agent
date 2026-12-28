@@ -874,3 +874,44 @@ Runs 1 and 2 emitted a non-blocking GitHub Actions warning that the pinned `pnpm
 On 28 December 2026 the owner approved F05 for closure and merge following independent review and the reported successful hosted validation. The owner-approved feature head is `7ec23983b8af086de9f12727af74d3976f22fc05`. [Run 3](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52240033624) passed all three jobs on that commit: backend 74s, frontend/contracts 33s and dependency/secret scans 39s. Approval-record commit `601f91bda24b9843c7f381389e92d4fbde83b11c` passed [run 4](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52241463576), with backend 78s, frontend/contracts 33s and security 35s. This records the owner's review/approval statement and Actions evidence; it is not an independent review or a local rerun by this task.
 
 The approved branch was merged non-fast-forward to `main` at `e309402d7ea49536ff3c2a6426bacd7f19abb78a`. Local and remote `main` were synchronized at that merge. Post-merge [run 5](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52241741481) passed: backend lint/format/mypy, isolated migrations and 50 pytest tests (37.77s; job 81s); frontend/contracts (44s); and dependency/secret scans (31s). The Node.js action-runtime warning, unknown branch-protection enforcement and non-verifying secret-scan limitation remain in force.
+
+## M01-F06 fresh-clone verification
+
+F05 closure and baseline:
+
+- Owner approval was recorded on `feature/m01-f05` at `601f91bda24b9843c7f381389e92d4fbde83b11c`; its [run 4](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52241463576) passed all jobs.
+- Approved F05 head `7ec23983b8af086de9f12727af74d3976f22fc05` was merged non-fast-forward as `e309402d7ea49536ff3c2a6426bacd7f19abb78a`.
+- Local and remote `main` were synchronized at the merge. Post-merge [run 5](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52241741481) passed all jobs, including 50 backend tests. The closure documentation main tip `ee16ca52d429ebb8fec44df143823e6605b270fb` passed all jobs in [run 6](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52242092744): backend 90s, frontend/contracts 40s and dependency/secret scan 37s.
+- `feature/m01-f06` was created cleanly from `ee16ca52d429ebb8fec44df143823e6605b270fb`. A separate clean clone of that baseline was checked out under the system temp directory and removed after validation.
+
+Fresh-clone setup and static checks:
+
+| Command/check | Result |
+|---|---|
+| `uv sync --locked --all-groups` | Passed; created project-local `.venv` with Python 3.13.15 and installed 41 locked packages |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile` | Passed with pnpm 12.31.0; lockfile current |
+| `uv lock --check` | Passed |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm check:f01` | Passed; project metadata verified |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 9 files already formatted |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; no issues in 9 source files |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; generated OpenAPI and TypeScript contracts current |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Passed; production build completed; Next.js printed the known informational `agentUpgrade` advisory |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | Passed all 11 scenarios: healthy, 503, 500, malformed JSON, unexpected shape, timeout, stopped backend, refused port, DNS failure, invalid URL and recovery. Each homepage response was HTTP 200; failures rendered `unavailable`, recovery rendered `ok`; timeout case completed in 2,025ms. |
+| `uv run --locked python scripts/export_openapi.py --check --output <stale-temp-file>` | Expected negative control: exit 1; temporary output removed |
+| `node scripts/generate_api_types.mjs --check --output <stale-temp-file>` | Expected negative control: exit 1; temporary output removed |
+| `uv audit --locked --preview-features audit-command` | Passed; no known vulnerabilities or adverse statuses in 42 packages |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm audit --recursive --audit-level=low` | Passed; no known vulnerabilities |
+
+Backend, Docker and migration validation:
+
+- Windows backend command `uv run --locked pytest apps/backend/tests -q`, against a disposable PostgreSQL 17.12 container published only on loopback with synthetic credentials: **50 passed in 41.36s**. The test container had no persistent volume and was removed.
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\f03_hardening_validation.ps1`, run from the clean clone: **50 passed in 41.26s** in the hardened Docker test image. It started an isolated Compose project and checked db health, backend readiness HTTP 200, homepage HTTP 200 with readiness `ok`, all three services' read-only/no-new-privileges/non-root/effective-capability controls, forced DB recreation with an isolated sentinel, and explicit migration upgrade twice/downgrade to base with zero business tables. During DB outage live remained 200 and ready returned 503; recovery returned ready 200.
+- A disposable container from the pinned PostgreSQL digest initialized successfully; `SHOW server_version` returned `17.12`.
+- The existing `ai-career-agent_postgres_data` volume was present before and after the isolated test. The F06 script used and removed its uniquely named project volume and containers; no F06 container or volume remained.
+- `git diff --exit-code -- uv.lock pnpm-lock.yaml` passed. The production build changed only generated `apps/web/next-env.d.ts` in the disposable clone; that clone was removed. The main worktree had no generated contract, lockfile, environment, test or temp-file changes from validation.
+
+Source-review finding: no confirmed F01-F05 application-code defect was found. README migration instructions selected `.env.example` even when an existing Compose database may have been initialized using `.env`, causing credentials to diverge; README now applies the migration using the already-running Compose project and its active `.env`. README also now includes explicit locked fresh-checkout Python and pnpm setup commands. This is a documentation correction, not an application behavior change.
+
+F06 hosted validation for the final feature branch and delivery commit will be appended after push. These checks do not constitute independent M01 approval or closure.

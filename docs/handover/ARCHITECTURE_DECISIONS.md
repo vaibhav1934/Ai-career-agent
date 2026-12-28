@@ -9,3 +9,7 @@
 - Backend and web ports bind to loopback only.
 - FastAPI owns OpenAPI schemas; `openapi-typescript` generates client types, and `openapi-fetch` provides the reusable typed client in `packages/api-client/`. Generated files are checked for drift. These tooling choices add no AI-provider dependency and do not alter the approved service architecture.
 - Redis, Celery, LangGraph, pgvector, Ollama, Kubernetes and Terraform deferred.
+
+## F06 verification note
+
+F06 reviewed and validated the existing decisions without changing them; no new architecture decision or runtime dependency was introduced. Current checks used the isolated clean-clone baseline recorded in TEST_REPORT. Production hosting/database design and provider integrations remain outside the approved M01 scope.

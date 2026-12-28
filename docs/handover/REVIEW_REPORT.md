@@ -327,3 +327,18 @@ F04 closure is approved by the owner and merged to `main`; the historical implem
 On 28 December 2026 the owner approved F05 for closure and merge, reporting that approval followed independent source review and the available hosted validation. The approved feature head is `feature/m01-f05` at `7ec23983b8af086de9f12727af74d3976f22fc05`. Latest [run 3](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52240033624) passed all jobs; earlier run 1 exposed the PostgreSQL host-port conflict with the stalled-socket test, corrected by loopback-only service binding, and run 2 passed on the code correction. The approval and review conclusion here are owner-reported; this record is not an independent review conducted by this task. URLs, actual outcomes, durations and the non-blocking Node.js 20 action warning are in TEST_REPORT and TRACEABILITY.
 
 F05 was merged non-fast-forward to `main` as `e309402d7ea49536ff3c2a6426bacd7f19abb78a`; local and remote `main` were synchronized, and post-merge [run 5](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52241741481) passed all three jobs. Residual considerations remain: `uv audit` is a pinned preview command; TruffleHog candidates are not live-verified to avoid sending credentials to external services; no standalone frontend lint script exists; the pinned pnpm setup action emits a non-blocking Node.js 20 deprecation warning; and the repository's branch-protection state is not being changed or represented as a workflow result.
+
+## M01-F06 foundation source review
+
+Scope: final review of F01-F05 source, tests, configuration and handover requirements plus reproducibility from clean main baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`. This is implementation validation, not an independent M01 review or approval.
+
+Review result:
+
+- F01 lockfiles, local toolchain configuration and ignored project environments align with the approved toolchain baseline.
+- F02 Compose retains PostgreSQL 17.12 in a named volume, no DB host port, loopback-only app ports, separate internal DB network and the previously validated container restrictions.
+- F03 continues to use validated settings, a shared SQLAlchemy engine/session factory, an explicit empty Alembic baseline, database-independent liveness, bounded readiness and generic errors. The documented Psycopg 3.3 private hooks and resolver OS/NSS scheduling limits remain open risks, not newly discovered defects.
+- F04 FastAPI remains the contract source; TypeScript is generated from checked-in OpenAPI and the homepage uses the shared typed client with bounded timeout and safe fallback. No contract drift or frontend resilience defect was found.
+- F05 uses least-privilege permissions, immutable action pins, isolated DB credentials, lockfile-based checks and a non-verifying secret scan. Node runtime warning, unknown branch protection and scanner limitations remain documented.
+- No confirmed in-scope application-code defect was found. A confirmed README discrepancy was fixed: migration commands previously forced `.env.example`, potentially mismatching an existing database initialized with `.env`; the instructions now use the active Compose project/configuration. Explicit locked clean-checkout installation commands were also added.
+
+Fresh-clone, Windows/Docker, frontend, migration, contract, audit and hosted CI evidence is in TEST_REPORT and the acceptance-level matrix in REQUIREMENTS_TRACEABILITY. F06 introduces no future product feature, business table, provider, service or architecture change. Final F06 delivery remains pending until its docs are committed/pushed and hosted CI completes. M01 remains unapproved for independent closure.
