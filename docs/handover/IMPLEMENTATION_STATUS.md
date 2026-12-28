@@ -44,4 +44,4 @@ Final targeted hardening after the independent source review added a two-second 
 
 ## M02 planning status
 
-M02 identity/profile has planning documents only on `feature/m02-planning`, based on `main` tip `080066e6a8aa8fbca3dc587547fa718b4d53ac27`. Proposed ADR-11, the M02 LLD, feature roadmap and acceptance matrix are not owner-approved. No M02 application code, dependency, migration, provider deployment, or business table exists. R01 remains pending; all M02 acceptance checks remain pending until implementation and execution.
+M02 identity/profile has planning documents only on `feature/m02-planning`, based on `main` tip `080066e6a8aa8fbca3dc587547fa718b4d53ac27`. Initial planning commit `2883b92391fba5bee6b38f37db0e1747bcf7fe4b` passed hosted run 13; this is docs-only repository CI, not feature acceptance. Proposed ADR-11, the M02 LLD, feature roadmap and acceptance matrix are not owner-approved. No M02 application code, dependency, migration, provider deployment, or business table exists. R01 remains pending; all M02 acceptance checks remain pending until implementation and execution.
