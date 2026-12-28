@@ -63,6 +63,8 @@ Run synthetic PostgreSQL TLS hostname and multi-address fallback validation with
 
 `.github/workflows/ci.yml` runs independent backend, frontend/contracts and security jobs on pushes to `main` and `feature/**`, and on pull requests targeting `main`. Backend tests and migration checks use a disposable PostgreSQL service with synthetic credentials. The workflow audits the locked Python and pnpm dependencies and scans Git changes for secrets without verifying candidates against external services. It runs `pnpm api:check` without writing generated contract files. Workflow success does not imply branch protection is enabled; repository rules are a separate control.
 
+The corrected workflow validation for code commit `fc6dcdbf89cc04475bb392d3417c9d2ffb5b978a` passed all three jobs: [GitHub Actions run 2](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52239297918). Job durations were 1m21s for backend, 44s for frontend/contracts and 34s for dependency/secret scans. The initial run and its corrected PostgreSQL port-binding conflict are documented in `docs/handover/TEST_REPORT.md`. GitHub Actions emitted a non-blocking Node.js 20 deprecation warning for the pinned pnpm setup action; this does not imply branch protection.
+
 Local checks use the locked project dependencies and pinned pnpm toolchain:
 
 ```powershell

@@ -77,7 +77,7 @@ Status: closed with owner approval on 28 December 2026 following independent sou
 - Final targeted work addresses an unbounded/uncaught readiness fetch and a Next.js dev write to the hardened read-only app root. A two-second timeout, runtime response checks, safe fallback and tmpfs-backed generated declaration are covered by production-server fault injection and isolated Compose smoke; this evidence was presented for the owner's approval and was not rerun during closure.
 
 ## M01-F05
-Status: workflow implementation and local validation are complete on `feature/m01-f05`, created from verified `main` at `0434ae78c41e42b040fa51cb9e3de20f3644262e`. `.github/workflows/ci.yml` defines backend, frontend/contracts and security jobs. Local checks and remaining hosted-run evidence are in TEST_REPORT and TRACEABILITY. Hosted Actions runs are pending; F05 is not merged or independently approved.
+Status: workflow implementation, local validation and corrected hosted validation pass on `feature/m01-f05`, created from verified `main` at `0434ae78c41e42b040fa51cb9e3de20f3644262e`. Run 1 exposed a CI-only PostgreSQL host-port conflict with the stalled-socket test; binding the service to `127.0.0.1` fixed it. Run 2 passed all three jobs on `fc6dcdbf89cc04475bb392d3417c9d2ffb5b978a`; evidence is in TEST_REPORT and TRACEABILITY. F05 is not merged or independently approved.
 
 ## M01-F03 external corrective review
 Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.
