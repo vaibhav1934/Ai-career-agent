@@ -71,3 +71,19 @@ F04 uses the FastAPI application as the API contract source of truth. Response m
 | TC-M01-F04-06 | Compose config remains valid; an isolated project starts backend and web with the existing container restrictions, web smoke test succeeds, and the existing development PostgreSQL volume is untouched |
 | TC-M01-F04-07 | Windows and Docker backend regression suites pass; the repository-controlled primary F03 readiness acceptance run retains its existing 20-cycle, 1,600-request, 3,750 ms threshold |
 | TC-M01-F04-08 | The server-rendered homepage uses the shared typed client with a bounded native timeout; healthy, unavailable, refused/stopped, DNS, timeout, malformed and unexpected responses all return homepage HTTP 200 with a safe readiness status, and recovery restores `ok` |
+
+## F05 CI and security automation
+
+F05 adds GitHub Actions validation for the locked backend and frontend toolchains and existing OpenAPI drift checks. Backend integration/migration checks use an isolated PostgreSQL 17 service with synthetic credentials; they do not connect to or persist data in the developer Compose volume. Dependency auditing uses the existing `uv.lock` and `pnpm-lock.yaml`; secret scanning operates on the Git history change range and disables live credential verification so candidates are not sent to external credential providers. Workflows are least-privilege, bounded, cancellable, parallel where independent, and third-party actions are pinned to full commit SHAs. CI does not write or commit generated contract outputs. A successful workflow is not by itself evidence that branch protection enforces it.
+
+| ID | Measurable pass condition |
+|---|---|
+| TC-M01-F05-01 | GitHub Actions runs on pushes to `main`/`feature/**` and pull requests targeting `main`; the backend, frontend/contracts and security jobs execute independently with bounded timeouts, concurrency cancellation and lockfile-keyed dependency caching |
+| TC-M01-F05-02 | Backend CI installs with `uv sync --locked --all-groups`; Ruff lint and format checks, strict mypy and the complete backend pytest suite pass against isolated PostgreSQL using synthetic credentials |
+| TC-M01-F05-03 | Backend CI runs Alembic `upgrade head` twice and `downgrade base` against the isolated CI database; no application migration is triggered by app startup |
+| TC-M01-F05-04 | Frontend CI installs with `pnpm install --frozen-lockfile`; existing frontend typecheck, readiness integration test and production build pass |
+| TC-M01-F05-05 | CI invokes `pnpm api:check`; current OpenAPI/TypeScript outputs pass, and the check's stale-output negative control fails without modifying generated files |
+| TC-M01-F05-06 | Dependency audit jobs inspect all locked Python groups and workspace dependencies and fail on reported vulnerabilities at the documented audit threshold |
+| TC-M01-F05-07 | A maintained secret scanner checks pushed/PR changes and fails on detected credentials; scanning does not attempt live verification or expose credential values in workflow logs |
+| TC-M01-F05-08 | Every third-party GitHub Action reference is a full immutable commit SHA; workflow token permission is limited to `contents: read`, with no paid service, repository setting, or branch-protection change |
+| TC-M01-F05-09 | Workflow syntax is validated, actual GitHub Actions run URLs and per-job results/durations are recorded, and reports distinguish CI execution from merge-enforcement configuration |

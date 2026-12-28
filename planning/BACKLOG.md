@@ -37,3 +37,13 @@ OpenAPI Contracts and TypeScript Integration:
 - Record actual evidence and limitations; the approved F04 changes were pushed on `feature/m01-f04` and merged only after owner approval (see status below).
 
 Status: closed with owner approval on 28 December 2026; approved `feature/m01-f04` head `7035bd275a63f89462809e42f836cf6124e01ef5` was merged to `main` at `aa850a851663c86b8e97af0f7b474b1ef31d724d`. Approval followed independent source review and reported runtime validation; see `planning/TRACEABILITY.md` and `docs/handover/TEST_REPORT.md`.
+
+## M01-F05 subtask
+CI and Security Automation:
+- Add least-privilege GitHub Actions checks with immutable third-party action pins, parallel backend/frontend-contract/security jobs, lockfile-based caches, bounded timeouts and obsolete-run cancellation.
+- Validate backend lint, formatting, strict typing, tests and isolated PostgreSQL migrations; validate frozen frontend install, typecheck, readiness integration and production build.
+- Automate OpenAPI/TypeScript drift checks and verify stale outputs fail without being rewritten.
+- Audit locked Python and JavaScript dependencies and scan secret-bearing Git changes without live credential verification.
+- Record local and actual hosted results, exact run links, job durations and limits; do not infer branch protection from workflow success. Do not merge F05 or start F06.
+
+Status: owner-approved for closure and merge on 28 December 2026. Approved feature head `7ec23983b8af086de9f12727af74d3976f22fc05` passed latest hosted run 3, following corrected run 2. The owner reports independent review; this record documents owner approval and does not claim an independent review by this task. Merge and post-merge verification are tracked in PROGRESS. The Node.js 20 action-runtime warning, unknown branch-protection enforcement and non-verifying secret scan remain documented limitations. Acceptance IDs are in the M01 LLD and traceability matrix.

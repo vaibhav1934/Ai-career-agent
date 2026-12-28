@@ -825,3 +825,50 @@ The first post-correction Compose wrapper had exit code 1 after the homepage and
 ### Remaining evidence boundary
 
 F04 acceptance and regression checks pass. On 28 December 2026 the owner approved F04 closure after independent source code review and reported runtime validation, for head `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`; merge commit on `main` is `aa850a851663c86b8e97af0f7b474b1ef31d724d`. This records owner-confirmed review and approval; it is not a new independent review or a rerun of the historical test runs. The existing F03 risks (custom NSS behavior, OS scheduling/CPU starvation, Psycopg private API upgrade constraints, secondary HTTPX timing history, and future production deployment hardening) remain in KNOWN_ISSUES. Current contract drift detection does not enforce backward compatibility against historical published specifications; no such versioning policy is defined in the current F04 requirements.
+
+## M01-F05 local validation (before hosted CI)
+
+Branch `feature/m01-f05` is based on verified `main` commit `0434ae78c41e42b040fa51cb9e3de20f3644262e`. The following local checks were executed on Windows; hosted GitHub Actions results are not yet available.
+
+| Command/check | Result |
+|---|---|
+| `uv sync --locked --all-groups` | Passed; checked 41 packages |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 9 files already formatted |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; no issues in 9 source files |
+| From `apps/backend`: `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` twice, then `... downgrade base` | All three operations exited 0 against disposable PostgreSQL 17.12 using the Compose-pinned image digest; container had no volume and was removed |
+| From `apps/backend`: `uv run --project ../.. --locked pytest tests -q` | 50 passed in 40.16 seconds against the disposable PostgreSQL service |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile` | Passed; lockfile unchanged |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed after canonical generated-file line endings were enforced |
+| `uv run --locked python scripts/export_openapi.py --check --output <stale-temp-file>` and `node scripts/generate_api_types.mjs --check --output <stale-temp-file>` | Both negative controls exited 1; temp files removed; committed generated contract bytes remained unchanged |
+| `pnpm --filter career-agent-web exec next build`, then `pnpm --filter career-agent-web typecheck` | Passed; build compiled successfully and subsequent strict TypeScript check exited 0 |
+| `pnpm --filter career-agent-web test:readiness` | All healthy, 503/500, malformed/unexpected payload, timeout, stopped/refused/DNS, invalid URL and recovery cases passed; timeout case completed in 2,030 ms |
+| `uv audit --locked --preview-features audit-command` | Passed; no vulnerabilities or adverse statuses in 42 packages |
+| `pnpm audit --recursive --audit-level=low` | Passed; no known vulnerabilities |
+| Pinned TruffleHog image `ghcr.io/trufflesecurity/trufflehog@sha256:690ced359cf0dbb746e191ec3e418e0624aeb7af919944128137ce5220e0bdbf`, run with `--network none --no-verification --fail --fail-on-scan-errors` | Full-history and commit-range scans exited 0; output was redirected to a temporary file and removed without printing findings |
+| Pinned actionlint image `rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9` against `.github/workflows/ci.yml` | Passed with no diagnostics |
+| `git diff --check` | Passed |
+
+Two local harness issues were corrected without changing application behavior: the first PostgreSQL migration attempt raced the Windows host-port forward, so the passing rerun waited for both container readiness and host TCP readiness; the first Windows API drift check saw a CRLF/LF mismatch on the generated TypeScript file. `.gitattributes` now pins LF for only the generated OpenAPI and TypeScript paths; the generator rewrote identical committed bytes and both current and stale-output checks then behaved as expected. The production build updates tracked Next.js `next-env.d.ts`; a subsequent dev-mode generation restored its original development references. No generated API file or lockfile change is intended.
+
+The local Next.js build emitted an informational advisory for the already-disabled `agentUpgrade` experimental setting; build and tests passed. No standalone frontend lint command exists in the package scripts, so no lint dependency was added. No branch protection or merge-blocking configuration has been established.
+
+## M01-F05 hosted GitHub Actions validation
+
+The first hosted run was triggered by the push of `290ccf4546f691b3798235eb677488c86e3f27fa`: [run 1](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52238782446). The frontend/contracts job passed in 48s and the dependency/secret job passed in 33s. The backend job failed in 1m18s: 49 tests passed, while `test_connect_attempt_deadline_is_apportioned_and_stalled_socket_closed` failed at `listener.bind(("127.0.0.2", 5432))` with `OSError: [Errno 98] Address already in use`.
+
+The cause was the CI PostgreSQL service's `5432:5432` host publish colliding with that regression test's intentional stalled listener on `127.0.0.2:5432`. This was a CI service-port conflict, not a readiness implementation failure. `.github/workflows/ci.yml` now binds the service to `127.0.0.1:5432:5432`, preserving the test's separate loopback address. Against a disposable PostgreSQL container published only on `127.0.0.1` at an ephemeral host port, the targeted regression command `uv run --project ../.. --locked pytest tests/test_health.py::test_connect_attempt_deadline_is_apportioned_and_stalled_socket_closed -q` passed (1 test in 4.06s). The pinned actionlint check and `git diff --check` also passed after the workflow change.
+
+The corrected workflow passed on commit `fc6dcdbf89cc04475bb392d3417c9d2ffb5b978a`: [run 2](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52239297918). The run completed successfully in 1m24s.
+
+| Hosted job | Result and evidence | Duration |
+|---|---|---:|
+| [Backend quality, tests and migrations](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52239297918/job/161544845042) | Passed; locked install, Ruff lint/format, strict mypy and isolated Alembic upgrade twice/downgrade passed; pytest: 50 passed in 38.27s | 1m21s |
+| [Frontend and API contracts](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52239297918/job/161544844880) | Passed; frozen install, `pnpm api:check`, production build, strict typecheck and readiness integration tests passed | 44s |
+| [Dependency and secret scans](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52239297918/job/161544845156) | Passed; locked Python and pnpm audits and the network-disabled, non-verifying TruffleHog scan completed successfully | 34s |
+
+Runs 1 and 2 emitted a non-blocking GitHub Actions warning that the pinned `pnpm/action-setup` action targets Node.js 20 and is being run under Node.js 24. No job failed because of this warning; action pins remain immutable. The secret scan intentionally does not live-verify candidates or print scanner output. Workflow success does not establish that branch protection enforces these checks. At the time of those runs F05 was still awaiting owner approval; the later approval is recorded below.
+
+### F05 owner approval and closure
+
+On 28 December 2026 the owner approved F05 for closure and merge following independent review and the reported successful hosted validation. The owner-approved feature head is `7ec23983b8af086de9f12727af74d3976f22fc05`. Latest [run 3](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52240033624) completed successfully on that commit. Backend quality/tests/migrations passed in 74s, frontend/contracts passed in 33s, and dependency/secret scans passed in 39s. This records the owner's review/approval statement and the Actions evidence; it is not an independent review or a local rerun by this task. The Node.js action-runtime warning, unknown branch-protection enforcement and non-verifying secret-scan limitation remain in force. Merge and post-merge CI evidence are recorded in PROGRESS after completion.

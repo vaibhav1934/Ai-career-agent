@@ -76,6 +76,11 @@ Status: closed with owner approval on 28 December 2026 following independent sou
 - Core implementation commit `5240e386977a3d0722e42b0b9d76a34715144076` and targeted hardening commit `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` are included in the approved head.
 - Final targeted work addresses an unbounded/uncaught readiness fetch and a Next.js dev write to the hardened read-only app root. A two-second timeout, runtime response checks, safe fallback and tmpfs-backed generated declaration are covered by production-server fault injection and isolated Compose smoke; this evidence was presented for the owner's approval and was not rerun during closure.
 
+## M01-F05
+Status: owner-approved for closure and merge on 28 December 2026. The approved feature head is `7ec23983b8af086de9f12727af74d3976f22fc05` on `feature/m01-f05`; latest hosted run 3 passed all three jobs on this commit. The owner reports approval following independent review; this record is not an independent review by this implementation task. The established merge and post-merge verification are recorded below after completion.
+
+The initial hosted run exposed a CI-only PostgreSQL host-port conflict with the stalled-socket test; binding the service to `127.0.0.1` fixed it. The corrected run 2 and documentation run 3 both passed. The Node.js 20 action-runtime warning, unknown branch-protection enforcement and non-verifying secret scan remain limitations; see KNOWN_ISSUES.
+
 ## M01-F03 external corrective review
 Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.
 
