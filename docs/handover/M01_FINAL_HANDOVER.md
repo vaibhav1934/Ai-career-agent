@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-F01-F05 implementation work is complete; F02-F05 have owner approval, and F05 was merged to `main`. The owner approved F06 closure on 28 December 2026 at `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`, reporting independent repository review, handover review and successful hosted CI. Hosted run 9 passed all jobs on that commit. This record reflects the owner's approval and does not claim a new independent review by this task. F06 merge and post-merge CI are pending; M01 closure is not complete until those steps pass.
+F01-F05 implementation work is complete; F02-F05 have owner approval, and F05 was merged to `main`. The owner approved F06 closure on 28 December 2026 at `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`, reporting independent repository review, handover review and successful hosted CI. Hosted run 9 passed all jobs on that commit. F06 was merged non-fast-forward to `main` as `22c48ec4d60e87a321c7986331f78b994b951199`; post-merge run 11 passed all jobs and local/remote `main` synchronized. This merge commit is the approved M01 baseline. This record reflects the owner's approval and does not claim a new independent review by this task.
 
 F06 baseline: synchronized `main` at `ee16ca52d429ebb8fec44df143823e6605b270fb`. The branch was created from that clean baseline after F05's successful merge and post-merge CI. F05 approval/merge evidence is in [PROGRESS.md](../../planning/PROGRESS.md); the complete acceptance matrix is in [REQUIREMENTS_TRACEABILITY.md](./REQUIREMENTS_TRACEABILITY.md).
 

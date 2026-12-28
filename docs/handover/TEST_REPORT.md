@@ -921,3 +921,9 @@ F06 documentation commit `db3a123a4e379a70be46a217a55198b10fbf8aaa` was pushed t
 Run 7 validates the pushed F06 documentation and existing workflows; it is not an independent M01 review or owner closure approval. Branch protection remains unverified.
 
 The follow-up evidence update commit `2a1f13a05358df7f46d375bc53b88157a97306bc` was pushed to the same branch. [Run 8](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244645332) also completed successfully: backend quality/tests/migrations (1m19s), frontend/API contracts (32s), and dependency/secret scans (35s). All jobs passed on the updated documentation; no application code changed.
+
+## M01-F06 owner approval and merge closure
+
+On 28 December 2026 the owner approved F06 closure, reporting independent repository review, handover review and successful hosted CI. The approved feature head `3f497ff7a0644b863445e6a1e8f39ca95eb70a95` passed [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015); the owner-reported review is not attributed to this task.
+
+The approved branch was merged non-fast-forward to `main` as `22c48ec4d60e87a321c7986331f78b994b951199`. Post-merge [run 11](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247115686) passed all jobs: backend quality/tests/migrations (1m17s), frontend/contracts (39s), and dependency/secret scans (33s). Local and remote `main` matched the merge commit. This is the approved M01 merge baseline; documented technical debt and production limitations remain unchanged.
