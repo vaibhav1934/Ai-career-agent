@@ -82,7 +82,7 @@ Status: closed with owner approval on 28 December 2026. The approved feature hea
 The initial hosted run exposed a CI-only PostgreSQL host-port conflict with the stalled-socket test; binding the service to `127.0.0.1` fixed it. Corrected run 2, documentation run 3, approval-record run 4 and post-merge run 5 passed. The Node.js 20 action-runtime warning, unknown branch-protection enforcement and non-verifying secret scan remain limitations; see KNOWN_ISSUES. F06 starts from verified `main` after this closure.
 
 ## M01-F06
-Status: foundation review and fresh-clone validation complete; final documentation is committed and pushed on `feature/m01-f06` at `db3a123a4e379a70be46a217a55198b10fbf8aaa`. Hosted [run 7](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244243334) passed all three jobs. The branch was created from verified `main` baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`, whose main CI run 6 passed all jobs. F06 does not implement product functionality, merge, or claim independent M01 approval.
+Status: foundation review and fresh-clone validation complete; handover commit `db3a123a4e379a70be46a217a55198b10fbf8aaa` and evidence update `2a1f13a05358df7f46d375bc53b88157a97306bc` are pushed on `feature/m01-f06`. Hosted [runs 7](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244243334) and [8](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244645332) passed all three jobs. The branch was created from verified `main` baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`, whose main CI run 6 passed all jobs. F06 does not implement product functionality, merge, or claim independent M01 approval.
 
 - Clean remote clone at the verified baseline; locked Python and pnpm installs, `uv lock --check`, F01 metadata check, Ruff, mypy and OpenAPI/TypeScript current checks passed. Lockfiles were unchanged.
 - Windows backend suite: 50 passed in 41.36s against a disposable PostgreSQL 17.12 container published only on loopback; the container was removed.
@@ -92,7 +92,7 @@ Status: foundation review and fresh-clone validation complete; final documentati
 - Source review found no confirmed application-code defect. It found README migration instructions that could use the `.env.example` password against a database initialized from `.env`; README now reuses the active Compose environment and documents locked fresh-checkout installs.
 - No application source or generated API output was changed. The clean clone was removed after validation; no temporary F06 test artifacts remain in the repository worktree.
 - The complete F01-F06 acceptance matrix is in `docs/handover/REQUIREMENTS_TRACEABILITY.md`. Product requirements R01-R13 remain pending. Existing DNS/OS scheduling, Psycopg private-hook, Node action-runtime, branch-protection and secret-scan limitations remain documented.
-- The F06 report commit was verified on the remote branch and its hosted workflow completed successfully. The branch is ready for independent M01 closure review; no merge or M02 implementation has started.
+- The F06 report and evidence-update commits were verified on the remote branch, and both hosted workflows completed successfully. The branch is ready for independent M01 closure review; no merge or M02 implementation has started.
 
 ## M01-F03 external corrective review
 Historical status at the corrective-review stage: commit `e0bc294` was pending further review and owner approval. This was superseded by the owner-approved F03 closure above.

@@ -57,6 +57,7 @@ All F06 fresh-clone checks used an isolated clone at baseline `ee16ca52d429ebb8f
 | Dependency audits | `uv audit --locked --preview-features audit-command`; `pnpm audit --recursive --audit-level=low` | No known vulnerabilities/adverse statuses in 42 Python packages; no known JS vulnerabilities |
 | Hosted F05 validation | [Post-merge run 5](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52241741481); [verified-main run 6](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52242092744) | Both runs passed backend, frontend/contracts and dependency/secret jobs. Run 5 recorded 50 backend tests; run 6 durations: backend 90s, frontend 40s, security 37s. |
 | Hosted F06 validation | [Run 7](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244243334) on `db3a123a4e379a70be46a217a55198b10fbf8aaa` | All three jobs passed; backend 50 tests in 38.09s (job 1m20s), frontend/contracts 40s, dependency/secret scans 30s. |
+| F06 evidence-update validation | [Run 8](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52244645332) on `2a1f13a05358df7f46d375bc53b88157a97306bc` | All three jobs passed; backend 1m19s, frontend/contracts 32s, dependency/secret scans 35s. |
 
 ## Review findings and changes
 
