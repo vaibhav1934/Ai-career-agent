@@ -3,9 +3,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:readiness": "node ../../scripts/test_web_readiness.mjs"
   },
   "dependencies": {
+    "@ai-career-agent/api-client": "workspace:*",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

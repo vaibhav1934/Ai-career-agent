@@ -7,5 +7,5 @@
 - PostgreSQL 17.12 Alpine, pinned by official image manifest digest for M01-F02.
 - PostgreSQL is internal to the backend network, unexposed to the host, and persists through a named volume.
 - Backend and web ports bind to loopback only.
-- OpenAPI-generated TypeScript client for later implementation.
+- FastAPI owns OpenAPI schemas; `openapi-typescript` generates client types, and `openapi-fetch` provides the reusable typed client in `packages/api-client/`. Generated files are checked for drift. These tooling choices add no AI-provider dependency and do not alter the approved service architecture.
 - Redis, Celery, LangGraph, pgvector, Ollama, Kubernetes and Terraform deferred.

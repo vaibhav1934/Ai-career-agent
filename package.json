@@ -7,6 +7,11 @@
     "pnpm": "12.31.0"
   },
   "scripts": {
-    "check:f01": "node scripts/check-f01.mjs"
+    "check:f01": "node scripts/check-f01.mjs",
+    "api:generate": "uv run --locked python scripts/export_openapi.py --write && node scripts/generate_api_types.mjs --write",
+    "api:check": "uv run --locked python scripts/export_openapi.py --check && node scripts/generate_api_types.mjs --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
   }
 }

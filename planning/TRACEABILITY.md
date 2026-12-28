@@ -42,7 +42,7 @@ Results below reflect the executed commands and reviewed F02 records.
 | TC-M01-F02-08 | Progress and handover contain actual F02 results | Progress, traceability and handover updates reviewed; final diff check passed | Passed |
 
 ## M01-F03 acceptance
-Independent review of `cea82b0b021653409356f9f6404036ff901da5b9` reran all six scenarios successfully. Overall review is **FAIL** due to F03-MED-01: the shared engine applies the readiness statement timeout to ordinary queries; see `docs/handover/REVIEW_REPORT.md`. These scenario passes do not constitute owner approval.
+Historical initial independent review of `cea82b0b021653409356f9f6404036ff901da5b9` reran all six scenarios but returned **FAIL** because F03-MED-01 showed the shared engine applying the readiness statement timeout to ordinary queries. This defect was corrected and independently revalidated later; the owner approved F03 closure and it was merged to `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`.
 
 Corrective validation superseded the defect status, not the historical review: readiness-only transaction-local timeout, stricter-policy preservation and long ordinary queries passed; all 20 approved timing cycles passed, and isolated upgrade/downgrade and outage/recovery passed. The reports below record those historical implementation results.
 
@@ -71,6 +71,23 @@ The later pool, single-flight, timing, DNS and independent-client sections are h
 | Owner approval | Owner approved proceeding with F04 on 28 December 2026 based on the independent review and available runtime evidence. | Approved |
 
 Residual compatibility, DNS, CPU-starvation, historical HTTPX diagnostic, and future-production container risks remain documented; approval does not imply those limitations were eliminated. F03 acceptance evidence is historical implementation validation, not a new runtime result from the closure task.
+
+Additional F03 regression evidence collected during F04 on `feature/m01-f04`: the current backend suite passed 50 tests on Windows and 50 in Docker; the 20-cycle primary readiness run passed all 1,600 requests with zero failures or responses above 3,750 ms, and each cycle recovered with no active operation or checked-out connection. This is a later regression check, distinct from the F03 owner approval event.
+
+## M01-F04 OpenAPI and TypeScript integration
+
+F04 core implementation: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a34715144076`; final targeted frontend/Docker hardening and evidence: approved feature head `7035bd275a63f89462809e42f836cf6124e01ef5`. The owner approved F04 closure on 28 December 2026 after independent source code review and reported runtime validation. The existing test evidence below was not rerun during closure; merge verification is recorded after the established merge workflow.
+
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F04-01 | Deterministic canonical OpenAPI generated from FastAPI with synthetic, connection-free settings | `pnpm api:generate` ran twice. OpenAPI SHA-256 was `AA7854BABBD429091ED062849C2849F5215617ED655231ED4891D2EBA857BEF4` both times; generated TypeScript SHA-256 was `3D958132E493060971DB4A611478A8A8269A81DF042F25EC73E91BCEA597A65C` both times. | Passed |
+| TC-M01-F04-02 | OpenAPI schemas and existing successful/error response contracts are verified | `apps/backend/tests/test_openapi_contract.py`: 1 passed; full 50-test Windows and Docker suites passed. Isolated Compose smoke verified ready 200, and outage/recovery checks verified live 200, ready 503, then ready 200. | Passed |
+| TC-M01-F04-03 | TypeScript contract types are generated from OpenAPI and include health success/error responses | `packages/api-client/src/generated.ts` was regenerated from `packages/contracts/openapi.json`; `api:check` passed and frontend strict typecheck compiled the generated paths. | Passed |
+| TC-M01-F04-04 | Reusable typed client is consumed by Next.js and typechecks | `@ai-career-agent/api-client` uses generated `paths` with `openapi-fetch`; Next.js `/` uses the client for `/health/ready`. `pnpm --filter career-agent-web typecheck` exited 0; isolated web smoke rendered `Backend readiness: ok`. | Passed |
+| TC-M01-F04-05 | Contract drift checks are non-mutating and reject stale outputs | `pnpm api:check` exited 0 for current files. Negative controls for stale OpenAPI and TypeScript temporary outputs each exited 1 without rewriting them; regeneration and check then exited 0. | Passed |
+| TC-M01-F04-06 | Compose and restricted-container integration works without touching the development DB volume | Updated `scripts/f03_hardening_validation.ps1` exited 0: web/ready smoke, all three service hardening checks, isolated volume recreation, migration upgrade twice/downgrade, zero business tables, outage/recovery. `ai-career-agent_postgres_data` was present before and after. | Passed |
+| TC-M01-F04-07 | Windows and Docker backend regressions pass and approved primary F03 acceptance remains intact | Windows pytest: 50 passed in 50.04 s. Docker harness: 50 passed in 46.78 s. `scripts/f03_acceptance.ps1`: 20 cycles × 80 requests = 1,600; zero request errors, bad responses, >3,750 ms requests or cleanup failures. Maximum end-to-end was 3,189.38 ms; maximum server time 3,051.70 ms; all 20 recovery checks had zero active/checkouts. | Passed |
+| TC-M01-F04-08 | Homepage resilience: bounded native timeout; safe server-rendered fallback for unhealthy/unavailable/malformed backend and recovery | Production build passed. `test:readiness` exercised healthy 200, 503, 500, stopped backend, refused port, DNS failure, delayed response/abort, malformed JSON, unexpected JSON structure, invalid configured URL and recovery. Each homepage response was HTTP 200; failures showed only `unavailable`, recovery returned `ok`; final run timeout case finished in 2,027 ms. Isolated Compose after Dockerfile correction rendered `Backend readiness: ok` under existing filesystem/capability restrictions. | Passed |
 
 ## F02-LOW-01 container hardening verification
 | Test ID | Acceptance | Evidence | Status |

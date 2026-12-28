@@ -1,0 +1,91 @@
+{
+  "components": {
+    "schemas": {
+      "HealthOkResponse": {
+        "description": "Successful health response.",
+        "properties": {
+          "status": {
+            "const": "ok",
+            "description": "The service is healthy for this check.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthOkResponse",
+        "type": "object"
+      },
+      "HealthUnavailableResponse": {
+        "description": "Generic readiness failure response.",
+        "properties": {
+          "status": {
+            "const": "unavailable",
+            "description": "The service is not ready; internal failure details are not exposed.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthUnavailableResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "AI Career Agent API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "health_live_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Live"
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "health_ready_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthUnavailableResponse"
+                }
+              }
+            },
+            "description": "PostgreSQL readiness check failed or exceeded its deadline."
+          }
+        },
+        "summary": "Health Ready"
+      }
+    }
+  }
+}
