@@ -2,7 +2,9 @@ import asyncio
 import hashlib
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
+from types import SimpleNamespace, TracebackType
+from typing import Annotated, Self
 
 import httpx
 import pytest
@@ -16,8 +18,8 @@ from core.models import (
     ExternalIdentity,
     OidcLoginTransaction,
 )
-from fastapi import FastAPI, Response
-from identity.routes import IdentityRoutes
+from fastapi import Depends, FastAPI, Response
+from identity.routes import IdentityRoutes, require_verified_principal
 from identity.service import (
     OIDC_BINDING_COOKIE,
     OIDC_TRANSACTION_SECONDS,
@@ -27,6 +29,7 @@ from identity.service import (
     IdentityStore,
     InvalidOidcTransaction,
     RateLimitExceeded,
+    SessionContext,
     safe_return_path,
 )
 from sqlalchemy import func, select, update
@@ -227,6 +230,129 @@ def test_session_idle_and_absolute_expiry_and_revocation(
     assert user.id
 
 
+@pytest.mark.parametrize("boundary", ["idle_expires_at", "absolute_expires_at"])
+def test_session_is_rejected_at_exact_expiration_boundary(
+    identity_store: IdentityStore,
+    monkeypatch: pytest.MonkeyPatch,
+    boundary: str,
+) -> None:
+    import identity.service as identity_service
+
+    fixed_now = datetime(2030, 1, 1, tzinfo=UTC)
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> "FrozenDateTime":
+            return cls(2030, 1, 1, tzinfo=tz)
+
+    class FakeSession:
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(
+            self,
+            _exception_type: type[BaseException] | None,
+            _exception: BaseException | None,
+            _traceback: TracebackType | None,
+        ) -> None:
+            return None
+
+        def scalar(self, _statement: object) -> SimpleNamespace:
+            return stored
+
+    class FakeSessionFactory:
+        def begin(self) -> FakeSession:
+            return FakeSession()
+
+    monkeypatch.setattr(identity_service, "datetime", FrozenDateTime)
+    values = {
+        "idle_expires_at": fixed_now + timedelta(minutes=5),
+        "absolute_expires_at": fixed_now + timedelta(hours=12),
+    }
+    values[boundary] = fixed_now
+    if boundary == "absolute_expires_at":
+        values["idle_expires_at"] = fixed_now + timedelta(seconds=1)
+    stored = SimpleNamespace(revoked_at=None, **values)
+    monkeypatch.setattr(identity_store, "sessions", FakeSessionFactory())
+
+    assert identity_store.load_session("synthetic-session") is None
+
+
+def test_activity_renews_idle_expiry_but_never_past_absolute_limit(
+    identity_store: IdentityStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import identity.service as identity_service
+
+    fixed_now = datetime(2030, 1, 1, tzinfo=UTC)
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> "FrozenDateTime":
+            return cls(2030, 1, 1, tzinfo=tz)
+
+    monkeypatch.setattr(identity_service, "datetime", FrozenDateTime)
+    _, token, _, session_id, _, _ = identity_store.authenticate_identity(
+        "http://localhost:8080/realms/ai-career-agent",
+        "renewal-boundary-subject",
+        "renewal@local.test",
+        True,
+        None,
+    )
+    absolute_expiry = fixed_now + timedelta(hours=12)
+    with identity_store.sessions.begin() as session:
+        session.execute(
+            update(AppSession)
+            .where(AppSession.id == session_id)
+            .values(
+                idle_expires_at=fixed_now + timedelta(seconds=1),
+                absolute_expires_at=absolute_expiry,
+            )
+        )
+
+    renewed = identity_store.load_session(token)
+    assert renewed is not None
+    assert renewed.idle_expires_at == fixed_now + timedelta(minutes=30)
+
+    absolute_expiry = fixed_now + timedelta(minutes=5)
+    with identity_store.sessions.begin() as session:
+        session.execute(
+            update(AppSession)
+            .where(AppSession.id == session_id)
+            .values(
+                idle_expires_at=fixed_now + timedelta(seconds=1),
+                absolute_expires_at=absolute_expiry,
+            )
+        )
+    bounded = identity_store.load_session(token)
+    assert bounded is not None
+    assert bounded.idle_expires_at == absolute_expiry
+
+
+def test_new_login_rotates_session_identifier_and_revokes_old_session(
+    identity_store: IdentityStore,
+) -> None:
+    issuer = "http://localhost:8080/realms/ai-career-agent"
+    _, old_token, _, _, _, _ = identity_store.authenticate_identity(
+        issuer,
+        "rotation-subject",
+        "rotation@local.test",
+        True,
+        None,
+    )
+    _, new_token, _, _, _, _ = identity_store.authenticate_identity(
+        issuer,
+        "rotation-subject",
+        "rotation@local.test",
+        True,
+        old_token,
+    )
+
+    assert new_token != old_token
+    assert identity_store.load_session(old_token) is None
+    assert identity_store.load_session(new_token) is not None
+
+
 def test_cleanup_removes_expired_transactions_and_rate_windows(
     identity_store: IdentityStore,
 ) -> None:
@@ -288,7 +414,7 @@ def test_unverified_identity_is_only_reported_as_authentication_state(
 ) -> None:
     import main
 
-    user, token, _, _, _, _ = identity_store.authenticate_identity(
+    user, token, csrf_token, _, _, _ = identity_store.authenticate_identity(
         "http://localhost:8080/realms/ai-career-agent",
         "unverified-subject",
         "unverified@local.test",
@@ -307,7 +433,59 @@ def test_unverified_identity_is_only_reported_as_authentication_state(
             "email": "unverified@local.test",
             "email_verified": False,
             "status": "active",
+            "csrf_token": csrf_token,
         }
+
+    asyncio.run(run())
+
+
+def test_unverified_session_only_reaches_current_user_and_logout(
+    identity_store: IdentityStore,
+) -> None:
+    settings = get_settings()
+    routes = IdentityRoutes(settings, identity_store.sessions)
+    app = FastAPI()
+    app.state.identity_routes = routes
+    app.include_router(routes.router, prefix="/api/v1/auth")
+
+    @app.get("/test-only")
+    def test_only(
+        _context: Annotated[SessionContext, Depends(require_verified_principal)],
+    ) -> dict[str, bool]:
+        return {"allowed": True}
+
+    _, token, csrf_token, _, _, _ = identity_store.authenticate_identity(
+        str(settings.oidc_issuer_url),
+        "unverified-boundary-subject",
+        "unverified-boundary@local.test",
+        False,
+        None,
+    )
+
+    async def run() -> None:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+            client.cookies.set(SESSION_COOKIE, token)
+            current_user = await client.get("/api/v1/auth/me")
+            csrf_endpoint = await client.get("/api/v1/auth/csrf")
+            protected = await client.get("/test-only")
+            logout = await client.post(
+                "/api/v1/auth/logout",
+                headers={
+                    "Origin": str(settings.web_origin).rstrip("/"),
+                    "x-csrf-token": csrf_token,
+                },
+            )
+
+        assert current_user.status_code == 200
+        assert current_user.json()["email_verified"] is False
+        assert current_user.json()["csrf_token"] == csrf_token
+        assert csrf_endpoint.status_code == 403
+        assert csrf_endpoint.json() == {"detail": "Email verification required"}
+        assert protected.status_code == 403
+        assert protected.json() == {"detail": "Email verification required"}
+        assert logout.status_code == 204
+        assert identity_store.load_session(token) is None
 
     asyncio.run(run())
 

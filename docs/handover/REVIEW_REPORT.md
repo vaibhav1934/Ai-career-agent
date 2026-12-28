@@ -368,3 +368,17 @@ F01 is implemented on `feature/m02-f01` from approved M01 baseline `0fddc424266e
 - **Low — Keycloak registration UI:** the pinned provider's registration page emitted an `addEventListener` null browser-console error and displayed no password field during the successful synthetic registration/verification flow. Password setup used Keycloak's provider-managed recovery flow; the console error remains unexplained.
 
 No confirmed exploitable vulnerability is asserted by this implementation handoff. The prior Python dependency advisory finding was corrected before the final local suite. Independent review and owner closure approval remain required before any later M02 feature starts.
+
+## M02-F01 bounded hardening handoff — implementation evidence only
+
+The authorized hardening pass added focused callback-validation, session-boundary, verified-principal and provider-outage tests and updated generated contracts. The full backend suite now reports **91 passed, 3 opt-in provider tests skipped**; the three real-Keycloak outage/recovery tests were separately executed with the local provider stopped/restarted. Ruff, formatting, Mypy, API generation/drift, frontend typecheck/build/readiness, Python and pnpm audits passed. Detailed commands and measurements are in TEST_REPORT; criterion status is in TRACEABILITY.
+
+Key evidence completed:
+
+- Synthetic locally generated RSA tokens exercised Authlib callback validation for the requested issuer/audience, key/signature, time, nonce, algorithm, PKCE, redirect URI and replay failures. The tests use generated keys, not real Keycloak-signed tokens.
+- A real stopped local Keycloak produced generic callback HTTP 503; the warmed-metadata start still returned a provider redirect (expected; it performs no token exchange or session creation). Token-exchange and JWKS stopped-provider tests completed in 37.9 ms and 18.4 ms; restart recovery was observed.
+- The unverified-principal guard was exercised on a test-only route; session exact-boundary, renewal/cap and rotation tests passed. Rate-limit boundary tests and a live synthetic Keycloak five-failure lockout test passed.
+- Captured logs over real synthetic login/failure/logout showed no tested credential/token/session secret leakage; browser local/session storage contained no tokens after login. A migration sentinel row survived the explicit F01 migration in the isolated test DB.
+- Keycloak 26.8.4's password-less email-first registration display is upstream template behavior. README now explains email verification followed by **Continue login process** and provider **Update password** as the supported initial-password route.
+
+Remaining items are clean-clone setup and stale-generated-output negative controls, plus exhaustive browser interaction for session expiration and all UI failure/unavailable states. No confirmed exploitable vulnerability was established by this bounded validation; the provider UI issue is a low-severity usability defect with a documented workaround. This section is not an independent review, security certification, F01 closure verdict, or owner approval. Do not start F02 until the independent review and explicit owner approval gates are satisfied.

@@ -7,6 +7,7 @@
             "enum": [
               "Authentication required",
               "Authentication unavailable",
+              "Email verification required",
               "Invalid request"
             ],
             "title": "Detail",
@@ -36,6 +37,12 @@
       },
       "CurrentUserResponse": {
         "properties": {
+          "csrf_token": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Csrf Token",
+            "type": "string"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -58,7 +65,8 @@
           "id",
           "email",
           "email_verified",
-          "status"
+          "status",
+          "csrf_token"
         ],
         "title": "CurrentUserResponse",
         "type": "object"
@@ -179,6 +187,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "503": {
             "content": {

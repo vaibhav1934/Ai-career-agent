@@ -11,7 +11,7 @@ type CurrentUser = components["schemas"]["CurrentUserResponse"];
 type ViewState =
   | { status: "loading" }
   | { status: "anonymous"; expired: boolean }
-  | { status: "authenticated"; user: CurrentUser; csrfToken: string }
+  | { status: "authenticated"; user: CurrentUser }
   | { status: "unavailable" };
 
 export default function Home() {
@@ -36,19 +36,7 @@ export default function Home() {
         return;
       }
 
-      const { data: csrf, response: csrfResponse } = await api.GET(
-        "/api/v1/auth/csrf",
-        { cache: "no-store", signal },
-      );
-      if (csrfResponse.status === 401) {
-        setView({ status: "anonymous", expired: true });
-        return;
-      }
-      if (csrfResponse.status !== 200 || !csrf) {
-        setView({ status: "unavailable" });
-        return;
-      }
-      setView({ status: "authenticated", user, csrfToken: csrf.token });
+      setView({ status: "authenticated", user });
     } catch {
       setView({ status: "unavailable" });
     }
@@ -130,7 +118,7 @@ export default function Home() {
           {!view.user.email_verified && (
             <p role="status">Verify your email address to access the application.</p>
           )}
-          <button type="button" onClick={() => void logout(view.csrfToken)}>
+          <button type="button" onClick={() => void logout(view.user.csrf_token)}>
             Sign out
           </button>
         </section>

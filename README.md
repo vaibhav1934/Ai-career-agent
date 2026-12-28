@@ -30,7 +30,7 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm check:f01
    ```
 
 4. Open the web app at `http://localhost:3000`. Keycloak is loopback-only at `http://localhost:8080`; Mailpit's local inbox is at `http://localhost:8025`. Backend listens at `http://localhost:8000`. PostgreSQL has no host-published port. Keycloak uses its own database and role on the PostgreSQL service; the existing application database and named volume are preserved.
-5. Registration, email verification, and password recovery are handled by local Keycloak and Mailpit. The app stores no passwords or OIDC tokens; it uses an opaque, HttpOnly server-side session cookie.
+5. Registration, email verification, and password recovery are handled by local Keycloak and Mailpit. The app stores no passwords or OIDC tokens; it uses an opaque, HttpOnly server-side session cookie. With the pinned Keycloak 26.8.4 email-first registration flow, the registration page may omit the password field and log a browser-console `addEventListener` error; this is upstream template behavior, not a local realm override. Complete registration and verify the email from Mailpit, then return to Keycloak and choose **Continue login process** if the verification page says the page has expired. Set the initial password on the provider's `Update password` screen. Do not use password reset to initialize a newly registered account.
 6. Stop containers with `docker compose down`. This preserves the named PostgreSQL data volume; do not use `down -v` for normal shutdown.
 
 F01 adds local identity and session support only. Candidate-profile APIs/tables, production identity-provider selection, cloud deployment, and production privacy/retention policies remain out of scope. PostgreSQL data is local development data.

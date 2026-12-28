@@ -15,7 +15,7 @@ from core.database import (
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from identity.routes import create_identity_router
+from identity.routes import IdentityRoutes
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -33,6 +33,7 @@ class AuthAccessLogFilter(logging.Filter):
 
 
 logging.getLogger("uvicorn.access").addFilter(AuthAccessLogFilter())
+identity_routes = IdentityRoutes(settings, sessions)
 
 
 class HealthOkResponse(BaseModel):
@@ -101,7 +102,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["content-type", "x-csrf-token"],
 )
-app.include_router(create_identity_router(settings, sessions), prefix="/api/v1/auth")
+app.state.identity_routes = identity_routes
+app.include_router(identity_routes.router, prefix="/api/v1/auth")
 
 
 @app.get("/health/live", response_model=HealthOkResponse)

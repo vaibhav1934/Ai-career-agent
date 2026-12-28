@@ -128,7 +128,7 @@ export interface components {
              * Detail
              * @enum {string}
              */
-            detail: "Authentication required" | "Authentication unavailable" | "Invalid request";
+            detail: "Authentication required" | "Authentication unavailable" | "Email verification required" | "Invalid request";
         };
         /** CsrfResponse */
         CsrfResponse: {
@@ -137,6 +137,8 @@ export interface components {
         };
         /** CurrentUserResponse */
         CurrentUserResponse: {
+            /** Csrf Token */
+            csrf_token: string;
             /** Email */
             email: string;
             /** Email Verified */
@@ -220,6 +222,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

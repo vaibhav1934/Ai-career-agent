@@ -33,7 +33,12 @@ _BINDING_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
 
 class AuthErrorResponse(BaseModel):
-    detail: Literal["Authentication required", "Authentication unavailable", "Invalid request"]
+    detail: Literal[
+        "Authentication required",
+        "Authentication unavailable",
+        "Email verification required",
+        "Invalid request",
+    ]
 
 
 class CurrentUserResponse(BaseModel):
@@ -41,6 +46,7 @@ class CurrentUserResponse(BaseModel):
     email: str
     email_verified: bool
     status: Literal["active"]
+    csrf_token: str = Field(min_length=64, max_length=64)
 
 
 class CsrfResponse(BaseModel):
@@ -149,9 +155,6 @@ class IdentityRoutes:
         return context
 
     def _register_routes(self) -> None:
-        def require_session(request: Request, response: Response) -> SessionContext:
-            return self._session_context(request, response)
-
         @self.router.get(
             "/oidc/start",
             status_code=302,
@@ -365,6 +368,7 @@ class IdentityRoutes:
                 email=context.user.email,
                 email_verified=context.user.email_verified,
                 status="active",
+                csrf_token=context.csrf_token,
             )
 
         @self.router.get(
@@ -372,11 +376,12 @@ class IdentityRoutes:
             response_model=CsrfResponse,
             responses={
                 401: {"model": AuthErrorResponse},
+                403: {"model": AuthErrorResponse},
                 503: {"model": AuthErrorResponse},
             },
         )
         def csrf(
-            context: Annotated[SessionContext, Depends(require_session)],
+            context: Annotated[SessionContext, Depends(require_verified_principal)],
         ) -> CsrfResponse:
             return CsrfResponse(token=context.csrf_token)
 
@@ -411,6 +416,23 @@ class IdentityRoutes:
             self._clear_cookie(result, SESSION_COOKIE)
             self._no_store(result)
             return result
+
+
+def require_session(request: Request, response: Response) -> SessionContext:
+    routes: IdentityRoutes = request.app.state.identity_routes
+    return routes._session_context(request, response)
+
+
+def require_verified_principal(
+    context: Annotated[SessionContext, Depends(require_session)],
+) -> SessionContext:
+    if not context.user.email_verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Email verification required",
+            headers={"Cache-Control": "no-store"},
+        )
+    return context
 
 
 def create_identity_router(settings: Settings, sessions: sessionmaker[Session]) -> APIRouter:
