@@ -1,4 +1,4 @@
-# Proposed ADRs (not approved)
+# ADR register and decision status
 | ID | Decision | Rationale / alternative | Validation |
 |---|---|---|---|
 | ADR-01 | Modular monolith | Simpler operations than microservices | Enforce module boundaries |
@@ -8,7 +8,7 @@
 | ADR-05 | Exact-version approval | Prevent unapproved sends | Edit/revoke/race tests |
 | ADR-06 | Defer queues/RAG until needed | Reduce initial complexity | Revisit at feature design |
 | ADR-07 | Identity/hosting/data retention | Undecided | Owner approval before affected feature |
-| ADR-11 | Proposed OIDC identity boundary and server-side application sessions | Keep provider credentials outside the career-agent domain and preserve provider portability; compare in-app auth, self-hosted and managed IdPs | Owner decision required before M02 implementation; see [ADR-11](./ADR-11-IDENTITY.md) |
+| ADR-11 | Owner-approved OIDC identity boundary, local Keycloak for development, and server-side application sessions | Keep provider credentials outside the career-agent domain and preserve provider portability; compare in-app auth, self-hosted and managed IdPs | Approved for M02-F01 only; production provider/deployment and profile/privacy policy remain open; see [ADR-11](./ADR-11-IDENTITY.md) |
 
 Record context, alternatives, consequences, status and approval for each ADR.
 
@@ -52,6 +52,6 @@ The pin was checked against the official Docker Hub tag metadata and Docker's ma
 
 ## ADR-11 — M02 identity, sessions, and candidate ownership
 
-Status: proposed; not owner-approved and not authorization to implement.
+Status: owner-approved for M02-F01 implementation only.
 
-The proposal recommends an OIDC Authorization Code flow with PKCE behind a replaceable provider adapter, local `(issuer, subject)` identity mapping, and opaque server-side application sessions. Keycloak is evaluated as a no-license-cost self-host candidate, not selected for production. The application must enforce local user ownership independently of identity-provider authentication. Provider, session limits, registration/recovery, profile fields, evidence storage, retention, region, and budget remain open. See [ADR-11](./ADR-11-IDENTITY.md) for alternatives, cost snapshots, security consequences, and owner decisions.
+The approved design uses OIDC Authorization Code + PKCE (`S256`), local Keycloak with self-registration and verified-email gating, provider-managed credentials/recovery, immutable `(issuer, subject)` mapping, and opaque PostgreSQL application sessions with 30-minute idle and 12-hour absolute limits. Application logout revokes the local session; provider SSO logout is separate. Standard-user MFA is optional; require MFA before introducing privileged application roles. Keycloak data uses a dedicated database/role; local email tests use Mailpit. No candidate profile tables/features, paid services, cloud deployment, or production-provider choice are included in F01. Production provider, region, retention, backups, profile/evidence policies, and production availability remain open. See [ADR-11](./ADR-11-IDENTITY.md) and [M02 LLD](../lld/M02_IDENTITY_PROFILE.md).

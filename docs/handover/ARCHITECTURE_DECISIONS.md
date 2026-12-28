@@ -14,6 +14,8 @@
 
 F06 reviewed and validated the existing decisions without changing them; no new architecture decision or runtime dependency was introduced. Current checks used the isolated clean-clone baseline recorded in TEST_REPORT. Production hosting/database design and provider integrations remain outside the approved M01 scope.
 
-## M02 planning note
+## M02 identity decision
 
-Proposed [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md) recommends a standards-based OIDC boundary and opaque server-side application sessions, and evaluates Keycloak and managed-provider alternatives. It is not owner-approved; the identity provider, registration/recovery policy, session lifetime, profile/evidence design, retention, hosting region, and budget remain open. No M02 provider or application behavior has been selected or implemented.
+[ADR-11](../architecture_decisions/ADR-11-IDENTITY.md) is owner-approved for M02-F01 implementation only: OIDC Authorization Code + PKCE (`S256`), local Keycloak through Compose, self-registration with verified-email gating, provider-managed credentials/recovery, immutable `(issuer, subject)` mapping, and opaque PostgreSQL application sessions with 30-minute idle and 12-hour absolute limits. App logout revokes the local session; Keycloak SSO logout is separate. Standard-user MFA is optional; require MFA before adding privileged application roles.
+
+Keycloak data is logically isolated in a dedicated database/role on the local PostgreSQL service; the existing application database/volume must remain intact. F01 excludes profile CRUD/tables, paid services, cloud deployment, and production-provider selection. Local email testing uses Mailpit. Production provider, region, retention, backups, availability, profile/evidence policy, and privileged-role design remain open. Approval does not mean F01 implementation, independent review, M02 closure, or production readiness is complete.

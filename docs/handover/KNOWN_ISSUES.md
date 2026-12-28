@@ -27,6 +27,8 @@
 - The review-bundle generator remains a separate approved task and is not part of F01.
 - Global Python 3.14.7 remains untouched.
 
-## M02 planning gates
+## M02-F01 / production gates
 
-M02 is planning-only. Identity provider and session policy, registration/recovery/MFA, profile fields, evidence storage, account deletion/export/retention, hosting region, budget, and production availability/backup obligations remain undecided. The proposed OIDC design and alternatives in ADR-11 do not resolve these decisions or authorize real-user data handling; all M02 acceptance criteria remain pending.
+The owner approved ADR-11 for F01 implementation only. F01 runtime acceptance, independent review, owner closure approval, and production readiness remain pending until their separate gates. Production identity-provider selection, hosting region, retention periods, backup/restore obligations, production availability, profile fields/evidence storage, account export/deletion, and privileged-role design remain undecided.
+
+No privileged application role is introduced by F01. A local Keycloak bootstrap operator credential is required for development administration and is not an application identity; it must remain synthetic, local-only, loopback-restricted and outside version control. Mandatory MFA for production privileged accounts remains a gate before such application roles or production identity administration are introduced.

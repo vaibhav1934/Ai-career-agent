@@ -1,5 +1,5 @@
 # Requirements traceability
-Product requirement tests below remain pending; executed M01 foundation tests are recorded separately. M02 planning acceptance is also pending implementation and owner architecture approval.
+Product requirement tests below remain pending; executed M01 foundation tests are recorded separately. M02-F01 architecture is owner-approved for implementation only; its runtime acceptance remains pending until the evidence below is recorded.
 | Requirement | Epic | Test ID | Acceptance | Code/evidence | Status |
 |---|---|---|---|---|---|
 | R01 | M02 | TC-R01-01 | two-user isolation; no candidate charge | TBD | Pending |
@@ -126,25 +126,21 @@ F06 began from verified main baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`
 
 On 28 December 2026 the owner approved F06 closure, stating that independent repository review, handover review and successful hosted CI support approval. The approved F06 head is `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015) passed all jobs. This trace records the owner's statement; it does not claim this task performed an independent review. F06 was merged as `22c48ec4d60e87a321c7986331f78b994b951199`, with successful post-merge [run 11](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247115686). The approved M01 merge baseline is `22c48ec4d60e87a321c7986331f78b994b951199`.
 
-## M02 planning acceptance — proposal, not implementation
+## M02 planning and approval status
 
-The M02 architecture proposal is based on the approved M01 baseline `22c48ec4d60e87a321c7986331f78b994b951199` and current main tip `080066e6a8aa8fbca3dc587547fa718b4d53ac27`. Every implementation criterion remains **Pending** until owner approval, implementation, and actual test execution. R01 remains pending in the product requirements matrix.
+The M02 architecture was prepared on `feature/m02-planning` from approved M01 baseline `22c48ec4d60e87a321c7986331f78b994b951199` and main tip `080066e6a8aa8fbca3dc587547fa718b4d53ac27`. The owner approved ADR-11 identity decisions for M02-F01 only. F01 runtime acceptance remains **Pending** until implementation and execution; R01 remains pending in the product requirements matrix. The detailed, current F01 acceptance matrix is below. F02-F04 remain future, unapproved features.
 
 | Acceptance ID | Parent requirement | Feature ID | Planned implementation location | Associated test/evidence | Current planning evidence | Status | Open limitation/decision |
 |---|---|---|---|---|---|---|
-| TC-M02-F01-01 | R01, R14 | M02-F01 | Proposed identity adapter, `app_user`, `external_identity`, and auth routes in `docs/lld/M02_IDENTITY_PROFILE.md` | OIDC success, stable issuer+subject mapping, repeated login | ADR-11 and M02 LLD drafted; no code or provider chosen | Pending | Approve OIDC and provider; registration policy open |
-| TC-M02-F01-02 | R01, R14 | M02-F01 | Proposed OIDC callback validation | Invalid/replayed state, nonce, PKCE, issuer, audience, signature, expiry, redirect, algorithm | Negative scenarios specified in LLD | Pending | Must execute against isolated synthetic provider |
-| TC-M02-F01-03 | R01, R14 | M02-F01 | Proposed opaque server-side app session | Cookie attributes, token non-disclosure, digest at rest, rotation | Session controls specified; defaults remain proposed | Pending | Approve topology and lifetime/renewal policy |
-| TC-M02-F01-04 | R01, R14 | M02-F01 | Proposed session/account lifecycle | Expiry, revocation, logout, disabled account, provider outage | Lifecycle/error behavior specified in LLD | Pending | Recovery, MFA, and provider logout policy open |
 | TC-M02-F02-01 | R01, R14 | M02-F02 | Proposed owner-scoped profile/fact/evidence repositories | Two-user direct and nested-ID read/write/delete/link negative tests | Owner-boundary design and test cases specified | Pending | No implementation or runtime evidence |
-| TC-M02-F02-02 | R01, R14 | M02-F02 | Proposed FastAPI auth/CSRF/CORS boundary | Unauthenticated/expired/revoked/CSRF-invalid and Origin checks | Security test cases specified | Pending | Approve callback and deployment origin topology |
+| TC-M02-F02-02 | R01, R14 | M02-F02 | Verified-principal and owner-scoped resource boundary | Unauthenticated/expired/revoked/CSRF-invalid and Origin checks across future business endpoints | Security test cases specified; F01 owns local auth-session/CSRF baseline | Pending | Production origin topology remains open; F01 local origins are approved |
 | TC-M02-F02-03 | R01, R14 | M02-F02 | Proposed composite ownership foreign keys | Duplicate identity and cross-owner relationship database tests | Constraints specified in LLD; no migration created | Pending | Isolated migration tests required after approval |
 | TC-M02-F03-01 | R01, R14 | M02-F03 | Proposed profile/fact services and schemas | Approved-field CRUD and provenance preservation | API/schema proposal in LLD | Pending | Profile vocabulary not approved |
 | TC-M02-F03-02 | R01, R14 | M02-F03 | Proposed fact verification state | Unconfirmed/insufficient evidence never presented as confirmed | Requirement and negative tests specified | Pending | Evidence and confirmation policy not approved |
 | TC-M02-F03-03 | R01, R14 | M02-F03 | Proposed evidence metadata/reference model | Type/size/retention and foreign-owner access checks | File-upload deferred; test gates specified | Pending | Evidence storage and retention decisions open |
 | TC-M02-F04-01 | R01, R14 | M02-F04 | Existing FastAPI/OpenAPI and generated client pipeline | `pnpm api:check`; stale-output negative control | Existing M01 contract mechanism identified for reuse | Pending | Run after API implementation |
-| TC-M02-F04-02 | R01, R14 | M02-F04 | Explicit Alembic migration workflow | Isolated `upgrade head` twice and documented rollback | M01 migration convention identified; no migration created | Pending | Run after schema approval |
-| TC-M02-F04-03 | R01, R14 | M02-F04 | Compose/clean-clone setup | Synthetic credentials, isolated database, preserve existing volume | M01 isolation/security constraints incorporated | Pending | New IdP container not selected or started |
+| TC-M02-F04-02 | R01, R14 | M02-F04 | Explicit Alembic migration workflow | Isolated `upgrade head` twice and documented rollback | M01 migration convention identified; F01 migration is authorized but not yet implemented at this planning stage | Pending | Run after F01 schema implementation |
+| TC-M02-F04-03 | R01, R14 | M02-F04 | Compose/clean-clone setup | Synthetic credentials, isolated database, preserve existing volume | M01 isolation/security constraints incorporated; local Keycloak is selected for F01 | Pending | Compose implementation and volume-preservation validation remain outstanding |
 | TC-M02-F04-04 | R01, R14 | M02-F04 | CI and handover | Backend/frontend, security, hosted CI, complete evidence | Existing workflow on docs-only commits `2883b92391fba5bee6b38f37db0e1747bcf7fe4b` and `5bd0bf3dded756ca49859f19fe3799a160a1ae44` passed [runs 13](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52248819655) and [14](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52249136141); neither executed M02 feature tests | Pending | No M02 implementation or feature-level CI evidence |
 | TC-M02-F04-05 | R01 | M02-F04 | Billing surface/configuration review | Confirm no candidate charges, payment collection, or unapproved paid identity service | Existing owner-funded product constraint and provider cost gate documented | Pending | Verify actual implementation and service configuration after approval |
 
@@ -205,3 +201,32 @@ Planning document review: `ADR-11-IDENTITY.md`, `M02_IDENTITY_PROFILE.md`, backl
 | TC-M01-F03-HARD-03 | Cover retained private overrides | Connect-attempt apportioning and stalled-socket close; wait-timeout server cancellation and pool reuse of a healthy connection; both fail when the override is removed; Psycopg `>=3.3.11,<3.4` | Passed |
 | TC-M01-F03-HARD-04 | Remove Starlette warning without new dependency or suppression | Tests use httpx `ASGITransport`; Windows 49 passed with 0 warnings; Docker 49 passed with 0 warnings | Passed |
 | TC-M01-F03-HARD-05 | Repeat approved outage acceptance after timeout-path change | `scripts/f03_acceptance.ps1`: 1,600 requests, zero over 3750 ms, maximum 3127.18 ms, zero cleanup failures | Passed |
+
+## M02-F01 identity and sessions
+
+Owner approval authorizes F01 only. Acceptance criteria are defined in `docs/lld/M02_IDENTITY_PROFILE.md`; statuses below remain pending until implementation and execution. Preserve distinctions between mocks, isolated PostgreSQL, real local Keycloak end-to-end, and hosted CI evidence.
+
+| Test ID | Requirement | Planned implementation/evidence | Status |
+|---|---|---|---|
+| TC-M02-F01-01 | Verified registration/login maps a user by exact issuer+subject; repeated login reuses identity and email changes do not link accounts. | `apps/backend/src/identity/`; synthetic local Keycloak browser test; dedicated database assertions | Pending |
+| TC-M02-F01-02 | State, browser binding, nonce, PKCE, issuer, audience, signature, time claims, redirect URI and algorithm failures reject generically; replay is rejected. | `apps/backend/src/identity/`; protocol-negative tests and local Keycloak callback integration | Pending |
+| TC-M02-F01-03 | Unverified email is restricted to auth status/logout and cannot access full application functionality. | Auth dependency and `/auth/me`; verification-state tests | Pending |
+| TC-M02-F01-04 | Concurrent first login creates exactly one local user and `(issuer,subject)` identity. | Identity repository; PostgreSQL concurrency test | Pending |
+| TC-M02-F01-05 | Opaque cookie attributes, digest-only storage, token-free URLs/browser/logs, and production Secure behavior are verified. | Session service/routes; cookie, schema and redaction tests | Pending |
+| TC-M02-F01-06 | Authentication rotates session; 30-minute idle/12-hour absolute expiry, revocation, logout and no absolute extension are enforced. | Session service; expiry/rotation/revocation tests | Pending |
+| TC-M02-F01-07 | `/auth/me` returns minimal identity claims; anonymous/expired/revoked are generic 401 and DB outage is generic 503. | Auth routes; API and DB outage tests | Pending |
+| TC-M02-F01-08 | Unsafe requests reject invalid CSRF/Origin; credentialed CORS accepts only configured web origin. | CSRF dependency and CORS config; negative Origin/CSRF tests | Pending |
+| TC-M02-F01-09 | Provider failure is bounded/generic; active local session lookup does not call Keycloak; provider recovery restores login. | OIDC adapter; mocked timeout and real Compose restart tests | Pending |
+| TC-M02-F01-10 | DB outage/recovery remains safe and `/health/live` stays independent. | Auth routes and existing health routes; isolated Compose outage/recovery test | Pending |
+| TC-M02-F01-11 | Registration/verification mail is local Mailpit-only; password recovery remains provider-managed. | Compose/realm configuration; real registration + Mailpit verification | Pending |
+| TC-M02-F01-12 | Keycloak brute-force controls and bounded application auth rate limits work without raw-IP persistence. | Realm config/rate-limit repository; tests and DB inspection | Pending |
+| TC-M02-F01-13 | Callback secrets, tokens, cookies, email, exception/provider payloads are absent from responses and logs. | Logging configuration; captured-log tests and log review | Pending |
+| TC-M02-F01-14 | UI supports login, registration, identity, unverified, logout, expiry, loading, failure and unavailable states without browser token storage. | `apps/web/app/`; strict TS and browser/DOM tests | Pending |
+| TC-M02-F01-15 | FastAPI contracts and generated TypeScript remain deterministic; stale outputs fail without mutation. | `packages/contracts/`, generated API client; `pnpm api:generate`, `pnpm api:check` | Pending |
+| TC-M02-F01-16 | Explicit isolated migration upgrade twice/downgrade; no startup migration; Keycloak DB is isolated; existing app volume/data persists. | Alembic migration and Compose; disposable-DB migration lifecycle and volume sentinel | Pending |
+| TC-M02-F01-17 | Expired OIDC transactions, sessions and rate windows are rejected and removed by bounded cleanup. | Cleanup/session repositories; expiration and purge tests | Pending |
+| TC-M02-F01-18 | Session lookup overhead is measured and has no IdP request; provider network calls are time-bounded. | Timed local/API test; provider-call instrumentation | Pending |
+| TC-M02-F01-19 | Real browser flow covers registration, Mailpit verification, login, `/me`, logout and rejection after logout with synthetic credentials. | Local Compose Keycloak/Mailpit + browser E2E command; no mocks | Pending |
+| TC-M02-F01-20 | Existing M01 backend, frontend, readiness, contract, migration and Compose regressions pass. | Existing M01 suites and F01 test run; actual commands/results to be recorded | Pending |
+| TC-M02-F01-21 | Compose topology, container hardening, loopback-only ports, internal SMTP/management ports, separate Keycloak DB/role, secrets and existing volume/data preservation are verified. | Isolated Compose/security harness; config/runtime inspection and existing-volume sentinel | Pending |
+| TC-M02-F01-22 | Clean-checkout locked Python/pnpm setup, deterministic contract generation, dependency/secret scans and documented startup work without global installs or lock drift. | Fresh clone; locked setup, `api:check`, Python/JS audits and secret-scan job | Pending |

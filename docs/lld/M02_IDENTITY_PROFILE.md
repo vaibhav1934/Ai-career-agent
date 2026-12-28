@@ -1,9 +1,9 @@
 # M02 — Identity and Candidate Profile Low-Level Design
 
-**Status:** Planning proposal; architecture and product approval required
+**Status:** Identity architecture owner-approved for M02-F01; remaining product/profile scope is not approved by this status
 **Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`
 **Decision reference:** [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md)
-**Scope boundary:** No application code, dependency, migration, provider subscription, or deployment is authorized by this document.
+**Scope boundary:** Owner approval authorizes M02-F01 only. It does not authorize M02-F02 or later, production deployment, paid services, profile CRUD, or changes to M01 behavior.
 
 ## 1. Requirements and scope
 
@@ -15,18 +15,18 @@
 - Verified profile facts are consumed by later M04 matching/gap analysis and M05 truthful resume work. Those features are not part of M02.
 - M03 public job ingestion must not depend on private candidate repositories.
 
-The Source of Truth does not define a provider, hosting region, self-registration policy, exact profile fields, evidence storage, session lifetime, retention/deletion, email service, or operating budget. These remain decisions, not assumed requirements. R02 and the R03-R13 behaviors owned by later milestones are out of scope here; R14 informs design but is not claimed complete.
+The owner has approved the identity decisions recorded in [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md): OIDC Authorization Code + PKCE, local Keycloak, self-registration, verified-email gating, provider-managed credentials/recovery, opaque PostgreSQL sessions, 30-minute idle and 12-hour absolute lifetime, and the identity/MFA constraints below. Production identity provider, hosting region, retention periods, backup obligations, exact profile fields, evidence storage, and operating budget remain open. R02 and R03-R13 behaviors owned by later milestones are out of scope here; R14 informs design but is not claimed complete.
 
-### Proposed M02 MVP
+### M02 planned scope and approved F01 boundary
 
-1. Authenticate a user through an approved identity provider and associate the external immutable identity with a local user record.
-2. Create and revoke an application session; return the current authenticated-user summary.
-3. Enforce server-side ownership isolation for every private resource.
-4. Let the authenticated user create, read, update, and remove their own approved profile facts and evidence references.
-5. Preserve evidence provenance and distinguish candidate-confirmed facts from unconfirmed claims; a linked document is not automatically verified evidence.
-6. Publish APIs from FastAPI's OpenAPI schema and use the generated TypeScript client.
+M02 may later include identity, authorization, candidate profiles, facts, and evidence references. Only identity and session work in M02-F01 is approved now:
 
-This proposal does not add password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, or automated applications.
+1. Authenticate through the replaceable OIDC adapter and map `(issuer, subject)` to a local user.
+2. Provide provider registration/login entry points, verified-email gating, a current-user summary, CSRF support, session expiry/revocation, and local logout.
+3. Keep private-resource authorization server-side; no profile/business resource is added in F01.
+4. Publish explicit FastAPI schemas through OpenAPI and the generated TypeScript client.
+
+Candidate profile/fact/evidence features remain later roadmap work and require their own approved criteria. F01 adds no password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, CAPTCHA bypass, or automated applications.
 
 ## 2. Component and trust boundaries
 
@@ -40,15 +40,17 @@ flowchart LR
   PublicJobs[Public M03 job data] -. no private-profile dependency .-> API
 ```
 
-FastAPI remains the domain/API boundary and PostgreSQL remains the authoritative store for application users, sessions, profiles, facts, and evidence metadata. The identity provider authenticates the person; the application authorizes access to its resources. Provider claims are untrusted until protocol validation succeeds. All profile and evidence requests are tenant-private.
+FastAPI remains the domain/API boundary and PostgreSQL remains the authoritative store for application users and sessions. Keycloak authenticates the person; the application authorizes access to its own resources. Provider claims are untrusted until protocol validation succeeds. F01 has no profile or evidence endpoint. Keycloak uses a dedicated database and role on the local PostgreSQL service, separate from the application database; preserve the existing named volume.
 
-Exact callback placement and frontend/API origin topology must be approved before implementation. Prefer a same-site deployment; if the development setup uses separate origins, configure exact CORS origins, credentialed requests, and CSRF controls rather than wildcard CORS.
+Local development uses the exact browser origins `http://localhost:3000` (web) and `http://localhost:8000` (API), with Keycloak's browser-facing issuer at `http://localhost:8080/realms/ai-career-agent`. The backend callback is exactly `http://localhost:8000/api/v1/auth/oidc/callback`. Configure Keycloak's fixed frontend hostname and dynamic back-channel URLs so browser redirects use `localhost` while backend token/JWKS requests use the private Compose service address. Configure credentialed CORS only for the web origin; never use wildcard origins with cookies. Production topology is not decided.
+
+Pin local Keycloak to `quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165` and Mailpit to `docker.io/axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` (multi-platform index digests verified with `docker buildx imagetools inspect`). Import a committed, secret-free realm/client configuration with only the exact callback URI, exact local web origin, public client, PKCE S256, self-registration, verified email and provider brute-force protection. Publish Keycloak HTTP and Mailpit UI only on loopback; do not publish SMTP or Keycloak management ports. Mailpit is the only local mail destination.
 
 ## 3. Account and session lifecycle
 
 ### Registration / first authenticated access
 
-Registration is performed by the chosen identity provider only if self-registration is approved. The application starts an OIDC authorization request, validates the callback, then provisions a local `app_user` keyed by `(issuer, subject)` if no mapping exists. Provisioning must not use email as the stable key or silently merge accounts. If registration is invitation-only, provider/account restrictions and the invitation model need an owner-approved design.
+Registration is performed by Keycloak, with self-registration and email verification enabled. Login and registration use OIDC Authorization Code + PKCE (`S256`) through the provider boundary. The callback validates one-time state, browser binding, nonce, PKCE, issuer, audience, signature, and time claims before resolving/provisioning an `app_user` keyed by `(issuer, subject)`. Unverified identities receive only the restricted authentication state needed to display the verification-required outcome; full application access requires a verified email. Never use email as the stable key or automatically merge accounts.
 
 ```mermaid
 sequenceDiagram
@@ -58,23 +60,24 @@ sequenceDiagram
   participant I as OIDC provider
   participant D as PostgreSQL
   U->>W: Select create account / sign in
-  W->>A: Start authentication
-  A->>A: Create one-time state, nonce, PKCE verifier
+  W->>A: Start authentication with safe local return path
+  A->>A: Create one-time state, nonce, PKCE verifier and browser binding
+  A->>D: Store short-lived, encrypted OIDC transaction
   A-->>U: Redirect to provider (challenge only)
   U->>I: Authenticate / register if enabled
   I-->>U: Redirect with authorization code
   U->>A: Callback(code, state)
-  A->>A: Validate state; exchange code; validate issuer, audience, signature, nonce, time
-  A->>D: Resolve issuer+subject; create local user if allowed
-  A->>D: Store hashed opaque session identifier
+  A->>A: Consume browser-bound state; exchange code; validate issuer, audience, signature, nonce, time
+  A->>D: Resolve issuer+subject; provision/update minimal local identity
+  A->>D: Store only hashed opaque session identifier
   A-->>U: Set HttpOnly session cookie; redirect to safe local path
 ```
 
 ### Login
 
-Use the same flow as first access. For an existing `(issuer, subject)`, resolve the local user and issue a new session. Reject disabled/deleted local accounts even if the provider authenticates them. Redirect destinations must be allowlisted relative paths to prevent open redirects.
+Login and registration use the same flow; the local Keycloak adapter adds the provider-supported registration action only for registration. For an existing `(issuer, subject)`, resolve the local user and issue a fresh session, revoking the browser's prior session when present. Email changes update display data and never create or link an identity. Reject disabled/deleted local accounts even if the provider authenticates them. Redirect destinations are allowlisted relative paths; absolute, scheme-relative, backslash, and control-character destinations are rejected.
 
-### Authenticated request and ownership
+### Authenticated request and ownership (later profile features)
 
 ```mermaid
 sequenceDiagram
@@ -116,8 +119,8 @@ sequenceDiagram
   U->>A: Request with session cookie
   A->>D: Check digest, status, idle and absolute expiry
   alt active and within limits
-    A->>D: Update activity; rotate session when due
-    A-->>U: Response; refresh cookie if rotated
+    A->>D: Update sliding idle expiry without extending absolute lifetime
+    A-->>U: Response; refresh cookie expiry
   else expired or revoked
     A-->>U: 401 generic unauthenticated response; clear cookie
   end
@@ -126,7 +129,7 @@ sequenceDiagram
   A-->>U: 204 and expire cookie
 ```
 
-Session idle/absolute duration and renewal policy are unapproved. A provisional implementation proposal is 12-hour idle and 7-day absolute limits with rotation after authentication and periodic rotation; the owner must approve or replace these values before implementation. Session renewal must never extend past the absolute cap. Logout invalidates the application session even if the provider's SSO session remains active; provider logout behavior is a separate decision.
+Use a 30-minute sliding idle timeout and 12-hour absolute lifetime. Renew idle expiry on authenticated requests without extending the absolute limit. Rotate to a new random identifier on successful authentication/reauthentication; do not accept or upgrade a pre-authentication session identifier. Logout revokes the application session and clears the cookie; it does not promise to terminate Keycloak's SSO session. Do not persist ID/access/refresh tokens to support provider logout.
 
 ### Recovery and verification
 
@@ -145,33 +148,31 @@ sequenceDiagram
   A->>A: Validate OIDC response and apply local account status
 ```
 
-Email verification, recovery channel, provider email delivery, enumeration-resistant wording, and recovery rate limits are not committed MVP features until the owner decides account policy and provider. If approved, delegate credential recovery to the identity provider; do not build a parallel password-reset mechanism.
+Keycloak enforces email verification and owns recovery/password changes. Use Mailpit for local email inspection/testing; never send test email to a paid/external provider. The application must not reveal provider errors or account-existence details. Keycloak brute-force defenses and bounded application auth endpoints protect credential abuse; production edge rate limiting remains a deployment prerequisite.
 
-## 4. Proposed database model
+## 4. Database model
 
-All tables and migration changes below are proposals. M01's empty Alembic baseline remains unchanged until implementation approval. Keep separate database migrations explicit; do not run migrations at application startup.
+The F01 identity/session tables below are approved for implementation. Keep application and Keycloak data in separate databases/roles on the local PostgreSQL service. Migrations remain explicit; application startup must never run them. Candidate-profile tables are future proposals and are not part of F01.
 
 | Table | Key fields and constraints | Purpose |
 |---|---|---|
-| `app_user` | `id UUID PK`; `status CHECK` (proposed `active`/`disabled`); `created_at`; `updated_at`; optional `disabled_at` | Local authorization principal and account lifecycle. Avoid storing provider credentials; deletion status/policy remains open. |
-| `external_identity` | `id UUID PK`; `user_id UUID FK`; `issuer TEXT`; `subject TEXT`; `created_at`; `UNIQUE(issuer,subject)`; index on `user_id` | Provider-independent mapping. Store the exact configured issuer identifier and validate it against the provider metadata; never key by mutable email. Account linking requires a separate authenticated owner flow. |
-| `app_session` | `id UUID PK`; `user_id UUID FK`; `token_digest BYTEA UNIQUE`; `created_at`; `last_seen_at`; `idle_expires_at`; `absolute_expires_at`; `revoked_at`; index `(user_id, revoked_at)` and expiry lookup | Opaque server-side application sessions. Store only a one-way digest of a high-entropy random cookie secret. Do not retain IP/user-agent absent an approved need and retention policy. |
+| `app_user` | `id UUID PK`; `email TEXT`; `email_verified BOOLEAN`; `status CHECK` (`active`/`disabled`); `created_at`; `updated_at`; optional `disabled_at` | Minimal local principal and mutable display email. Email is not unique and is never an identity key. No credentials are stored. |
+| `external_identity` | `id UUID PK`; `user_id UUID FK`; `issuer TEXT`; `subject TEXT`; `created_at`; `UNIQUE(issuer,subject)`; index on `user_id` | Provider-independent mapping. Store the exact configured issuer and immutable subject; account linking by email is prohibited. |
+| `app_session` | `id UUID PK`; `user_id UUID FK`; `token_digest BYTEA UNIQUE`; `csrf_digest BYTEA`; `created_at`; `last_seen_at`; `idle_expires_at`; `absolute_expires_at`; `revoked_at`; indexes on `(user_id, revoked_at)` and expiry | Opaque server-side application session. Store only a SHA-256 digest of a high-entropy random cookie secret and CSRF token. Enforce 30-minute idle and 12-hour absolute expiry. Do not store IP/user-agent or provider tokens. |
+| `oidc_login_transaction` | `id UUID PK`; `state_digest BYTEA UNIQUE`; `browser_binding_digest BYTEA`; `encrypted_session_data BYTEA`; `return_path TEXT`; `created_at`; `expires_at`; expiry index | Single-use, browser-bound OIDC state/nonce/PKCE transaction; the short-lived Authlib session data containing the verifier is authenticated-encrypted and removed atomically before exchange. No token response is persisted. |
+| `auth_rate_limit_window` | `key_digest BYTEA PK`; `window_started_at`; `request_count`; expiry index | Short-lived hashed keys for bounded application auth-start/callback rate limiting; no raw client IP is stored; stale rows are purged opportunistically. |
+| `candidate_profile` | `id UUID PK`; `owner_user_id UUID NOT NULL FK app_user(id)`; timestamps; `UNIQUE(owner_user_id)`; `UNIQUE(id,owner_user_id)` | Future profile feature only; excluded from F01 migrations. |
 | `candidate_profile` | `id UUID PK`; `owner_user_id UUID NOT NULL FK app_user(id)`; timestamps; `UNIQUE(owner_user_id)`; `UNIQUE(id,owner_user_id)` | One owner profile; exact fields require product approval. |
 | `candidate_fact` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `fact_type`; typed value or constrained JSON; `confirmation_state` (proposed `unconfirmed`/`candidate_confirmed`); timestamps; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)` to profile; index on `(owner_user_id,profile_id,fact_type)` | Candidate claims with provenance/state. Candidate confirmation is not independent evidence verification. Define `fact_type` and value validation before schema implementation. |
 | `evidence_record` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `evidence_type`; `storage_reference` nullable; `created_at`; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)`; index on `(owner_user_id,profile_id,created_at)` | Evidence metadata/reference, not necessarily file bytes. Data location, encryption, allowed formats, size limits, retention, and malware scanning are open. |
 | `fact_evidence` | `(fact_id, evidence_id) PK`; `owner_user_id`; composite FKs to fact and evidence with the same owner | Many-to-many support links; prevents linking another user's evidence to a fact. |
 
-Use restrictive deletes or an explicit application-controlled deletion procedure; cascades must be reviewed against legal retention/export requirements before use. Add indexes for actual query shapes and expiry cleanup. Do not add a generic JSON profile or arbitrary evidence upload surface without approved field, size, content, and retention controls.
+Use restrictive deletes for application users/sessions. Expired OIDC transactions, sessions, and rate-limit windows are removed through bounded cleanup; expiration is enforced at lookup even if cleanup has not yet run. Do not add a generic JSON profile or arbitrary evidence upload surface without separately approved field, size, content, and retention controls.
 
 ```mermaid
 erDiagram
   APP_USER ||--o{ EXTERNAL_IDENTITY : maps
   APP_USER ||--o{ APP_SESSION : owns
-  APP_USER ||--o| CANDIDATE_PROFILE : has
-  CANDIDATE_PROFILE ||--o{ CANDIDATE_FACT : contains
-  CANDIDATE_PROFILE ||--o{ EVIDENCE_RECORD : references
-  CANDIDATE_FACT ||--o{ FACT_EVIDENCE : supported_by
-  EVIDENCE_RECORD ||--o{ FACT_EVIDENCE : supports
   APP_USER {
     uuid id PK
     string status
@@ -186,44 +187,37 @@ erDiagram
     uuid id PK
     uuid user_id FK
     bytes token_digest
+    bytes csrf_digest
     timestamp absolute_expires_at
     timestamp revoked_at
   }
-  CANDIDATE_PROFILE {
+  OIDC_LOGIN_TRANSACTION {
     uuid id PK
-    uuid owner_user_id FK
+    bytes state_digest
+    bytes browser_binding_digest
+    bytes encrypted_session_data
+    timestamp expires_at
   }
-  CANDIDATE_FACT {
-    uuid id PK
-    uuid profile_id FK
-    uuid owner_user_id FK
-    string confirmation_state
-  }
-  EVIDENCE_RECORD {
-    uuid id PK
-    uuid profile_id FK
-    uuid owner_user_id FK
-  }
-  FACT_EVIDENCE {
-    uuid fact_id PK,FK
-    uuid evidence_id PK,FK
-    uuid owner_user_id FK
+  AUTH_RATE_LIMIT_WINDOW {
+    bytes key_digest PK
+    timestamp window_started_at
+    integer request_count
   }
 ```
 
-Composite ownership foreign keys are integrity defense in depth; they do not replace API authorization. PostgreSQL row-level security is not proposed for the first slice unless the implementation design can prove transaction-local owner context is always set/reset safely with pooling.
+Candidate profile/fact/evidence relationships remain future design. The F01 uniqueness constraint on `(issuer, subject)` is the concurrency boundary that prevents duplicate local identities.
 
-## 5. Proposed API contract
+## 5. F01 API contract
 
-Paths and schemas below are design proposals, not implemented routes. Final version prefix and callback routing must align with the existing contract conventions before coding.
+F01 implements only the identity/session endpoints below. FastAPI/Pydantic defines the concrete schemas and status codes, OpenAPI is regenerated, and the shared TypeScript client remains the only frontend API contract.
 
 | Endpoint | Authentication | Purpose / responses |
 |---|---|---|
-| `GET /api/v1/auth/oidc/start` | Anonymous | Initiate provider redirect; validate local return path. `302`, `400`. |
-| `GET /api/v1/auth/oidc/callback` | OIDC callback | Validate one-time protocol state, provision/resolve local user, issue session. `302`; generic `400`/`401`. Never echo tokens or provider errors. |
-| `GET /api/v1/auth/me` | Session | Return local user ID, safe status, and allowed identity claims. `200`, `401`. |
-| `GET /api/v1/auth/csrf` | Session | Issue/return a session-bound synchronizer CSRF token for unsafe requests. `200`, `401`. |
-| `POST /api/v1/auth/logout` | Session + CSRF | Revoke current session and expire cookie. `204`, `401`, `403`. |
+| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Initiate provider redirect; bind a one-use transaction to the browser and validate the safe return path. `302`, `400`, `429`, `503`. |
+| `GET /api/v1/auth/oidc/callback` | OIDC callback + transaction cookie | Atomically consume browser-bound state, validate the OIDC response, resolve/provision identity and set the application session. `302`; generic `400`, `429`, `503`. Never echo provider errors or tokens. |
+| `GET /api/v1/auth/me` | Session | Return local user ID, mutable email, email-verification state, and account status only. `200`, `401`, `503`. |
+| `GET /api/v1/auth/csrf` | Session | Return a session-bound synchronizer CSRF token for unsafe requests. `200`, `401`, `503`. |
+| `POST /api/v1/auth/logout` | Session + CSRF + exact Origin | Revoke current session and expire cookie. `204`, `401`, `403`, `503`. |
 | `GET /api/v1/profile` | Session | Return the owner's profile. `200`, `404`, `401`. |
 | `PUT /api/v1/profile` | Session + CSRF | Create/update only approved profile fields. `200`, `201`, `401`, `403`, `422`. |
 | `GET /api/v1/profile/facts` | Session | List facts for current owner only. `200`, `401`. |
@@ -235,7 +229,7 @@ Paths and schemas below are design proposals, not implemented routes. Final vers
 | `POST /api/v1/profile/evidence` | Session + CSRF | Add an approved evidence reference or upload only after storage policy is approved. `201`, `401`, `413`, `415`, `422`. |
 | `DELETE /api/v1/profile/evidence/{evidence_id}` | Session + CSRF | Remove owned reference according to retention rules. `204`, `404`, `401`. |
 
-Do not expose an application `register` or `password-reset` endpoint unless the selected identity provider and approved product policy require one. Every actual request/response and error schema must be defined in FastAPI/Pydantic, exported to OpenAPI, and generated into `packages/api-client/`. Never hand-maintain parallel TypeScript types.
+Registration and password recovery are provider-controlled; the application exposes neither password nor account-recovery endpoints. The registration query option only starts Keycloak's configured self-registration flow. Candidate-profile API rows below are future proposals and are not implemented in F01.
 
 ### Error and HTTP behavior
 
@@ -251,49 +245,49 @@ Responses must not include passwords, provider tokens, session cookies, internal
 
 ## 6. Frontend behavior
 
-Proposed pages/components, subject to UX approval:
+F01 frontend scope:
 
-- `/login`: start OIDC authentication; generic error and retry state.
-- `/auth/return`: only if a browser-visible return page is needed; do not expose authorization codes beyond the protocol callback. Prefer a backend callback followed by a safe redirect.
-- `/profile`: authenticated profile shell and loading/empty/error states.
-- `/profile/facts`: list and edit user-owned facts with explicit unconfirmed/confirmed/evidence-supported labels.
-- `/profile/evidence`: only after storage/data policy approval.
+- Login and registration entry points that redirect to the backend-start endpoint.
+- Authenticated-user display using `/api/v1/auth/me`; show a verification-required state for unverified email.
+- Logout using the generated client and in-memory CSRF token; never invoke provider logout implicitly.
+- Loading, generic unavailable, and safe authentication-error states. Do not display provider exception text.
 
-The UI obtains current state from the authenticated `me` endpoint; client state is a convenience, never authorization. Protected navigation redirects or displays a sign-in prompt but the backend remains authoritative. A `401` clears cached user state and presents session-expired UX. Do not place bearer, ID, refresh, or session tokens in `localStorage`/`sessionStorage`. Keep requests through the generated shared API client. Mark unverified facts clearly and never silently promote them to evidence-backed facts.
+The UI obtains current state from the authenticated `me` endpoint; client state is a convenience, never authorization. A `401` clears in-memory user/CSRF state and presents session-expired UX. Do not place bearer, ID, refresh, session, or CSRF tokens in `localStorage`/`sessionStorage`. Keep API requests through the generated shared API client with credentialed requests only to the configured API origin.
 
 ```mermaid
 flowchart TD
-  Nav[Open protected profile page] --> Me[GET auth/me via typed client]
-  Me -->|200| Data[Load owner-scoped profile]
+  Nav[Open application] --> Me[GET auth/me via typed client]
+  Me -->|200 and verified| Render[Render authenticated identity]
+  Me -->|200 and unverified| Verify[Show email verification required]
   Me -->|401| Login[Show sign-in / session expired]
-  Data -->|200| Render[Render profile and verification states]
-  Data -->|404| Empty[Show empty profile]
-  Data -->|network or 5xx| Retry[Safe generic error and bounded manual retry]
+  Me -->|network or 5xx| Retry[Safe generic unavailable state]
 ```
 
 ## 7. Security, privacy, and operations
 
 ### Authentication/session
 
-- Use OIDC Authorization Code + PKCE (`S256`); generate high-entropy, one-use `state`, `nonce`, and verifier. Validate exact redirect URIs, issuer, audience, signature, `nonce`, `exp`, `iat`, and permitted algorithms; handle JWKS rotation with bounded cache and fail closed.
-- Keep provider client secrets only server-side in project-specific secrets; no secrets in source, browser bundles, logs, or CI output. Local development uses synthetic identities/credentials.
-- Use an opaque random session cookie, store only a digest, and apply `HttpOnly`, `SameSite=Lax`, `Secure` in production, narrow path/domain, explicit expiry, rotation, and revocation. No refresh token is needed in the browser. Provider logout/token revocation semantics need an ADR update if selected.
-- Protect unsafe methods with synchronizer CSRF token or another reviewed mechanism plus Origin validation; SameSite alone is not the only control. Set CORS to exact approved origins with credentials only where needed; never use wildcard origins with cookies.
-- Prevent open redirect, callback replay, fixation, session reuse after logout, and account-linking attacks.
+- Use maintained Authlib OIDC client support for Authorization Code + PKCE (`S256`); generate high-entropy, one-use `state`, `nonce`, and verifier. Validate exact redirect URI, issuer, audience, signature, nonce, `exp`, `iat`, and allowed signing algorithms; fail closed on invalid claims or key metadata.
+- The public OIDC client has no client secret. Store only short-lived Authlib authorization state, including the PKCE verifier, in an authenticated-encrypted database transaction bound to a separate one-use browser cookie; atomically consume it before token exchange. Do not persist ID/access/refresh tokens. Keep the encryption key in the ignored local environment and production secrets manager if production is later approved.
+- Bound provider metadata, key, and token network calls to three seconds. Cache provider metadata/JWKS as supported by Authlib; ordinary session lookup must not call Keycloak.
+- Use an opaque random session cookie; store only its digest and a session-bound CSRF digest. Set `HttpOnly`, `SameSite=Lax`, no broad Domain, and `Secure` in production. Enforce 30-minute idle and 12-hour absolute expiry; rotate on successful authentication/reauthentication; revoke on logout and clear the cookie.
+- Require a session-bound synchronizer CSRF token and exact `Origin` for state-changing requests; SameSite alone is not the only control. Set credentialed CORS only for the exact local web origin and never use wildcard origins with cookies.
+- Prevent open redirect, callback replay, login CSRF, fixation, session reuse after logout, and account-linking attacks. The state cookie binds a callback to the browser that initiated it.
+- Require verified email for full application access. A restricted authentication state may show verification status and permit logout only; every future business endpoint must use the verified-principal guard.
 
 ### Authorization and privacy
 
 - Derive owner ID only from validated session; require owner-scoped reads, writes, deletes, and relationship checks at every API/repository boundary.
 - Add two-user negative tests for object, nested child, evidence attachment, update, delete, export, and guessed-ID paths. Do not rely on obscurity/UUIDs.
-- Minimize identity claims and profile collection. Store email only if approved and necessary; treat it as mutable personal data, not identity key. Restrict evidence access; never put evidence contents in logs.
+- Minimize identity claims and profile collection. Store only the mutable email needed for the current-user display and its verified flag; it is not unique and is never the identity key. F01 creates no profile/evidence tables. Never put evidence contents in logs.
 - Retention, export, deletion, backup expiration, incident response, data residency, evidence-file storage, and lawful basis require explicit policy review before handling real user data.
 - Treat provider claims and user-submitted evidence as untrusted input. Validate sizes, encodings, allowed types, content, and rendering. Escape user text; use CSP and avoid unsafe HTML.
 
 ### Abuse protection and observability
 
-- Rate limit provider-start, callback failures, profile writes, and any approved recovery path. Prefer provider protections plus deployment/edge limits; an in-process limiter alone does not protect multi-worker production. No CAPTCHA bypass or automated user-account probing.
+- Enable Keycloak brute-force protection. Limit auth-start to 10 requests/minute per direct peer IP, callbacks to 20 requests/minute per direct peer IP, and active OIDC transactions to 3 per browser binding. Use a 60-second fixed window, keep only HMAC-derived client keys (never raw IP addresses), purge counters after 10 minutes, and return a bounded `Retry-After`. Ignore forwarded-IP headers unless an explicitly trusted proxy is configured. Production still requires independently configured edge rate limiting and trusted-proxy rules. No CAPTCHA bypass or automated user-account probing.
 - Registration/recovery UI and responses must not reveal whether an email/account exists if those endpoints are enabled. Apply generic timing/messages and bounded retries.
-- Log correlation ID, outcome category, and local non-sensitive user/session identifiers only as policy permits. Redact codes, state, nonce, verifier, cookies, tokens, evidence, email where feasible, and provider exception payloads. Audit privileged account/status changes.
+- Log only outcome categories and non-sensitive correlation IDs. Do not log request query strings on auth callbacks or provider exception payloads; redact codes, state, nonce, verifier, cookies, tokens, email, and evidence. Disable or explicitly redact ASGI access logging for auth callback URLs. No privileged application roles are introduced in F01; require MFA before adding such roles.
 - Add dependency/audit checks through the existing CI workflow; do not print secret-scanner findings containing candidate material.
 
 ## 8. Feature roadmap and acceptance gates
@@ -302,7 +296,7 @@ Effort estimates are engineering person-days, not calendar commitments; they ass
 
 | Feature | Objective and dependencies | Expected implementation areas | Acceptance / negative scenarios | Effort |
 |---|---|---|---|---|
-| M02-F01 — Identity and sessions | Authenticate and map OIDC identities; depends on M01 and approved ADR-11/provider/callback topology. | Backend identity adapter/routes/config; session repository/model/migration; local provider Compose only if approved; OpenAPI/generated client; login/session UX. | Registration/login (if enabled), callback success, bad state/nonce/issuer/audience/signature, replay, unknown provider failure, disabled user, session expiry/rotation/logout, cookie flags, no token in browser/logs; OIDC integration tests. | 8–12 days |
+| M02-F01 — Identity and sessions | Implement the owner-approved local Keycloak/OIDC identity boundary and server-side sessions; depends on M01 and ADR-11. | Backend Authlib adapter, validated config, identity/session/transaction/rate-limit schema and migration, Keycloak/Mailpit Compose configuration, OpenAPI/generated client, login/register/me/logout UI. No profile endpoints/tables. | Real local registration, email verification, login, mapping/concurrency, session expiry/rotation/revocation/logout, CSRF/Origin, rate limits, provider/DB outage and recovery, redaction, generated contract, and M01 regression checks. Mock and real-provider evidence must be reported separately. | 8–12 days |
 | M02-F02 — Authorization and isolation | Enforce ownership across application resources; depends on F01 and approved ownership constraints. | Auth dependency/principal; owner-scoped repositories; constraints; authorization tests; audit/redaction behavior. | Two users cannot read/update/delete/link each other's profile/fact/evidence with direct or nested IDs; absent vs foreign IDs safe; unauthenticated requests denied; concurrent session revocation honored; DB foreign keys reject cross-owner link. | 4–6 days |
 | M02-F03 — Candidate profile and facts | Manage approved candidate profile fields and evidence references; depends on F01/F02 and approved field/evidence/retention policy. | Profile/fact/evidence services, schemas, migration, routes, generated TS client, web profile pages. | Valid CRUD; invalid field/type/size rejected; facts preserve provenance and verification state; unverified fact is never presented as verified; evidence belongs to same owner; delete/update semantics follow retention policy; OpenAPI drift and frontend tests. | 7–11 days |
 | M02-F04 — Security, integration, and handover | Release gate across F01-F03; depends on all prior features. | CI tests and reports, dependency/secret scans, operator docs, threat-model/test-evidence updates. | Full backend/frontend suite, isolated migrations, OIDC negative suite, two-user isolation, CSRF/CORS/session abuse checks, runtime secret redaction, fresh-clone startup; complete acceptance matrix; independent review and owner approval before closure. | 3–5 days |
@@ -311,14 +305,32 @@ Definition of done for every feature: owner-approved criteria; migration tested 
 
 ## 9. Acceptance/test strategy
 
-All IDs below are planning checks, **Pending** until implementation and execution. CI evidence must distinguish unit, integration, fresh-clone, Docker, and hosted results.
+All IDs below are acceptance checks, **Pending** until implementation and execution. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
 
 | Test ID | Acceptance |
 |---|---|
-| TC-M02-F01-01 | Approved OIDC success flow provisions one local account keyed by issuer+subject; repeat login reuses that account; mutable email changes do not create a second identity. |
-| TC-M02-F01-02 | Invalid/missing/replayed state, nonce, PKCE verifier, issuer, audience, signature, expiry, redirect URI, or disallowed algorithm fails closed with generic client output. |
-| TC-M02-F01-03 | Session cookie is opaque, HttpOnly, SameSite, Secure in production, scoped, rotated, and absent from URL/client storage/logs; stored session contains only a digest. |
-| TC-M02-F01-04 | Idle/absolute expiry, revocation, logout, disabled account, provider outage, and recovery behavior match approved policy; session cannot be renewed past absolute expiry. |
+| TC-M02-F01-01 | Real local Keycloak registration/login with verified email provisions one local user keyed by exact issuer+subject; repeat login reuses it; email changes never link or duplicate identities. |
+| TC-M02-F01-02 | Missing/replayed/browser-unbound state, nonce, PKCE verifier, issuer, audience, signature, expiry/time claims, redirect URI, or disallowed algorithm fails closed with generic output. |
+| TC-M02-F01-03 | Unverified email cannot access full application functionality; the restricted state displays verification-required and permits only authentication status/logout. |
+| TC-M02-F01-04 | Concurrent first-login callbacks for one issuer+subject create exactly one local user and identity mapping. |
+| TC-M02-F01-05 | Session cookie is random/opaque, HttpOnly, SameSite=Lax, Secure in production, host-only, bounded, and absent from URLs/browser storage/logs; DB stores only its digest. |
+| TC-M02-F01-06 | Successful login/reauth rotates the session; idle expiry is 30 minutes, absolute lifetime is 12 hours, revocation/logout invalidate immediately, and renewal never extends the absolute limit. |
+| TC-M02-F01-07 | Authenticated `/me` returns only the safe local identity summary; missing/expired/revoked sessions receive generic 401 and database failure receives generic 503. |
+| TC-M02-F01-08 | Unsafe requests reject missing/invalid CSRF token and incorrect/missing Origin; exact credentialed CORS accepts only the configured web origin. |
+| TC-M02-F01-09 | Keycloak unavailable during login produces a bounded generic failure; existing local sessions do not call Keycloak; service recovery restores new login. |
+| TC-M02-F01-10 | Application database outage fails authentication safely and recovers after service restoration; `/health/live` stays independent. |
+| TC-M02-F01-11 | Registration and verification email are captured by local Mailpit only; password recovery remains provider-managed and no paid/external email is used. |
+| TC-M02-F01-12 | Keycloak brute-force protection and short-lived application auth-start/callback rate limits enforce documented limits without storing raw client IP. |
+| TC-M02-F01-13 | Callback codes/state, verifier, cookies, tokens, email, provider error payloads, and database exceptions do not appear in application or access logs/responses. |
+| TC-M02-F01-14 | Browser UI covers login, registration, authenticated identity, unverified status, logout, session expiry, loading, generic failure and unavailable states without browser token storage. |
+| TC-M02-F01-15 | OpenAPI and generated TypeScript client include explicit auth success/error contracts; deterministic generation and stale-contract checks pass. |
+| TC-M02-F01-16 | Explicit isolated migration upgrade twice and downgrade pass; startup never migrates; Keycloak database is separate and the existing application volume/data remains unchanged. |
+| TC-M02-F01-17 | Expired OIDC transactions, app sessions and rate-limit windows are enforced at lookup and removed by bounded cleanup. |
+| TC-M02-F01-18 | Session lookup overhead and request latency are measured; ordinary authenticated requests make no provider network call and provider calls have bounded timeouts. |
+| TC-M02-F01-19 | Real local browser-mediated Keycloak registration, Mailpit verification, login, `/me`, logout, and post-logout rejection pass with synthetic credentials; mocked tests are not reported as this evidence. |
+| TC-M02-F01-20 | Existing M01 backend, frontend, readiness, contract, health, migration and Compose regression coverage remains passing. |
+| TC-M02-F01-21 | Compose starts backend, web, PostgreSQL, Keycloak and Mailpit with exact loopback-only host ports, internal-only SMTP/management ports, separate Keycloak database/role, read-only roots, least capabilities, no-new-privileges, and no committed secrets; the pre-existing PostgreSQL volume/data remains unchanged. |
+| TC-M02-F01-22 | Clean-checkout locked Python/pnpm setup, deterministic OpenAPI generation, dependency audits, secret scanning and documented startup instructions succeed without lockfile drift or global installs. |
 | TC-M02-F02-01 | Two independent users cannot read/write/delete one another's profile, fact, evidence, or links through any API identifier; direct and nested-ID attacks return safe results. |
 | TC-M02-F02-02 | Unauthenticated, expired, revoked, and CSRF-invalid requests are rejected; changing Origin/CORS and cookie credentials follows exact configured policy. |
 | TC-M02-F02-03 | Database unique/composite foreign keys reject duplicate `(issuer, subject)` and cross-owner evidence/fact relationships. |
@@ -335,6 +347,8 @@ Avoid tests that use real candidate data or live provider accounts. Prefer a dis
 
 ## 10. Decision log and explicit exclusions
 
-Owner approval is required for: identity provider (including local Keycloak and production provider), OIDC/session recommendation, callback and same-site topology, registration vs invitations, session limits and MFA, email verification/recovery, profile field vocabulary, evidence content/storage, account linking, account deletion/export/retention, hosting/data region, and operating budget/availability target.
+Owner-approved for F01: OIDC Authorization Code + PKCE (`S256`); local Keycloak with self-registration and verified-email gating; provider-managed passwords/recovery; opaque server-side PostgreSQL sessions with a hashed random identifier, 30-minute idle and 12-hour absolute lifetime; session rotation/revocation; `(issuer, subject)` identity mapping without email linking; optional standard-user MFA and mandatory MFA before privileged application roles; local-only Mailpit; isolated Keycloak database/role; Docker Compose; no paid/cloud services.
 
-Not included in M02: matching or job eligibility, job ingestion, resume tailoring, application approval/submission, RAG, learning, interview preparation, email reading/sending, desktop automation, paid provider setup, production deployment, and any new database migration before implementation approval. M04 remains dependent on M02 and M03; M03 public collection must not read private candidate profile repositories.
+Explicitly deferred: production identity provider, hosting region, retention periods, backup/restore obligations, production availability target, profile vocabulary, evidence storage, account export/deletion, and privileged-role design. No privileged application roles or candidate-profile features are implemented in F01. Require a separate approval before production deployment or later M02 features.
+
+Not included in F01: authorization/profile CRUD, candidate facts/evidence, matching or job eligibility, job ingestion, resume tailoring, application approval/submission, RAG, learning, interview preparation, email reading/sending, desktop automation, paid provider setup, or production deployment. Only identity/session migrations are approved. M04 remains dependent on M02 and M03; M03 public collection must not read private candidate profile repositories.
