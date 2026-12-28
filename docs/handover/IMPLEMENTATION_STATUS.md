@@ -36,4 +36,6 @@ F04 dependencies: `openapi-typescript` 7.13.0 (root development dependency) and 
 
 Automatic CI invocation of contract drift checks and historical API compatibility enforcement are not included in F04; CI is in F05, and an external-consumer versioning policy remains undefined.
 
+M01-F05 workflow implementation is complete on `feature/m01-f05`, based on verified `main` at `0434ae78c41e42b040fa51cb9e3de20f3644262e`. `.github/workflows/ci.yml` defines parallel backend/PostgreSQL, frontend/contracts and security jobs with full-SHA action pins, least-privilege token permissions, lockfile caches, bounded timeouts and concurrency cancellation. Local validation passed as recorded in TEST_REPORT; hosted Actions runs remain pending. No F05 merge or independent approval is claimed.
+
 Final targeted hardening after the independent source review added a two-second native timeout and safe runtime response validation/fallback to the server-rendered homepage. It also corrected Next.js dev startup under the existing read-only container policy by placing its generated `next-env.d.ts` target on the existing tmpfs. Production build, fault-injection integration tests, contract drift check, typecheck and isolated Compose smoke pass; evidence is in TEST_REPORT and TRACEABILITY. These changes do not constitute independent approval.

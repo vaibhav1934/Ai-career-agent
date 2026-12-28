@@ -825,3 +825,30 @@ The first post-correction Compose wrapper had exit code 1 after the homepage and
 ### Remaining evidence boundary
 
 F04 acceptance and regression checks pass. On 28 December 2026 the owner approved F04 closure after independent source code review and reported runtime validation, for head `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`; merge commit on `main` is `aa850a851663c86b8e97af0f7b474b1ef31d724d`. This records owner-confirmed review and approval; it is not a new independent review or a rerun of the historical test runs. The existing F03 risks (custom NSS behavior, OS scheduling/CPU starvation, Psycopg private API upgrade constraints, secondary HTTPX timing history, and future production deployment hardening) remain in KNOWN_ISSUES. Current contract drift detection does not enforce backward compatibility against historical published specifications; no such versioning policy is defined in the current F04 requirements.
+
+## M01-F05 local validation (before hosted CI)
+
+Branch `feature/m01-f05` is based on verified `main` commit `0434ae78c41e42b040fa51cb9e3de20f3644262e`. The following local checks were executed on Windows; hosted GitHub Actions results are not yet available.
+
+| Command/check | Result |
+|---|---|
+| `uv sync --locked --all-groups` | Passed; checked 41 packages |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 9 files already formatted |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; no issues in 9 source files |
+| From `apps/backend`: `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` twice, then `... downgrade base` | All three operations exited 0 against disposable PostgreSQL 17.12 using the Compose-pinned image digest; container had no volume and was removed |
+| From `apps/backend`: `uv run --project ../.. --locked pytest tests -q` | 50 passed in 40.16 seconds against the disposable PostgreSQL service |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile` | Passed; lockfile unchanged |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed after canonical generated-file line endings were enforced |
+| `uv run --locked python scripts/export_openapi.py --check --output <stale-temp-file>` and `node scripts/generate_api_types.mjs --check --output <stale-temp-file>` | Both negative controls exited 1; temp files removed; committed generated contract bytes remained unchanged |
+| `pnpm --filter career-agent-web exec next build`, then `pnpm --filter career-agent-web typecheck` | Passed; build compiled successfully and subsequent strict TypeScript check exited 0 |
+| `pnpm --filter career-agent-web test:readiness` | All healthy, 503/500, malformed/unexpected payload, timeout, stopped/refused/DNS, invalid URL and recovery cases passed; timeout case completed in 2,030 ms |
+| `uv audit --locked --preview-features audit-command` | Passed; no vulnerabilities or adverse statuses in 42 packages |
+| `pnpm audit --recursive --audit-level=low` | Passed; no known vulnerabilities |
+| Pinned TruffleHog image `ghcr.io/trufflesecurity/trufflehog@sha256:690ced359cf0dbb746e191ec3e418e0624aeb7af919944128137ce5220e0bdbf`, run with `--network none --no-verification --fail --fail-on-scan-errors` | Full-history and commit-range scans exited 0; output was redirected to a temporary file and removed without printing findings |
+| Pinned actionlint image `rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9` against `.github/workflows/ci.yml` | Passed with no diagnostics |
+| `git diff --check` | Passed |
+
+Two local harness issues were corrected without changing application behavior: the first PostgreSQL migration attempt raced the Windows host-port forward, so the passing rerun waited for both container readiness and host TCP readiness; the first Windows API drift check saw a CRLF/LF mismatch on the generated TypeScript file. `.gitattributes` now pins LF for only the generated OpenAPI and TypeScript paths; the generator rewrote identical committed bytes and both current and stale-output checks then behaved as expected. The production build updates tracked Next.js `next-env.d.ts`; a subsequent dev-mode generation restored its original development references. No generated API file or lockfile change is intended.
+
+The local Next.js build emitted an informational advisory for the already-disabled `agentUpgrade` experimental setting; build and tests passed. No standalone frontend lint command exists in the package scripts, so no lint dependency was added. These results are local evidence only. Hosted workflow URLs, individual job results and durations will be appended after the branch push. No branch protection or merge-blocking configuration has been established.

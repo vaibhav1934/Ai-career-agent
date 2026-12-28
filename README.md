@@ -58,3 +58,25 @@ The F03 timing acceptance harness runs from Windows with `powershell.exe -NoProf
 The local Compose services use read-only root filesystems, dropped capabilities and no-new-privileges. PostgreSQL retains only the startup capabilities needed by its official entrypoint; its data volume remains writable. Temporary files and the web `.next` cache use disposable tmpfs mounts, so the web cache is rebuilt after container recreation. Next.js automatic agent-file generation is disabled in this read-only container configuration. Run the isolated security and F03 regression with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\f03_hardening_validation.ps1`. This local development configuration is not a production deployment; any future production deployment must independently verify equivalent controls.
 
 Run synthetic PostgreSQL TLS hostname and multi-address fallback validation with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\f03_tls_validation.ps1`. It uses a uniquely named temporary network and certificate volume, not the development database volume.
+
+## CI and security checks (M01-F05)
+
+`.github/workflows/ci.yml` runs independent backend, frontend/contracts and security jobs on pushes to `main` and `feature/**`, and on pull requests targeting `main`. Backend tests and migration checks use a disposable PostgreSQL service with synthetic credentials. The workflow audits the locked Python and pnpm dependencies and scans Git changes for secrets without verifying candidates against external services. It runs `pnpm api:check` without writing generated contract files. Workflow success does not imply branch protection is enabled; repository rules are a separate control.
+
+Local checks use the locked project dependencies and pinned pnpm toolchain:
+
+```powershell
+uv sync --locked --all-groups
+uv run --locked ruff check apps/backend/src apps/backend/tests
+uv run --locked ruff format --check apps/backend/src apps/backend/tests
+uv run --locked mypy apps/backend/src apps/backend/tests
+uv audit --locked --preview-features audit-command
+npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile
+npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check
+npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck
+npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build
+npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness
+npm exec --yes --package=pnpm@12.31.0 -- pnpm audit --recursive --audit-level=low
+```
+
+Backend pytest and Alembic migration checks require a separately isolated PostgreSQL database configured with `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` and `DATABASE_PASSWORD`; do not point them at the persistent development volume. From the repository root, set `$env:PYTHONPATH = "apps/backend/src"` before running `uv run --locked pytest apps/backend/tests -q`. Run Alembic commands from `apps/backend` with `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` (repeat upgrade to verify idempotence) and `... downgrade base`. The frontend package has no standalone lint script; CI runs its existing strict typecheck, readiness integration test and production build rather than introducing a new lint dependency.

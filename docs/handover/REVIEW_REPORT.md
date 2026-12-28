@@ -321,3 +321,9 @@ The independent source review correctly identified an unbounded, uncaught readin
 Docker validation also exposed Next.js dev startup attempting to write `next-env.d.ts` under the read-only app root (`EROFS`), after which the homepage smoke timed out. The exact Next.js type setup writer was confirmed; the Dockerfile now redirects that generated path to the already writable `/tmp` tmpfs. The hardened isolated Compose rebuild/smoke passed with backend ready and homepage rendering `ok`, and the existing development volume remained present. This correction did not weaken container security. Production build, frontend typecheck, contract drift check, and the new production-server integration test passed. See the latest TEST_REPORT section for the failed initial attempt and successful reruns.
 
 F04 closure is approved by the owner and merged to `main`; the historical implementation and test evidence above is retained. F05 begins from the verified merge baseline.
+
+## M01-F05 implementation handoff (not independent approval)
+
+F05 is implemented on `feature/m01-f05` from `main` baseline `0434ae78c41e42b040fa51cb9e3de20f3644262e`. The workflow adds isolated PostgreSQL-backed backend tests and migration checks, frozen frontend/contracts checks, Python/pnpm dependency audits and a network-disabled, non-verifying TruffleHog scan. Local results are recorded in TEST_REPORT and TRACEABILITY; hosted GitHub Actions evidence is still pending.
+
+No independent F05 source review or owner approval is claimed. Residual considerations: `uv audit` is a pinned preview command; TruffleHog candidates are not live-verified to avoid sending credentials to external services; no standalone frontend lint script exists; and the repository's branch-protection state is not being changed or represented as a workflow result.

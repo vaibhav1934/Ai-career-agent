@@ -37,3 +37,13 @@ OpenAPI Contracts and TypeScript Integration:
 - Record actual evidence and limitations; the approved F04 changes were pushed on `feature/m01-f04` and merged only after owner approval (see status below).
 
 Status: closed with owner approval on 28 December 2026; approved `feature/m01-f04` head `7035bd275a63f89462809e42f836cf6124e01ef5` was merged to `main` at `aa850a851663c86b8e97af0f7b474b1ef31d724d`. Approval followed independent source review and reported runtime validation; see `planning/TRACEABILITY.md` and `docs/handover/TEST_REPORT.md`.
+
+## M01-F05 subtask
+CI and Security Automation:
+- Add least-privilege GitHub Actions checks with immutable third-party action pins, parallel backend/frontend-contract/security jobs, lockfile-based caches, bounded timeouts and obsolete-run cancellation.
+- Validate backend lint, formatting, strict typing, tests and isolated PostgreSQL migrations; validate frozen frontend install, typecheck, readiness integration and production build.
+- Automate OpenAPI/TypeScript drift checks and verify stale outputs fail without being rewritten.
+- Audit locked Python and JavaScript dependencies and scan secret-bearing Git changes without live credential verification.
+- Record local and actual hosted results, exact run links, job durations and limits; do not infer branch protection from workflow success. Do not merge F05 or start F06.
+
+Status: implementation and local validation complete on `feature/m01-f05`, based on verified `main` at `0434ae78c41e42b040fa51cb9e3de20f3644262e`; hosted GitHub Actions evidence remains pending. F05 is not merged or independently approved. Acceptance IDs are in the M01 LLD and traceability matrix.

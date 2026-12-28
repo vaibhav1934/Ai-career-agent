@@ -89,6 +89,22 @@ F04 core implementation: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a
 | TC-M01-F04-07 | Windows and Docker backend regressions pass and approved primary F03 acceptance remains intact | Windows pytest: 50 passed in 50.04 s. Docker harness: 50 passed in 46.78 s. `scripts/f03_acceptance.ps1`: 20 cycles × 80 requests = 1,600; zero request errors, bad responses, >3,750 ms requests or cleanup failures. Maximum end-to-end was 3,189.38 ms; maximum server time 3,051.70 ms; all 20 recovery checks had zero active/checkouts. | Passed |
 | TC-M01-F04-08 | Homepage resilience: bounded native timeout; safe server-rendered fallback for unhealthy/unavailable/malformed backend and recovery | Production build passed. `test:readiness` exercised healthy 200, 503, 500, stopped backend, refused port, DNS failure, delayed response/abort, malformed JSON, unexpected JSON structure, invalid configured URL and recovery. Each homepage response was HTTP 200; failures showed only `unavailable`, recovery returned `ok`; final run timeout case finished in 2,027 ms. Isolated Compose after Dockerfile correction rendered `Backend readiness: ok` under existing filesystem/capability restrictions. | Passed |
 
+## M01-F05 CI and security automation
+
+Scope and measurable acceptance criteria are defined in `docs/lld/M01_FOUNDATION.md`. Implementation and local validation are complete on `feature/m01-f05`, based on verified `main` commit `0434ae78c41e42b040fa51cb9e3de20f3644262e`; hosted runs are pending. Results below distinguish local checks from hosted workflow evidence.
+
+| Test ID | Acceptance | Evidence | Status |
+|---|---|---|---|
+| TC-M01-F05-01 | CI triggers, parallel jobs, bounded timeouts, concurrency and lockfile caching | Workflow configured; actual hosted trigger/results pending | Pending hosted |
+| TC-M01-F05-02 | Locked backend install, Ruff, strict mypy, complete tests with isolated PostgreSQL | Local locked install, Ruff, mypy and 50-test suite passed against disposable PostgreSQL; hosted job pending | Local pass; hosted pending |
+| TC-M01-F05-03 | Isolated Alembic upgrade twice and downgrade to base | Local upgrade twice and downgrade to base exited 0 against disposable PostgreSQL; hosted job pending | Local pass; hosted pending |
+| TC-M01-F05-04 | Frozen frontend install, strict typecheck, readiness test and production build | Frozen install, post-build typecheck, production build and all readiness scenarios passed locally; hosted job pending | Local pass; hosted pending |
+| TC-M01-F05-05 | Automated non-mutating API contract drift check and stale-output negative control | `pnpm api:check` passed; stale OpenAPI and TypeScript temporary outputs each exited 1; generated files were not changed | Local pass; hosted pending |
+| TC-M01-F05-06 | Python and JavaScript lockfile vulnerability audits | `uv audit --locked --preview-features audit-command`: no known vulnerabilities/adverse statuses in 42 packages; `pnpm audit --recursive --audit-level=low`: no known vulnerabilities | Local pass; hosted pending |
+| TC-M01-F05-07 | Secret scanning without live credential verification or secret log exposure | TruffleHog full-history and commit-range scans exited 0 with network disabled and output withheld; hosted job pending | Local pass; hosted pending |
+| TC-M01-F05-08 | Immutable full-SHA action pins, least token permissions, no paid service or repository policy change | All `uses:` references are 40-character commit SHAs; workflow token is `contents: read`; no project dependency or repository rule was changed | Local pass |
+| TC-M01-F05-09 | Workflow syntax and hosted run evidence with per-job outcomes/durations | `actionlint` 1.7.7 passed; actual GitHub Actions job URLs/results/durations pending | Local pass; hosted pending |
+
 ## F02-LOW-01 container hardening verification
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|

@@ -1,0 +1,191 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend quality, tests and migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_DB: f05_ci
+          POSTGRES_USER: f05_ci
+          POSTGRES_PASSWORD: synthetic-f05-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username=f05_ci --dbname=f05_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: f05_ci
+      DATABASE_USER: f05_ci
+      DATABASE_PASSWORD: synthetic-f05-ci-only
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up locked uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.3
+          python-version: "3.13.15"
+          enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            uv.lock
+      - name: Install locked backend dependencies
+        run: uv sync --locked --all-groups
+      - name: Ruff lint
+        run: uv run --locked ruff check apps/backend/src apps/backend/tests
+      - name: Ruff format
+        run: uv run --locked ruff format --check apps/backend/src apps/backend/tests
+      - name: Strict mypy
+        run: uv run --locked mypy apps/backend/src apps/backend/tests
+      - name: Validate isolated migration lifecycle
+        working-directory: apps/backend
+        run: |
+          uv run --project ../.. --locked alembic -c alembic.ini upgrade head
+          uv run --project ../.. --locked alembic -c alembic.ini upgrade head
+          uv run --project ../.. --locked alembic -c alembic.ini downgrade base
+      - name: Run backend test suite
+        working-directory: apps/backend
+        env:
+          PYTHONPATH: src
+        run: uv run --project ../.. --locked pytest tests -q
+
+  frontend:
+    name: Frontend and API contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up pinned pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.31.0
+          run_install: false
+      - name: Set up locked Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Set up locked uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.3
+          python-version: "3.13.15"
+          enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            uv.lock
+      - name: Install frozen frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check generated API contracts
+        run: pnpm api:check
+      - name: Build production frontend
+        run: pnpm --filter career-agent-web exec next build
+      - name: Typecheck frontend
+        run: pnpm --filter career-agent-web typecheck
+      - name: Run production readiness integration tests
+        run: pnpm --filter career-agent-web test:readiness
+
+  security:
+    name: Dependency and secret scans
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out complete Git history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up locked uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.3
+          python-version: "3.13.15"
+      - name: Audit locked Python dependencies
+        run: uv audit --locked --preview-features audit-command
+      - name: Set up pinned pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.31.0
+          run_install: false
+      - name: Set up locked Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+      - name: Audit locked JavaScript dependencies
+        run: pnpm audit --recursive --audit-level=low
+      - name: Pull pinned TruffleHog scanner image
+        env:
+          TRUFFLEHOG_IMAGE: ghcr.io/trufflesecurity/trufflehog@sha256:690ced359cf0dbb746e191ec3e418e0624aeb7af919944128137ce5220e0bdbf
+        run: docker pull "$TRUFFLEHOG_IMAGE"
+      - name: Scan changed Git history for secrets
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+          PULL_BASE: ${{ github.event.pull_request.base.sha }}
+          PULL_HEAD: ${{ github.event.pull_request.head.sha }}
+          TRUFFLEHOG_IMAGE: ghcr.io/trufflesecurity/trufflehog@sha256:690ced359cf0dbb746e191ec3e418e0624aeb7af919944128137ce5220e0bdbf
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="$PULL_BASE"
+            head="$PULL_HEAD"
+          else
+            base="$PUSH_BEFORE"
+            head="$PUSH_HEAD"
+          fi
+
+          args=(git file:///repo --branch "$head" --fail --fail-on-scan-errors --no-update --no-verification)
+          if [[ -n "$base" && "$base" != "0000000000000000000000000000000000000000" ]]; then
+            args+=(--since-commit "$base")
+          fi
+
+          scan_log="$(mktemp "$RUNNER_TEMP/trufflehog.XXXXXX")"
+          trap 'rm -f -- "$scan_log"' EXIT
+          set +e
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m \
+            --env HOME=/tmp --env TMPDIR=/tmp \
+            --volume "$GITHUB_WORKSPACE:/repo:ro" --workdir /repo \
+            "$TRUFFLEHOG_IMAGE" "${args[@]}" >"$scan_log" 2>&1
+          scan_status=$?
+          set -e
+
+          if [[ "$scan_status" -ne 0 ]]; then
+            echo "::error::Secret scan failed with status $scan_status; scanner output was withheld to prevent credential disclosure."
+            exit "$scan_status"
+          fi
+          echo "Secret scan completed without findings."
