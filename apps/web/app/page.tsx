@@ -1,14 +1,37 @@
 import { createApiClient } from "@ai-career-agent/api-client";
 
-const api = createApiClient(
-  process.env.BACKEND_API_BASE_URL ?? "http://127.0.0.1:8000",
-);
+const READINESS_TIMEOUT_MS = 2_000;
+const UNAVAILABLE_STATUS = "unavailable" as const;
+
+async function getBackendReadiness(): Promise<"ok" | typeof UNAVAILABLE_STATUS> {
+  const apiBaseUrl =
+    process.env.BACKEND_API_BASE_URL?.trim() || "http://127.0.0.1:8000";
+
+  try {
+    const api = createApiClient(apiBaseUrl);
+    const { data, response } = await api.GET("/health/ready", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(READINESS_TIMEOUT_MS),
+    });
+
+    if (
+      response.status !== 200 ||
+      typeof data !== "object" ||
+      data === null ||
+      !("status" in data) ||
+      data.status !== "ok"
+    ) {
+      return UNAVAILABLE_STATUS;
+    }
+
+    return "ok";
+  } catch {
+    return UNAVAILABLE_STATUS;
+  }
+}
 
 export default async function Home() {
-  const { data, error, response } = await api.GET("/health/ready", {
-    cache: "no-store",
-  });
-  const status = data?.status ?? error?.status ?? `HTTP ${response.status}`;
+  const status = await getBackendReadiness();
 
   return (
     <main>

@@ -14,7 +14,10 @@ RUN /opt/pnpm-tool/node_modules/.bin/pnpm install --frozen-lockfile
 
 COPY packages/api-client/ packages/api-client/
 COPY --chown=node:node apps/web/ apps/web/
-RUN mkdir -p apps/web/.next && chown -R node:node apps/web
+RUN rm apps/web/next-env.d.ts \
+    && ln -s /tmp/next-env.d.ts apps/web/next-env.d.ts \
+    && mkdir -p apps/web/.next \
+    && chown -R node:node apps/web
 
 USER node
 WORKDIR /workspace/apps/web

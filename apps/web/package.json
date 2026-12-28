@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:readiness": "node ../../scripts/test_web_readiness.mjs"
   },
   "dependencies": {
     "@ai-career-agent/api-client": "workspace:*",
