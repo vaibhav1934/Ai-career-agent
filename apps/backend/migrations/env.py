@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, pool
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from core.config import get_settings
+from core.models import Base
 
 config = context.config
 
@@ -17,7 +18,7 @@ if config.config_file_name is not None:
 database = get_settings().database
 database_url = database.sqlalchemy_url
 
-target_metadata = None
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

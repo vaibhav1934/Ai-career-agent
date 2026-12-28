@@ -346,3 +346,24 @@ Fresh-clone, Windows/Docker, frontend, migration, contract, audit and hosted CI 
 ### M01-F06 owner approval
 
 On 28 December 2026 the owner approved F06 closure, reporting independent repository review, handover review and successful hosted CI. Approved feature head: `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015) passed all jobs on that commit. This records the owner's review statement, not an independent review conducted by this task. F06 was merged as `22c48ec4d60e87a321c7986331f78b994b951199`; post-merge [run 11](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247115686) passed. This merge commit is the approved M01 baseline.
+
+## M02-F01 implementation handoff — not an independent review
+
+F01 is implemented on `feature/m02-f01` from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. This section records implementation evidence and outstanding acceptance coverage only; it is not an independent review, security certification, owner approval, or closure verdict.
+
+### Confirmed implementation and local validation
+
+- Added Authlib OIDC Authorization Code + PKCE, local Keycloak 26.8.4 and Mailpit 1.35.1, verified-email registration, issuer+subject identity mapping, PostgreSQL opaque sessions, CSRF/logout, rate limiting, OpenAPI/client updates and a minimal auth UI.
+- Added Alembic revision `bc68508495e5` for five identity/session/security tables; no profile/business schema or automatic migration-on-startup.
+- Upgraded direct `cryptography` constraint to `>=50,<51` (locked 50.0.2) after the prior locked version reported seven advisories. Repeat `uv audit` found no known vulnerabilities.
+- Backend suite: 68 passed; Ruff, formatting, Mypy, lock check, migration upgrade-twice/downgrade, API generation/drift, frontend typecheck/build/readiness and pnpm audit passed. See TEST_REPORT for commands/results and evidence boundaries.
+- Real local synthetic browser/provider registration, Mailpit verification, login, `/me`, logout and old-session rejection were observed. Compose runtime inspection confirmed local-only published ports, hardened container settings, isolated Keycloak database and a separate test volume; the existing development volume was not removed.
+
+### Outstanding review items
+
+- **Medium — protocol acceptance coverage:** tests cover browser-bound/single-use transactions, generic invalid-state rejection, invalid issuer and malformed required identity claims, but the complete negative matrix for audience, signature, time claims and signing algorithms has not been run.
+- **Medium — outage and recovery evidence:** PostgreSQL outage/recovery is recorded; explicit callback-time Keycloak outage/failure and recovery are not fully verified. A cached-metadata start request redirected while Keycloak was stopped, so it is not evidence of provider failure handling.
+- **Medium — acceptance completeness:** full unverified-user authorization behavior, exhaustive UI interaction/session-expiry states, clean-clone reproduction, and hosted CI/secret scanning are still open or partial in TRACEABILITY.
+- **Low — Keycloak registration UI:** the pinned provider's registration page emitted an `addEventListener` null browser-console error and displayed no password field during the successful synthetic registration/verification flow. Password setup used Keycloak's provider-managed recovery flow; the console error remains unexplained.
+
+No confirmed exploitable vulnerability is asserted by this implementation handoff. The prior Python dependency advisory finding was corrected before the final local suite. Independent review and owner closure approval remain required before any later M02 feature starts.

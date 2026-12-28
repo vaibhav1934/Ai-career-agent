@@ -8,10 +8,20 @@ Implemented M01 health endpoints:
 
 Generation and drift checks: `pnpm api:generate` and `pnpm api:check`. Request bodies and parameters are absent for both GET routes.
 
-The Next.js homepage consumes `/health/ready` through the shared generated-type API client, with a two-second native abort timeout. Only a validated HTTP 200 `{"status":"ok"}` is displayed as `ok`; upstream errors and invalid responses produce the fixed `unavailable` label without displaying URL or error details. Local default base URL is loopback; Compose explicitly sets `http://backend:8000`.
+The health endpoints remain available for service probes and regression checks. The F01 homepage no longer displays backend readiness; it renders the minimal login/session experience and treats authentication API failures as a generic unavailable state. This preserves the health API contracts without coupling user authentication UI to the readiness widget.
 
 F06 clean-clone validation confirmed the OpenAPI and TypeScript outputs are current, stale-output checks fail, and the readiness integration cases preserve the documented endpoint behavior. F06 made no API or generated-contract changes. External API compatibility/versioning policy remains undefined.
 
-### M02 API planning — not implemented
+### M02-F01 identity APIs — implemented
 
-The proposed identity and candidate-profile endpoints, auth requirements, status codes, and ownership rules are documented in `docs/lld/M02_IDENTITY_PROFILE.md`. They are not current routes or generated contracts. If approved, implement schemas in FastAPI, regenerate OpenAPI and the TypeScript client, and retain the existing drift checks; do not hand-edit generated files. No identity API has been added to the M01 inventory.
+FastAPI/Pydantic defines the auth contracts; `packages/contracts/openapi.json` and `packages/api-client/src/generated.ts` are generated outputs. The shared typed client uses credentialed requests. The implemented routes are:
+
+| Endpoint | Authentication | Purpose / responses |
+|---|---|---|
+| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Begin OIDC Authorization Code + PKCE; safe local return path; `302`, generic `400`/`429`/`503`. |
+| `GET /api/v1/auth/oidc/callback` | One-time browser-bound OIDC transaction | Validate provider response and verified identity; provision/reuse local user and rotate app session; `302`, generic `400`/`429`/`503`. |
+| `GET /api/v1/auth/me` | Application session | Return local user ID, email, verification state and status; `200`, generic `401`/`503`. |
+| `GET /api/v1/auth/csrf` | Application session | Return in-memory synchronizer token for logout; `200`, generic `401`/`503`. |
+| `POST /api/v1/auth/logout` | Session + CSRF + exact Origin | Revoke local session and clear cookie; `204`, generic `401`/`403`/`503`. |
+
+Authlib validates OIDC state/nonce/PKCE and token claims through the configured issuer; the application additionally checks the issuer and required user claims. Password, email verification and password recovery remain Keycloak-controlled. App logout does not promise Keycloak SSO logout. No profile endpoints or business routes are implemented. Contract generation, stale-output checks, frontend typecheck and production build passed locally; full F01 acceptance evidence and remaining protocol/UI gaps are tracked in `planning/TRACEABILITY.md`.

@@ -945,3 +945,42 @@ The finalized owner-approved documentation commit `3adb70d962f5f32b475c14ea2c9f4
 The finalized planning branch commit `11374ab9e16e03665859b645dd7ce844d13d63a3`, including the registration-entry clarification, passed hosted [run 17](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52252618501): backend quality/tests/migrations (1m23s), frontend/contracts (33s), and dependency/secret scans (31s); all jobs succeeded. This confirms repository CI on the planning documents only. The branch was merged locally into `main` as `e1d99fb50290a0d2dd0ee3e88c21b4cd7bf92737`; remote synchronization and post-merge CI remain pending.
 
 The planning merge and evidence commit `79ed1cb2b52fad5c1394a349aa51288cabba1f7b` is synchronized to `origin/main`. Post-merge [run 18](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52252988388) passed all jobs: backend quality/tests/migrations (1m17s), frontend/contracts (40s), and dependency/secret scans (40s). This validates the approved documentation merge and existing M01 checks; it does not represent F01 implementation or acceptance. The F01 feature branch is to be created from the subsequently verified main head.
+
+## M02-F01 implementation and local validation — 28 December 2026
+
+Branch `feature/m02-f01` was created from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. This is local implementation evidence only; no independent review, owner F01 closure approval, or hosted CI result is claimed here.
+
+### Dependency and backend checks
+
+- Initial `uv audit --locked --preview-features audit-command` found seven advisories in locked `cryptography 46.0.7`. The direct project constraint was upgraded from `cryptography>=46,<47` to `cryptography>=50,<51`; `uv add "cryptography>=50,<51"` resolved and installed `50.0.2`. No unrelated runtime dependency was intentionally changed.
+- `uv audit --locked --preview-features audit-command`: passed; no known vulnerabilities or adverse statuses in 51 packages.
+- `uv lock --check`: passed.
+- `uv run --locked ruff check apps/backend/src apps/backend/tests apps/backend/migrations`: passed.
+- `uv run --locked ruff format --check apps/backend/src apps/backend/tests apps/backend/migrations`: passed (18 files already formatted).
+- `uv run --locked mypy apps/backend/src apps/backend/tests`: passed (15 source files).
+- Built test stage with `docker build --target test -f apps/backend/Dockerfile -t m02-f01-test-backend .`.
+- Ran `python -m pytest apps/backend/tests -q -s -p no:cacheprovider` in the patched test image against isolated database `m02_f01_pytest` on the `m02-f01-test` PostgreSQL network: **68 passed in 42.02s**. It includes existing M01 health/database tests and F01 identity/session tests, including invalid provider-claim and absolute-session-bound tests. Test setup did not use the persistent `ai-career-agent_postgres_data` volume.
+- During the reruns, tests exposed and corrected four test-harness issues: identity-count expectations contradicted the deliberate different-subject/same-email test; one callback request used a closed HTTP client; the callback test needed the schema fixture; and the new absolute-expiry fixture initially violated the database's idle-before-absolute check constraint. The final complete run above passed.
+
+### Migration, contract, frontend, and dependency checks
+
+- Against the isolated F01 test database, ran `alembic -c alembic.ini upgrade head` twice, then `alembic -c alembic.ini downgrade base` and `alembic -c alembic.ini current`: all exited successfully. A post-downgrade query counted **0 non-Alembic tables**.
+- `corepack pnpm api:generate`: passed and wrote canonical OpenAPI plus TypeScript output.
+- `corepack pnpm api:check`: passed; both generated outputs were current.
+- `corepack pnpm --filter career-agent-web typecheck`: passed.
+- `corepack pnpm --filter career-agent-web exec next build`: passed.
+- `corepack pnpm --filter career-agent-web test:readiness`: passed; production homepage returned HTTP 200 with the auth shell.
+- `corepack pnpm audit --recursive --audit-level=low`: passed; no known vulnerabilities.
+- The production build rewrote tracked `apps/web/next-env.d.ts` from `.next/dev/types` to `.next/types`; that generated-only change was restored to its prior tracked content.
+
+### Compose and runtime evidence
+
+- Current local discovery document returned issuer `http://localhost:8080/realms/ai-career-agent`; backend `/health/ready`, web `/`, and Mailpit `/api/v1/info` each returned HTTP 200.
+- Runtime inspection showed web, backend, Keycloak and Mailpit ports bound only to `127.0.0.1`; PostgreSQL had no host mapping. All five containers had read-only roots, dropped capabilities, and `no-new-privileges`; the application and Keycloak database networks are separated as defined in Compose.
+- The F01 test project uses volume `m02-f01-test_postgres_data`; the pre-existing `ai-career-agent_postgres_data` is a distinct volume and was not removed. PostgreSQL data writes during this work were confined to the test project.
+- Earlier in the local F01 implementation session, real browser-mediated synthetic Keycloak registration, Mailpit email verification, provider-managed password setup, explicit login, `/api/v1/auth/me`, app logout, and generic rejection of the old session were observed. This was a real local-provider flow, not a mock. Access/ID/refresh tokens were not returned by `/me`. Keycloak's registration page also emitted a browser-console `addEventListener` null error and showed no password field; registration/verification completed and password setup used the provider flow. That provider-page behavior is unresolved.
+- Earlier isolated outage/recovery testing observed `/health/live` 200, `/health/ready` generic 503, authenticated `/me` generic 503 in about 3.16 seconds, and `/me` recovery to 200 after PostgreSQL restart. A 50-lookup run with Keycloak stopped measured median 10.69 ms and p95 15.13 ms. An OIDC-start request while Keycloak was stopped redirected in 487 ms because provider metadata was cached; this does not prove callback-time provider outage behavior.
+
+### Evidence limits and gates
+
+The local run does not cover every protocol-negative case (notably independent invalid issuer, audience, signature, time-claim and signing-algorithm cases), all unverified-user restrictions, full UI interaction/expiry states, or end-to-end callback failure/recovery under Keycloak outage. It is not a clean-clone reproduction. Secret scanning and hosted CI will be evidenced only after the branch is pushed; no hosted result exists yet. The criterion-by-criterion disposition is in `planning/TRACEABILITY.md`. F01 is not independently reviewed or owner-approved for closure.

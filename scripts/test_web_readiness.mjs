@@ -8,52 +8,11 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const webDirectory = resolve(root, "apps/web");
 const nextExecutable = resolve(webDirectory, "node_modules/next/dist/bin/next");
-const requestTimeoutMs = 2_000;
-let backendMode = "healthy";
-let backendAbortedResponses = 0;
-const backend = createServer((request, response) => {
-  if (request.url !== "/health/ready") {
-    response.writeHead(404).end();
-    return;
-  }
 
-  if (backendMode === "slow") {
-    const timer = setTimeout(() => {
-      if (!response.destroyed) {
-        response.writeHead(200, { "content-type": "application/json" });
-        response.end('{"status":"ok"}');
-      }
-    }, requestTimeoutMs + 2_000);
-    response.on("close", () => {
-      if (!response.writableEnded) {
-        backendAbortedResponses += 1;
-        clearTimeout(timer);
-      }
-    });
-    return;
-  }
-
-  if (backendMode === "malformed") {
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end("{not-json");
-    return;
-  }
-
-  const replies = {
-    healthy: [200, '{"status":"ok"}'],
-    unavailable: [503, '{"status":"unavailable"}'],
-    unexpected_error: [500, '{"detail":"synthetic failure"}'],
-    unexpected_shape: [200, '{"status":"unknown"}'],
-  };
-  const [statusCode, body] = replies[backendMode];
-  response.writeHead(statusCode, { "content-type": "application/json" });
-  response.end(body);
-});
-
-function listen(server, port = 0) {
+function listen(server) {
   return new Promise((resolveListen, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => {
+    server.listen(0, "127.0.0.1", () => {
       server.removeListener("error", reject);
       resolveListen(server.address().port);
     });
@@ -66,25 +25,16 @@ function close(server) {
   });
 }
 
-async function unusedPort() {
+async function startNext() {
   const probe = createServer();
   const port = await listen(probe);
   await close(probe);
-  return port;
-}
-
-async function startNext(baseUrl) {
-  const port = await unusedPort();
   const child = spawn(
     process.execPath,
     [nextExecutable, "start", "--hostname", "127.0.0.1", "--port", String(port)],
     {
       cwd: webDirectory,
-      env: {
-        ...process.env,
-        BACKEND_API_BASE_URL: baseUrl,
-        NEXT_TELEMETRY_DISABLED: "1",
-      },
+      env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -103,7 +53,6 @@ async function startNext(baseUrl) {
           signal: AbortSignal.timeout(1_000),
           cache: "no-store",
         });
-        await response.arrayBuffer();
         if (response.status === 200) {
           return { child, url: `http://127.0.0.1:${port}/`, logs: () => logs };
         }
@@ -133,91 +82,23 @@ async function stopNext(instance) {
   });
 }
 
-function visibleText(html) {
-  return html
-    .replace(/<!--[\s\S]*?-->|<[^>]*>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;/g, "'")
-    .replace(/\s+/g, " ");
-}
-
-async function assertReadiness(instance, expected, label) {
-  const response = await fetch(instance.url, {
+let next;
+try {
+  next = await startNext();
+  const response = await fetch(next.url, {
     signal: AbortSignal.timeout(7_000),
     cache: "no-store",
   });
   const html = await response.text();
-  const text = visibleText(html);
-  assert.equal(response.status, 200, `${label}: homepage should stay available`);
-  assert.match(text, new RegExp(`Backend readiness:\\s*${expected}`), label);
+  assert.equal(response.status, 200, "homepage remains available");
+  assert.match(html, /AI Career Agent/, "application shell is rendered");
+  assert.match(html, /Checking your session/, "authentication starts in a loading state");
   assert.doesNotMatch(
     html,
-    /127\\.0\\.0\\.1|f04-backend\\.invalid|stack trace|ECONN|ENOTFOUND|synthetic failure/i,
-    label,
+    /access_token|refresh_token|id_token|traceback|stack trace|ECONN|ENOTFOUND/i,
+    "server-rendered page does not expose credentials or internal errors",
   );
-  console.log(`${label}: HTTP ${response.status}, readiness=${expected}`);
-}
-
-async function assertBoundedReadiness(instance, expected, label) {
-  const started = Date.now();
-  await assertReadiness(instance, expected, label);
-  const elapsed = Date.now() - started;
-  assert.ok(elapsed < 6_000, `${label}: homepage took ${elapsed}ms`);
-  console.log(`${label}: completed in ${elapsed}ms`);
-}
-
-let mainNext;
-let refusedNext;
-let dnsNext;
-let invalidUrlNext;
-let backendListening = false;
-try {
-  const backendPort = await listen(backend);
-  backendListening = true;
-  mainNext = await startNext(`http://127.0.0.1:${backendPort}`);
-  backendMode = "healthy";
-  await assertReadiness(mainNext, "ok", "healthy HTTP 200");
-
-  backendMode = "unavailable";
-  await assertReadiness(mainNext, "unavailable", "HTTP 503");
-
-  backendMode = "unexpected_error";
-  await assertReadiness(mainNext, "unavailable", "unexpected HTTP 500");
-
-  backendMode = "malformed";
-  await assertReadiness(mainNext, "unavailable", "malformed JSON");
-
-  backendMode = "unexpected_shape";
-  await assertReadiness(mainNext, "unavailable", "unexpected response shape");
-
-  backendMode = "slow";
-  await assertBoundedReadiness(mainNext, "unavailable", "backend exceeds timeout");
-  assert.ok(backendAbortedResponses > 0, "timed-out backend request should be aborted");
-
-  await close(backend);
-  backendListening = false;
-  await assertReadiness(mainNext, "unavailable", "backend stopped");
-
-  const refusedPort = await unusedPort();
-  refusedNext = await startNext(`http://127.0.0.1:${refusedPort}`);
-  await assertBoundedReadiness(refusedNext, "unavailable", "connection refused");
-
-  dnsNext = await startNext("http://f04-backend.invalid:54321");
-  await assertBoundedReadiness(dnsNext, "unavailable", "DNS failure");
-
-  invalidUrlNext = await startNext("not-a-valid-backend-url");
-  await assertReadiness(invalidUrlNext, "unavailable", "invalid backend base URL");
-
-  await listen(backend, backendPort);
-  backendListening = true;
-  backendMode = "healthy";
-  await assertReadiness(mainNext, "ok", "backend recovery");
-  console.log("readiness integration scenarios: all passed");
+  console.log("production homepage smoke test: HTTP 200, auth shell present");
 } finally {
-  if (invalidUrlNext) await stopNext(invalidUrlNext);
-  if (dnsNext) await stopNext(dnsNext);
-  if (refusedNext) await stopNext(refusedNext);
-  if (mainNext) await stopNext(mainNext);
-  if (backendListening) await close(backend);
+  if (next) await stopNext(next);
 }

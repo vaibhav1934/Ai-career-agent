@@ -33,6 +33,104 @@ services:
     networks:
       - database
 
+  keycloak-db-init:
+    image: docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
+    entrypoint:
+      - /bin/sh
+      - -ec
+    command:
+      - |
+        until pg_isready -h db -p 5432 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"; do sleep 1; done
+        psql -h db -p 5432 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" \
+          -v ON_ERROR_STOP=1 \
+          -f /provision_keycloak_db.sql
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      KEYCLOAK_DB: ${KEYCLOAK_DB:-keycloak}
+      KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:-keycloak}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+    volumes:
+      - ./scripts/provision_keycloak_db.sql:/provision_keycloak_db.sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - database
+
+  mailpit:
+    image: docker.io/axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
+    command:
+      - --smtp
+      - 0.0.0.0:1025
+      - --listen
+      - 0.0.0.0:8025
+      - --allowed-hosts
+      - localhost,127.0.0.1
+      - --block-remote-css-and-fonts
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    networks:
+      - application
+
+  keycloak:
+    image: ai-career-agent-keycloak:26.8.4
+    build:
+      context: .
+      dockerfile: config/keycloak/Dockerfile
+    command:
+      - start
+      - --optimized
+      - --import-realm
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
+      - /opt/keycloak/data:rw,nosuid,nodev,noexec,uid=1000,gid=0,mode=0750
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/${KEYCLOAK_DB:-keycloak}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:-keycloak}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?Set KEYCLOAK_ADMIN in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_LOG_LEVEL: INFO
+    volumes:
+      - ./config/keycloak/ai-career-agent-realm.json:/opt/keycloak/data/import/ai-career-agent-realm.json:ro
+    depends_on:
+      keycloak-db-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
+    networks:
+      - application
+      - database
+    init: true
+
   backend:
     build:
       context: .
@@ -51,6 +149,13 @@ services:
       DATABASE_NAME: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       DATABASE_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-ai-career-agent-web}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-http://localhost:8080/realms/ai-career-agent}
+      OIDC_DISCOVERY_URL: ${OIDC_DISCOVERY_URL:-http://keycloak:8080/realms/ai-career-agent/.well-known/openid-configuration}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:8000/api/v1/auth/oidc/callback}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      OIDC_TRANSACTION_ENCRYPTION_KEY: ${OIDC_TRANSACTION_ENCRYPTION_KEY:?Set OIDC_TRANSACTION_ENCRYPTION_KEY in .env}
+      AUTH_RATE_LIMIT_HMAC_KEY: ${AUTH_RATE_LIMIT_HMAC_KEY:?Set AUTH_RATE_LIMIT_HMAC_KEY in .env}
     depends_on:
       db:
         condition: service_healthy
@@ -76,6 +181,7 @@ services:
     environment:
       NODE_ENV: development
       NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:${BACKEND_PORT:-8000}
       BACKEND_API_BASE_URL: http://backend:8000
     depends_on:
       backend:

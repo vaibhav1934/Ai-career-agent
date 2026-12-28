@@ -42,6 +42,8 @@ jobs:
       DATABASE_NAME: f05_ci
       DATABASE_USER: f05_ci
       DATABASE_PASSWORD: synthetic-f05-ci-only
+      OIDC_TRANSACTION_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      AUTH_RATE_LIMIT_HMAC_KEY: synthetic-f05-ci-only-rate-limit-key
     steps:
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

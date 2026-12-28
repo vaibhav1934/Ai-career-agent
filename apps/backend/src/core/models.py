@@ -1,0 +1,128 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class AppUser(Base):
+    __tablename__ = "app_user"
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'disabled')", name="ck_app_user_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    email_verified: Mapped[bool] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ExternalIdentity(Base):
+    __tablename__ = "external_identity"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", name="uq_external_identity_issuer_subject"),
+        Index("ix_external_identity_user_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("app_user.id", ondelete="RESTRICT"), nullable=False
+    )
+    issuer: Mapped[str] = mapped_column(Text, nullable=False)
+    subject: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AppSession(Base):
+    __tablename__ = "app_session"
+    __table_args__ = (
+        CheckConstraint(
+            "octet_length(token_digest) = 32", name="ck_app_session_token_digest_length"
+        ),
+        CheckConstraint("octet_length(csrf_digest) = 32", name="ck_app_session_csrf_digest_length"),
+        CheckConstraint(
+            "idle_expires_at <= absolute_expires_at",
+            name="ck_app_session_idle_before_absolute",
+        ),
+        Index("ix_app_session_user_revoked", "user_id", "revoked_at"),
+        Index("ix_app_session_expiry", "idle_expires_at", "absolute_expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("app_user.id", ondelete="RESTRICT"), nullable=False
+    )
+    token_digest: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False, unique=True)
+    csrf_digest: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    idle_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    absolute_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OidcLoginTransaction(Base):
+    __tablename__ = "oidc_login_transaction"
+    __table_args__ = (
+        CheckConstraint(
+            "octet_length(state_digest) = 32", name="ck_oidc_transaction_state_digest_length"
+        ),
+        CheckConstraint(
+            "octet_length(browser_binding_digest) = 32",
+            name="ck_oidc_transaction_binding_digest_length",
+        ),
+        Index("ix_oidc_login_transaction_expires_at", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    state_digest: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False, unique=True)
+    browser_binding_digest: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False)
+    encrypted_session_data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    return_path: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AuthRateLimitWindow(Base):
+    __tablename__ = "auth_rate_limit_window"
+    __table_args__ = (
+        CheckConstraint("octet_length(key_digest) = 32", name="ck_auth_rate_limit_key_length"),
+        CheckConstraint("request_count > 0", name="ck_auth_rate_limit_positive_count"),
+        Index("ix_auth_rate_limit_window_expires_at", "expires_at"),
+    )
+
+    key_digest: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    request_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

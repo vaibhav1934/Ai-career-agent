@@ -24,6 +24,10 @@ The owner approved ADR-11 identity decisions for M02-F01 only. F01 may add the l
 
 Core estimate: 22–34 engineering person-days. F01 architecture is approved, but this estimate remains a planning range and is not a schedule commitment. Excludes production provider operations, paid services, production deployment, real email delivery, data export/deletion, evidence-file storage, legal/privacy review, and production availability/backup work pending separate approval. F02/F03 remain blocked on their own approval gates and unresolved product/privacy decisions.
 
+### M02-F01 delivery status
+
+F01 implementation is on `feature/m02-f01` from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. Local backend tests, isolated migrations, generated contracts, frontend validation and dependency audits have run; the acceptance matrix records Partial/Pending items. Hosted CI, independent review and owner closure approval remain pending. F02 must not start until those gates and its separate scope approval are complete.
+
 ## M01-F01 subtask
 Repository Foundation and Toolchain Configuration:
 - Initialize local Git repository and baseline commit.
