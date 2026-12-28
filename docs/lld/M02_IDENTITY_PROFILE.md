@@ -50,7 +50,7 @@ Pin local Keycloak to `quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d
 
 ### Registration / first authenticated access
 
-Registration is performed by Keycloak, with self-registration and email verification enabled. Login and registration use OIDC Authorization Code + PKCE (`S256`) through the provider boundary. The callback validates one-time state, browser binding, nonce, PKCE, issuer, audience, signature, and time claims before resolving/provisioning an `app_user` keyed by `(issuer, subject)`. Unverified identities receive only the restricted authentication state needed to display the verification-required outcome; full application access requires a verified email. Never use email as the stable key or automatically merge accounts.
+Registration is performed by Keycloak, with self-registration and email verification enabled. The registration entry point uses the standard OIDC `prompt=create` parameter when advertised in provider metadata (supported by the pinned Keycloak line); otherwise it enters the normal OIDC login flow, where provider self-registration remains available. It must not bypass state, browser binding, nonce, PKCE, or the callback. Login and registration use OIDC Authorization Code + PKCE (`S256`) through the provider boundary. The callback validates one-time state, browser binding, nonce, PKCE, issuer, audience, signature, and time claims before resolving/provisioning an `app_user` keyed by `(issuer, subject)`. Unverified identities receive only the restricted authentication state needed to display the verification-required outcome; full application access requires a verified email. Never use email as the stable key or automatically merge accounts.
 
 ```mermaid
 sequenceDiagram
