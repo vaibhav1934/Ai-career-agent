@@ -8,6 +8,8 @@
 | ADR-05 | Exact-version approval | Prevent unapproved sends | Edit/revoke/race tests |
 | ADR-06 | Defer queues/RAG until needed | Reduce initial complexity | Revisit at feature design |
 | ADR-07 | Identity/hosting/data retention | Undecided | Owner approval before affected feature |
+| ADR-11 | Proposed OIDC identity boundary and server-side application sessions | Keep provider credentials outside the career-agent domain and preserve provider portability; compare in-app auth, self-hosted and managed IdPs | Owner decision required before M02 implementation; see [ADR-11](./ADR-11-IDENTITY.md) |
+
 Record context, alternatives, consequences, status and approval for each ADR.
 
 ## ADR-10 — M01-F03 database and health foundation
@@ -47,3 +49,9 @@ Status: approved for M01-F02.
 - Keep F02 application scaffolds minimal. F03 adds service health endpoints, database session wiring and migrations.
 
 The pin was checked against the official Docker Hub tag metadata and Docker's manifest index. Compose health is not a substitute for application readiness; no backend health claim is made in F02.
+
+## ADR-11 — M02 identity, sessions, and candidate ownership
+
+Status: proposed; not owner-approved and not authorization to implement.
+
+The proposal recommends an OIDC Authorization Code flow with PKCE behind a replaceable provider adapter, local `(issuer, subject)` identity mapping, and opaque server-side application sessions. Keycloak is evaluated as a no-license-cost self-host candidate, not selected for production. The application must enforce local user ownership independently of identity-provider authentication. Provider, session limits, registration/recovery, profile fields, evidence storage, retention, region, and budget remain open. See [ADR-11](./ADR-11-IDENTITY.md) for alternatives, cost snapshots, security consequences, and owner decisions.

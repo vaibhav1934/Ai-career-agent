@@ -2,14 +2,27 @@
 | Epic | Depends on | Acceptance |
 |---|---|---|
 | M01 foundation | none | See M01 LLD |
-| M02 identity/profile | M01, identity ADR | Owner isolation; evidence-backed facts |
+| M02 identity/profile | M01, owner approval of ADR-11 and M02 LLD | Owner-scoped accounts and profile facts; see proposed features below |
 | M03 collection/normalization | M01, source permission | One source, provenance, idempotent dedup |
 | M04 eligibility/matching/gaps | M02,M03 | Explained match, unknown eligibility, gap categories |
 | M05 resume/approval | M04 | No unsupported claims, autosave, edit revokes approval |
 | M06 handoff/tracking | M05 | Official link, manual outcome, no false submitted state |
 | M07 desktop prototype | M01, OS decision | Mock form, isolated session, manual MFA, recovery |
 | M08 later features | MVP review | Separate approved LLDs for RAG/email/learning/interview/analytics/admin |
-Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No dates estimated until capacity and feasibility known.
+Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No calendar dates are committed. The M02 person-day ranges below are planning estimates, not schedule or approval.
+
+## M02 identity/profile — planning proposal only
+
+Status: architecture and product approval required. No application implementation, provider selection, dependency, migration, paid service, or deployment is authorized. Requirements remain pending in the product traceability matrix. See `docs/lld/M02_IDENTITY_PROFILE.md` and proposed [ADR-11](../docs/architecture_decisions/ADR-11-IDENTITY.md).
+
+| Feature | Objective and dependencies | Proposed scope and acceptance gate | Estimate |
+|---|---|---|---|
+| M02-F01 — Identity and sessions | Authenticate and map identities; depends on M01 plus owner-approved OIDC/provider and session decisions. | OIDC callback validation, immutable `(issuer, subject)` mapping, local app session, login/logout/current-user behavior. Positive and invalid/replayed protocol, expiry, revocation, provider outage, and cookie/token handling tests pass. | 8–12 engineering days |
+| M02-F02 — Authorization and isolation | Enforce user ownership; depends on F01 and approved ownership constraints. | Principal derived only from validated session; owner-scoped repositories and database integrity constraints. Two-user direct/nested-ID read/write/delete and cross-owner-link negative tests pass. | 4–6 engineering days |
+| M02-F03 — Candidate profile and facts | Manage approved profile facts and evidence references; depends on F01/F02 and approved profile/evidence/retention policy. | Owner-only profile/fact/evidence-reference CRUD with provenance and explicit verification state; no evidence file upload until its storage/security policy is approved. Typed OpenAPI and generated-client checks pass. | 7–11 engineering days |
+| M02-F04 — Security, integration, and handover | Release gate; depends on F01–F03. | Identity/security and two-user regression suites, isolated migrations, fresh-clone/Compose checks, dependency/secret scans, complete traceability and handover. Independent review and owner approval remain required for closure. | 3–5 engineering days |
+
+Core estimate: 22–34 engineering person-days. Excludes provider operations, paid services, production deployment, email delivery, account recovery/verification UX, data export/deletion, evidence-file storage, legal/privacy review, and production availability/backup work pending owner decisions. No M02 feature is implementation-ready until ADR-11 and the explicit open decisions in the LLD are resolved.
 
 ## M01-F01 subtask
 Repository Foundation and Toolchain Configuration:

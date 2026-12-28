@@ -1,5 +1,5 @@
 # Requirements traceability
-Product requirement tests below remain pending; executed M01 foundation tests are recorded separately.
+Product requirement tests below remain pending; executed M01 foundation tests are recorded separately. M02 planning acceptance is also pending implementation and owner architecture approval.
 | Requirement | Epic | Test ID | Acceptance | Code/evidence | Status |
 |---|---|---|---|---|---|
 | R01 | M02 | TC-R01-01 | two-user isolation; no candidate charge | TBD | Pending |
@@ -125,6 +125,30 @@ F06 began from verified main baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`
 ### M01-F06 owner approval record
 
 On 28 December 2026 the owner approved F06 closure, stating that independent repository review, handover review and successful hosted CI support approval. The approved F06 head is `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015) passed all jobs. This trace records the owner's statement; it does not claim this task performed an independent review. F06 was merged as `22c48ec4d60e87a321c7986331f78b994b951199`, with successful post-merge [run 11](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247115686). The approved M01 merge baseline is `22c48ec4d60e87a321c7986331f78b994b951199`.
+
+## M02 planning acceptance — proposal, not implementation
+
+The M02 architecture proposal is based on the approved M01 baseline `22c48ec4d60e87a321c7986331f78b994b951199` and current main tip `080066e6a8aa8fbca3dc587547fa718b4d53ac27`. Every implementation criterion remains **Pending** until owner approval, implementation, and actual test execution. R01 remains pending in the product requirements matrix.
+
+| Acceptance ID | Parent requirement | Feature ID | Planned implementation location | Associated test/evidence | Current planning evidence | Status | Open limitation/decision |
+|---|---|---|---|---|---|---|
+| TC-M02-F01-01 | R01, R14 | M02-F01 | Proposed identity adapter, `app_user`, `external_identity`, and auth routes in `docs/lld/M02_IDENTITY_PROFILE.md` | OIDC success, stable issuer+subject mapping, repeated login | ADR-11 and M02 LLD drafted; no code or provider chosen | Pending | Approve OIDC and provider; registration policy open |
+| TC-M02-F01-02 | R01, R14 | M02-F01 | Proposed OIDC callback validation | Invalid/replayed state, nonce, PKCE, issuer, audience, signature, expiry, redirect, algorithm | Negative scenarios specified in LLD | Pending | Must execute against isolated synthetic provider |
+| TC-M02-F01-03 | R01, R14 | M02-F01 | Proposed opaque server-side app session | Cookie attributes, token non-disclosure, digest at rest, rotation | Session controls specified; defaults remain proposed | Pending | Approve topology and lifetime/renewal policy |
+| TC-M02-F01-04 | R01, R14 | M02-F01 | Proposed session/account lifecycle | Expiry, revocation, logout, disabled account, provider outage | Lifecycle/error behavior specified in LLD | Pending | Recovery, MFA, and provider logout policy open |
+| TC-M02-F02-01 | R01, R14 | M02-F02 | Proposed owner-scoped profile/fact/evidence repositories | Two-user direct and nested-ID read/write/delete/link negative tests | Owner-boundary design and test cases specified | Pending | No implementation or runtime evidence |
+| TC-M02-F02-02 | R01, R14 | M02-F02 | Proposed FastAPI auth/CSRF/CORS boundary | Unauthenticated/expired/revoked/CSRF-invalid and Origin checks | Security test cases specified | Pending | Approve callback and deployment origin topology |
+| TC-M02-F02-03 | R01, R14 | M02-F02 | Proposed composite ownership foreign keys | Duplicate identity and cross-owner relationship database tests | Constraints specified in LLD; no migration created | Pending | Isolated migration tests required after approval |
+| TC-M02-F03-01 | R01, R14 | M02-F03 | Proposed profile/fact services and schemas | Approved-field CRUD and provenance preservation | API/schema proposal in LLD | Pending | Profile vocabulary not approved |
+| TC-M02-F03-02 | R01, R14 | M02-F03 | Proposed fact verification state | Unconfirmed/insufficient evidence never presented as confirmed | Requirement and negative tests specified | Pending | Evidence and confirmation policy not approved |
+| TC-M02-F03-03 | R01, R14 | M02-F03 | Proposed evidence metadata/reference model | Type/size/retention and foreign-owner access checks | File-upload deferred; test gates specified | Pending | Evidence storage and retention decisions open |
+| TC-M02-F04-01 | R01, R14 | M02-F04 | Existing FastAPI/OpenAPI and generated client pipeline | `pnpm api:check`; stale-output negative control | Existing M01 contract mechanism identified for reuse | Pending | Run after API implementation |
+| TC-M02-F04-02 | R01, R14 | M02-F04 | Explicit Alembic migration workflow | Isolated `upgrade head` twice and documented rollback | M01 migration convention identified; no migration created | Pending | Run after schema approval |
+| TC-M02-F04-03 | R01, R14 | M02-F04 | Compose/clean-clone setup | Synthetic credentials, isolated database, preserve existing volume | M01 isolation/security constraints incorporated | Pending | New IdP container not selected or started |
+| TC-M02-F04-04 | R01, R14 | M02-F04 | CI and handover | Backend/frontend, security, hosted CI, complete evidence | Existing M01 CI/checks identified for reuse | Pending | No M02 implementation or M02 branch CI yet |
+| TC-M02-F04-05 | R01 | M02-F04 | Billing surface/configuration review | Confirm no candidate charges, payment collection, or unapproved paid identity service | Existing owner-funded product constraint and provider cost gate documented | Pending | Verify actual implementation and service configuration after approval |
+
+Planning document review: `ADR-11-IDENTITY.md`, `M02_IDENTITY_PROFILE.md`, backlog and this traceability section exist on `feature/m02-planning`. This planning review does not satisfy M02 feature acceptance or independent review.
 
 ## F02-LOW-01 container hardening verification
 | Test ID | Acceptance | Evidence | Status |

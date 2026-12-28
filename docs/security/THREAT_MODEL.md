@@ -11,6 +11,10 @@ Assets: profile, resume, tokens, approvals, job provenance. Boundaries: web/API,
 | Unauthorized scraping | Source permission registry, manual fallback | Adapter approval gate |
 Privacy retention/deletion/export, hosting region and incident policy pending; do not use real user data until reviewed.
 
+## M02 identity/profile planning controls
+
+The proposed identity-specific flows and tests are in `docs/lld/M02_IDENTITY_PROFILE.md`; they are not yet approved or implemented. The planning baseline requires OIDC callback validation, opaque server-side sessions, CSRF/Origin checks for state-changing requests, server-side owner scoping on every resource operation, composite ownership constraints, and redaction of tokens, codes, cookies, and evidence. Provider choice, MFA, registration/recovery, profile vocabulary, evidence storage, account deletion/export, retention, and data region remain explicit owner decisions. Do not treat successful identity-provider authentication as authorization to access another user's application data.
+
 ## F02 local container controls
 - Keep the PostgreSQL credential in ignored, project-local `.env`; commit only the replace-me `.env.example`.
 - Publish web/backend ports only on `127.0.0.1`; publish no PostgreSQL port.

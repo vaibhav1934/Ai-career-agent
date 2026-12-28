@@ -91,8 +91,8 @@ Status: closed with owner approval. Approved F06 head `3f497ff7a0644b863445e6a1e
 - Current `pnpm api:check` passed; stale OpenAPI and TypeScript negative controls each exited 1. `uv audit` found no known vulnerability/adverse status in 42 packages and `pnpm audit` found none.
 - Source review found no confirmed application-code defect. It found README migration instructions that could use the `.env.example` password against a database initialized from `.env`; README now reuses the active Compose environment and documents locked fresh-checkout installs.
 - No application source or generated API output was changed. The clean clone was removed after validation; no temporary F06 test artifacts remain in the repository worktree.
-- The complete F01-F06 acceptance matrix is in `docs/handover/REQUIREMENTS_TRACEABILITY.md`. Product requirements R01-R13 remain pending. Existing DNS/OS scheduling, Psycopg private-hook, Node action-runtime, branch-protection and secret-scan limitations remain documented.
-- The F06 report and evidence-update commits were verified on the remote branch, and hosted runs 7-9 passed. The owner has approved F06 closure; merge and post-merge CI are pending. No M02 implementation has started.
+- The complete F01-F06 acceptance matrix is in `docs/handover/REQUIREMENTS_TRACEABILITY.md`. Product requirements R01-R14 remain pending. Existing DNS/OS scheduling, Psycopg private-hook, Node action-runtime, branch-protection and secret-scan limitations remain documented.
+- The F06 report and evidence-update commits were verified on the remote branch, hosted runs 7-9 passed, the owner approved F06 closure, and F06 was merged as `22c48ec4d60e87a321c7986331f78b994b951199`. Post-merge run 11 passed. This supersedes the earlier branch-stage note that merge and CI were pending. No M02 implementation has started.
 
 ## M01-F06 owner approval
 
@@ -109,3 +109,14 @@ Historical status at the corrective-review stage: commit `e0bc294` was pending f
 - At the time of that historical report, F03 owner approval had not yet been granted.
 - Final pool-validation weakness confirmed and corrected: the prior test used a separate SQLite QueuePool engine; it was replaced with a Docker test holding all five connections in the application's `main.engine`.
 - Same-engine pool cycles passed twice: 503 elapsed 3016.9 ms and 3006.1 ms; live remained 200; pool checked-out count returned 0; ready recovered 200.
+
+## M02 identity/profile planning
+
+Status: architecture proposal prepared for owner review; no M02 application work is approved or started.
+
+- Planning branch: `feature/m02-planning`, created from verified `main` tip `080066e6a8aa8fbca3dc587547fa718b4d53ac27`. The approved M01 merge baseline remains `22c48ec4d60e87a321c7986331f78b994b951199`.
+- Final M01 closure-doc commit `080066e6a8aa8fbca3dc587547fa718b4d53ac27` was synchronized to `origin/main`; GitHub Actions [run 12](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247477791) completed successfully.
+- Drafted proposed ADR-11, detailed M02 LLD/diagrams/API/schema/security/test plan, feature roadmap, estimates, and M02 planning traceability. Requirements R01-R14 remain product-pending; M02 acceptance IDs are pending implementation and execution.
+- Recommendation for owner decision: standards-based OIDC Authorization Code + PKCE, replaceable provider boundary, local issuer/subject mapping, and opaque server-side app sessions. Keycloak is evaluated as a no-license-cost self-host candidate, not selected for production.
+- Official Keycloak license/database, OIDC/RFC, Auth0, Clerk, Cognito, and OAuth security sources were consulted. Pricing snapshots are dated and explicitly non-binding; provider, budget, registration, recovery, session limits, profile vocabulary, evidence storage, retention, region, and availability decisions remain open.
+- No dependencies, migrations, provider resources, paid services, runtime behavior, or application code were added. Planning acceptance is not feature acceptance and does not imply owner approval.

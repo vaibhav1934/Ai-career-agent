@@ -26,3 +26,7 @@
 - F06 closure: Windows and Docker backend suites each passed 50 tests; frontend build/typecheck/readiness cases, isolated Compose startup, migrations, outage/recovery, API drift controls and dependency audits passed. Hosted runs 7-10 passed all CI jobs on F06 report/evidence/approval commits; post-merge run 11 also passed. Owner-approved F06 head `3f497ff7a0644b863445e6a1e8f39ca95eb70a95` was merged as approved M01 baseline `22c48ec4d60e87a321c7986331f78b994b951199`. The clean clone was removed. This verification does not resolve the custom NSS, OS scheduling/CPU saturation, Psycopg private-hook, production deployment, Node.js action-runtime, branch-protection or non-verifying secret-scan limitations listed above.
 - The review-bundle generator remains a separate approved task and is not part of F01.
 - Global Python 3.14.7 remains untouched.
+
+## M02 planning gates
+
+M02 is planning-only. Identity provider and session policy, registration/recovery/MFA, profile fields, evidence storage, account deletion/export/retention, hosting region, budget, and production availability/backup obligations remain undecided. The proposed OIDC design and alternatives in ADR-11 do not resolve these decisions or authorize real-user data handling; all M02 acceptance criteria remain pending.
