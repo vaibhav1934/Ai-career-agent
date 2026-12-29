@@ -1,6 +1,6 @@
 # Codebase Map
 
-F01 established repository/toolchain metadata. F02 added container configuration and minimal backend/web startup scaffolds. F03 adds database settings, one shared engine, readiness and an explicit empty migration baseline. F04 adds FastAPI-generated OpenAPI and a generated typed TypeScript client used by the Next.js app. F05 adds locked CI/security validation under `.github/workflows/ci.yml`. F06 is the final verification/handover record; it adds no application runtime component.
+F01 established repository/toolchain metadata. F02 added container configuration and minimal backend/web startup scaffolds. F03 adds database settings, one shared engine, readiness and an explicit migration baseline. F04 adds FastAPI-generated OpenAPI and a generated typed TypeScript client used by the Next.js app. F05 adds locked CI/security validation under `.github/workflows/ci.yml`. F06 is the foundation verification/handover record. M02-F01 adds Keycloak OIDC identity, PostgreSQL-backed opaque sessions, local email testing and the minimal auth shell.
 
 Key additions:
 - `.venv/` project virtual environment
@@ -8,8 +8,11 @@ Key additions:
 - `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`
 - `compose.yaml`, `.dockerignore`, `.env.example`
 - `apps/backend/Dockerfile`, `apps/backend/src/main.py`
-- `apps/backend/src/core/`, `apps/backend/migrations/`, `apps/backend/tests/` (`core/_resolver_child.py` is the standard-library-only readiness DNS child)
+- `apps/backend/src/core/`, `apps/backend/src/identity/`, `apps/backend/migrations/`, `apps/backend/tests/` (`core/_resolver_child.py` is the standard-library-only readiness DNS child)
+- `apps/backend/migrations/versions/bc68508495e5_m02_f01_identity_sessions.py` and `apps/backend/src/core/models.py` (F01 identity, session, OIDC transaction and rate-limit schema)
 - `apps/web/Dockerfile`, `apps/web/app/`, `apps/web/package.json`
+- `config/keycloak/` and `scripts/provision_keycloak_db.sql` (pinned local Keycloak image, realm/client import and separate DB role)
+- Compose `keycloak` and `mailpit` services; provider/email ports bind to loopback
 - `packages/contracts/openapi.json` (generated from `apps/backend/src/main.py`)
 - `packages/api-client/` (generated types and typed fetch client)
 - `.gitignore`
@@ -23,4 +26,4 @@ Key additions:
 - `docs/handover/M01_FINAL_HANDOVER.md` (F06 final report; created by F06)
 - `docs/handover/` (test evidence, known issues and implementation context)
 
-M02-F01 identity architecture is owner-approved for implementation only; production identity/provider/privacy decisions and later M02 feature scopes remain open. The finalized ADR, LLD, backlog and acceptance traceability are planning artifacts until their merge and implementation evidence are recorded. The M01 baseline still contains no M02 runtime component, migration, or dependency at this document revision.
+M02-F01 is implemented on `feature/m02-f01`; Authlib is the OIDC client and `cryptography` provides the authenticated encryption primitive used for short-lived OIDC transaction state. The locked `cryptography` version is 50.0.2. The F01 migration adds identity/session tables only. No profile CRUD, profile/evidence tables, AI provider, paid service or cloud deployment is included. Local and hosted acceptance results and remaining gaps are in `planning/TRACEABILITY.md`; hosted run 52263746062 passed all CI jobs, while independent review and owner approval remain separate gates.

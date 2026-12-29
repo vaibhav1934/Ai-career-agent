@@ -13,7 +13,9 @@ from core.database import (
     session_factory,
 )
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from identity.routes import IdentityRoutes
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -22,6 +24,16 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 engine = create_database_engine(settings)
 sessions = session_factory(engine)
+logging.getLogger("authlib").setLevel(logging.WARNING)
+
+
+class AuthAccessLogFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return "/api/v1/auth/oidc" not in record.getMessage()
+
+
+logging.getLogger("uvicorn.access").addFilter(AuthAccessLogFilter())
+identity_routes = IdentityRoutes(settings, sessions)
 
 
 class HealthOkResponse(BaseModel):
@@ -83,6 +95,15 @@ app = FastAPI(
     redoc_url=None,
     lifespan=lifespan,
 )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[str(settings.web_origin).rstrip("/")],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["content-type", "x-csrf-token"],
+)
+app.state.identity_routes = identity_routes
+app.include_router(identity_routes.router, prefix="/api/v1/auth")
 
 
 @app.get("/health/live", response_model=HealthOkResponse)

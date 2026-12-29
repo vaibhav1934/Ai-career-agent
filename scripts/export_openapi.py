@@ -14,6 +14,8 @@ SYNTHETIC_SETTINGS = {
     "DATABASE_NAME": "openapi",
     "DATABASE_USER": "openapi",
     "DATABASE_PASSWORD": "synthetic-openapi-only",
+    "OIDC_TRANSACTION_ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "AUTH_RATE_LIMIT_HMAC_KEY": "synthetic-openapi-only-rate-limit-key",
 }
 
 

@@ -1,9 +1,11 @@
 # M02 — Identity and Candidate Profile Low-Level Design
 
-**Status:** Identity architecture owner-approved for M02-F01; remaining product/profile scope is not approved by this status
-**Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`
+**Status:** M02-F01 implementation delivered on `feature/m02-f01`; independent review and owner closure approval remain pending
+**Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`, with approved M02 planning baseline `79ed1cb2b52fad5c1394a349aa51288cabba1f7b`
 **Decision reference:** [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md)
 **Scope boundary:** Owner approval authorizes M02-F01 only. It does not authorize M02-F02 or later, production deployment, paid services, profile CRUD, or changes to M01 behavior.
+
+Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). Local backend, migration, contract, frontend, and dependency checks have run; criteria without complete evidence remain Partial or Pending. This status is not an independent review or owner approval.
 
 ## 1. Requirements and scope
 
@@ -213,8 +215,8 @@ F01 implements only the identity/session endpoints below. FastAPI/Pydantic defin
 
 | Endpoint | Authentication | Purpose / responses |
 |---|---|---|
-| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Initiate provider redirect; bind a one-use transaction to the browser and validate the safe return path. `302`, `400`, `429`, `503`. |
-| `GET /api/v1/auth/oidc/callback` | OIDC callback + transaction cookie | Atomically consume browser-bound state, validate the OIDC response, resolve/provision identity and set the application session. `302`; generic `400`, `429`, `503`. Never echo provider errors or tokens. |
+| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Initiate provider redirect; bind a one-use transaction to the browser and validate the safe return path. `302` to provider or fixed browser-error redirect. |
+| `GET /api/v1/auth/oidc/callback` | OIDC callback + transaction cookie | Atomically consume browser-bound state, validate the OIDC response, resolve/provision identity and set the application session. `302` to application or fixed browser-error redirect. Never echo provider errors or tokens. |
 | `GET /api/v1/auth/me` | Session | Return local user ID, mutable email, email-verification state, and account status only. `200`, `401`, `503`. |
 | `GET /api/v1/auth/csrf` | Session | Return a session-bound synchronizer CSRF token for unsafe requests. `200`, `401`, `503`. |
 | `POST /api/v1/auth/logout` | Session + CSRF + exact Origin | Revoke current session and expire cookie. `204`, `401`, `403`, `503`. |
@@ -230,6 +232,8 @@ F01 implements only the identity/session endpoints below. FastAPI/Pydantic defin
 | `DELETE /api/v1/profile/evidence/{evidence_id}` | Session + CSRF | Remove owned reference according to retention rules. `204`, `404`, `401`. |
 
 Registration and password recovery are provider-controlled; the application exposes neither password nor account-recovery endpoints. The registration query option only starts Keycloak's configured self-registration flow. Candidate-profile API rows below are future proposals and are not implemented in F01.
+
+For browser navigation errors, the fixed redirect targets the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. Rate-limited redirects retain `Retry-After`. The homepage maps these codes to fixed messages and a retry action; unknown values are ignored.
 
 ### Error and HTTP behavior
 

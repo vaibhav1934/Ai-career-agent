@@ -26,22 +26,24 @@ jobs:
       postgres:
         image: docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
-          POSTGRES_DB: f05_ci
+          POSTGRES_DB: f05_ci_pytest
           POSTGRES_USER: f05_ci
           POSTGRES_PASSWORD: synthetic-f05-ci-only
         ports:
           - "127.0.0.1:5432:5432"
         options: >-
-          --health-cmd "pg_isready --username=f05_ci --dbname=f05_ci"
+          --health-cmd "pg_isready --username=f05_ci --dbname=f05_ci_pytest"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
       DATABASE_HOST: 127.0.0.1
       DATABASE_PORT: "5432"
-      DATABASE_NAME: f05_ci
+      DATABASE_NAME: f05_ci_pytest
       DATABASE_USER: f05_ci
       DATABASE_PASSWORD: synthetic-f05-ci-only
+      OIDC_TRANSACTION_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      AUTH_RATE_LIMIT_HMAC_KEY: synthetic-f05-ci-only-rate-limit-key
     steps:
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -67,6 +69,7 @@ jobs:
       - name: Validate isolated migration lifecycle
         working-directory: apps/backend
         run: |
+          uv run --project ../.. --locked python tests/db_safety.py
           uv run --project ../.. --locked alembic -c alembic.ini upgrade head
           uv run --project ../.. --locked alembic -c alembic.ini upgrade head
           uv run --project ../.. --locked alembic -c alembic.ini downgrade base

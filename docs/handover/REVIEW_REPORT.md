@@ -346,3 +346,43 @@ Fresh-clone, Windows/Docker, frontend, migration, contract, audit and hosted CI 
 ### M01-F06 owner approval
 
 On 28 December 2026 the owner approved F06 closure, reporting independent repository review, handover review and successful hosted CI. Approved feature head: `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015) passed all jobs on that commit. This records the owner's review statement, not an independent review conducted by this task. F06 was merged as `22c48ec4d60e87a321c7986331f78b994b951199`; post-merge [run 11](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247115686) passed. This merge commit is the approved M01 baseline.
+
+## M02-F01 implementation handoff — not an independent review
+
+F01 is implemented on `feature/m02-f01` from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. This section records implementation evidence and outstanding acceptance coverage only; it is not an independent review, security certification, owner approval, or closure verdict.
+
+### Confirmed implementation and local validation
+
+- Added Authlib OIDC Authorization Code + PKCE, local Keycloak 26.8.4 and Mailpit 1.35.1, verified-email registration, issuer+subject identity mapping, PostgreSQL opaque sessions, CSRF/logout, rate limiting, OpenAPI/client updates and a minimal auth UI.
+- Added Alembic revision `bc68508495e5` for five identity/session/security tables; no profile/business schema or automatic migration-on-startup.
+- Upgraded direct `cryptography` constraint to `>=50,<51` (locked 50.0.2) after the prior locked version reported seven advisories. Repeat `uv audit` found no known vulnerabilities.
+- Backend suite: 68 passed; Ruff, formatting, Mypy, lock check, migration upgrade-twice/downgrade, API generation/drift, frontend typecheck/build/readiness and pnpm audit passed. See TEST_REPORT for commands/results and evidence boundaries.
+- Real local synthetic browser/provider registration, Mailpit verification, login, `/me`, logout and old-session rejection were observed. Compose runtime inspection confirmed local-only published ports, hardened container settings, isolated Keycloak database and a separate test volume; the existing development volume was not removed.
+- Initial hosted run 52263001458 passed backend/frontend jobs but the secret scanner flagged the credential-free Keycloak JDBC URL. Compose now uses the pinned provider's supported split DB settings; the isolated Keycloak service restarted successfully and discovery returned HTTP 200. Corrected hosted [run 52263746062](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52263746062) passed all three jobs, including 68 backend tests and dependency/secret scans.
+
+### Outstanding review items
+
+- **Medium — protocol acceptance coverage:** tests cover browser-bound/single-use transactions, generic invalid-state rejection, invalid issuer and malformed required identity claims, but the complete negative matrix for audience, signature, time claims and signing algorithms has not been run.
+- **Medium — outage and recovery evidence:** PostgreSQL outage/recovery is recorded; explicit callback-time Keycloak outage/failure and recovery are not fully verified. A cached-metadata start request redirected while Keycloak was stopped, so it is not evidence of provider failure handling.
+- **Medium — acceptance completeness:** full unverified-user authorization behavior, exhaustive UI interaction/session-expiry states and clean-clone reproduction remain open or partial in TRACEABILITY. Hosted CI and dependency/secret scans passed in run 52263746062; this does not replace independent review.
+- **Low — Keycloak registration UI:** the pinned provider's registration page emitted an `addEventListener` null browser-console error and displayed no password field during the successful synthetic registration/verification flow. Password setup used Keycloak's provider-managed recovery flow; the console error remains unexplained.
+
+No confirmed exploitable vulnerability is asserted by this implementation handoff. The prior Python dependency advisory finding was corrected before the final local suite. Independent review and owner closure approval remain required before any later M02 feature starts.
+
+## M02-F01 bounded hardening handoff — implementation evidence only
+
+The authorized hardening pass added focused callback-validation, session-boundary, verified-principal and provider-outage tests and updated generated contracts. The full backend suite now reports **91 passed, 3 opt-in provider tests skipped**; the three real-Keycloak outage/recovery tests were separately executed with the local provider stopped/restarted. Ruff, formatting, Mypy, API generation/drift, frontend typecheck/build/readiness, Python and pnpm audits passed. Detailed commands and measurements are in TEST_REPORT; criterion status is in TRACEABILITY.
+
+Key evidence completed:
+
+- Synthetic locally generated RSA tokens exercised Authlib callback validation for the requested issuer/audience, key/signature, time, nonce, algorithm, PKCE, redirect URI and replay failures. The tests use generated keys, not real Keycloak-signed tokens.
+- A real stopped local Keycloak produced generic callback HTTP 503; the warmed-metadata start still returned a provider redirect (expected; it performs no token exchange or session creation). Token-exchange and JWKS stopped-provider tests completed in 37.9 ms and 18.4 ms; restart recovery was observed.
+- The unverified-principal guard was exercised on a test-only route; session exact-boundary, renewal/cap and rotation tests passed. Rate-limit boundary tests and a live synthetic Keycloak five-failure lockout test passed.
+- Captured logs over real synthetic login/failure/logout showed no tested credential/token/session secret leakage; browser local/session storage contained no tokens after login. A migration sentinel row survived the explicit F01 migration in the isolated test DB.
+- Keycloak 26.8.4's password-less email-first registration display is upstream template behavior. README now explains email verification followed by **Continue login process** and provider **Update password** as the supported initial-password route.
+
+Clean-clone README setup and stale-generated-output negative controls are now complete at `67d6c3974b9f80fc2e39a03229e76763f3a9e822`; the first clone attempt exposed a **Medium operational data-isolation risk**: Compose's fixed project name could reuse an existing database volume. README now documents a unique project name for isolated clones, and the retry verified a separate volume. No migration ran on the first attempt and the existing volume remains present. Hosted [run 23](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52333228614) passed all jobs on hardening commit `a055590c9527d17b8e22db755d8a52139ac27624`. Remaining evidence is exhaustive browser interaction for session expiration and all UI failure/unavailable states. No confirmed exploitable vulnerability was established by this bounded validation; the provider UI issue is a low-severity usability defect with a documented workaround. This section is not an independent review, security certification, F01 closure verdict, or owner approval. Do not start F02 until the independent review and explicit owner approval gates are satisfied.
+
+## M02-F01 review-finding fixes — implementation evidence only
+
+The three requested fixes update the isolated hardening harness, replace expected OIDC browser JSON failures with fixed-code redirects, and send the deleting session cookie on 401. The harness completed in its own Compose project; tests retained the no-user/no-session assertions. Production-browser checks observed all three fixed messages and a retry action. Detailed commands and limitations are in TEST_REPORT and KNOWN_ISSUES. This is not a new independent review or owner approval.

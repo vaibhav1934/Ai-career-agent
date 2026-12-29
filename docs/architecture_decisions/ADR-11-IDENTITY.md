@@ -1,7 +1,9 @@
 # ADR-11 — Identity, sessions, and candidate ownership
 
-**Status:** Owner-approved for M02-F01 implementation; production decisions remain open
+**Status:** Owner-approved for M02-F01 implementation; implementation is on `feature/m02-f01`; independent review and owner closure approval remain pending
 **Scope:** Identity architecture for M02. Approval authorizes only the M02-F01 implementation scope and does not approve production deployment, profile features, or M02 closure.
+
+Local implementation and test evidence is tracked in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). No production identity-provider, hosting, retention, backup, or privileged-role decision is made by this implementation.
 
 ## Context
 

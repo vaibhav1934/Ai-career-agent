@@ -2,7 +2,7 @@
 
 The repository contains the approved design baseline and staged foundation implementation. The Source of Truth governs product scope; other documents are subordinate. Never upload credentials or real candidate data.
 
-## Local development (M01-F02 through M01-F06)
+## Local development (M01 foundation and M02-F01)
 
 Requirements: Docker Desktop with Docker Compose, uv 0.12.3 with Python 3.13.15, and Node.js 24.19.0. pnpm 12.31.0 is invoked project-locally; do not install it globally.
 
@@ -14,18 +14,26 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile
 npm exec --yes --package=pnpm@12.31.0 -- pnpm check:f01
 ```
 
-1. Copy `.env.example` to `.env` and replace `POSTGRES_PASSWORD` with a local-only value. `.env` is ignored by Git.
-2. Start PostgreSQL, backend and web with `docker compose up --build -d`.
-3. Apply the empty baseline explicitly; application startup does not run migrations:
+1. Copy `.env.example` to `.env`. Replace every `replace-with-*` value with a unique, synthetic local value; `.env` is ignored by Git. Generate the OIDC transaction-encryption key and rate-limit HMAC key with the project interpreter:
+
+   ```powershell
+   uv run --locked python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+   Put the first value in `OIDC_TRANSACTION_ENCRYPTION_KEY` and the second in `AUTH_RATE_LIMIT_HMAC_KEY`. Never use production credentials or commit `.env`.
+2. Start PostgreSQL, backend, web, Keycloak and Mailpit with `docker compose up --build -d`.
+3. Apply the identity/session migration explicitly; application startup does not run migrations:
 
    ```powershell
    docker compose exec -T backend sh -c "cd /workspace/apps/backend && alembic -c alembic.ini upgrade head"
    ```
 
-4. Open the web app at `http://localhost:3000`. The backend listens at `http://localhost:8000`; database port 5432 is not published to the host.
-5. Stop containers with `docker compose down`. This preserves the named PostgreSQL data volume.
+4. Open the web app at `http://localhost:3000`. Keycloak is loopback-only at `http://localhost:8080`; Mailpit's local inbox is at `http://localhost:8025`. Backend listens at `http://localhost:8000`. PostgreSQL has no host-published port. Keycloak uses its own database and role on the PostgreSQL service; the existing application database and named volume are preserved.
+5. Registration, email verification, and password recovery are handled by local Keycloak and Mailpit. The app stores no passwords or OIDC tokens; it uses an opaque, HttpOnly server-side session cookie. With the pinned Keycloak 26.8.4 email-first registration flow, the registration page may omit the password field and log a browser-console `addEventListener` error; this is upstream template behavior, not a local realm override. Complete registration and verify the email from Mailpit, then return to Keycloak and choose **Continue login process** if the verification page says the page has expired. Set the initial password on the provider's `Update password` screen. Do not use password reset to initialize a newly registered account.
+6. Stop containers with `docker compose down`. This preserves the named PostgreSQL data volume; do not use `down -v` for normal shutdown. Compose has a fixed default project name (`ai-career-agent`), so a second checkout on the same machine would otherwise reuse that project's named database volume. For a clean-clone or parallel checkout, set a unique project name in the invoking PowerShell session before `docker compose up`, for example `$env:COMPOSE_PROJECT_NAME = "ai-career-agent-clean"`. This isolates its containers, networks and PostgreSQL volume; do not use the default project name for an isolated clone.
 
-F02 provides the service bootstraps. F03 adds health endpoints, database session wiring and explicit migrations. PostgreSQL data is local development data; never use production credentials.
+F01 adds local identity and session support only. Candidate-profile APIs/tables, production identity-provider selection, cloud deployment, and production privacy/retention policies remain out of scope. PostgreSQL data is local development data.
 
 ## Local database migrations (M01-F03)
 
@@ -41,7 +49,7 @@ Psycopg is constrained to `>=3.3.11,<3.4` because the readiness deadline overrid
 
 FastAPI remains the single source of truth. `pnpm api:generate` exports canonical OpenAPI JSON to `packages/contracts/openapi.json` using synthetic connection-free database settings, then generates `packages/api-client/src/generated.ts`. Do not edit either generated file by hand. The reusable `@ai-career-agent/api-client` package uses the generated `paths` types and `openapi-fetch`; the Next.js scaffold consumes it through the Compose-internal backend URL.
 
-The server-rendered homepage readiness request uses a two-second `AbortSignal.timeout`. It renders `ok` only for a valid HTTP 200 readiness payload; upstream errors, invalid payloads, network failures and timeout render the generic `unavailable` status. Local Next.js defaults to `http://127.0.0.1:8000`; Compose supplies `http://backend:8000`.
+The M01 homepage readiness widget was replaced by the F01 client-side authentication shell. The current production homepage smoke test checks that the page returns HTTP 200 and renders the auth shell; backend health probes remain available separately. Local Next.js defaults to `http://127.0.0.1:8000`; Compose supplies `http://backend:8000`.
 
 Run deterministic generation and the non-mutating stale-contract check through the pinned project pnpm:
 
@@ -87,7 +95,19 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:rea
 npm exec --yes --package=pnpm@12.31.0 -- pnpm audit --recursive --audit-level=low
 ```
 
-Backend pytest and Alembic migration checks require a separately isolated PostgreSQL database configured with `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` and `DATABASE_PASSWORD`; do not point them at the persistent development volume. From the repository root, set `$env:PYTHONPATH = "apps/backend/src"` before running `uv run --locked pytest apps/backend/tests -q`. Run Alembic commands from `apps/backend` with `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` (repeat upgrade to verify idempotence) and `... downgrade base`. The frontend package has no standalone lint script; CI runs its existing strict typecheck, readiness integration test and production build rather than introducing a new lint dependency.
+Backend pytest and Alembic migration checks require a separately isolated, disposable PostgreSQL database configured with `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` and `DATABASE_PASSWORD`; do not point them at the persistent development volume. Tests drop and recreate tables. Explicitly set `DATABASE_NAME` in the process environment to a name ending in `_pytest` (for example, `career_agent_pytest`); a value only in `.env` is not accepted. The suffix is a safety check, not isolation: use a disposable database and restricted credentials.
+
+From the repository root, set `$env:PYTHONPATH = "apps/backend/src"` and `$env:DATABASE_NAME = "career_agent_pytest"` (plus the other connection variables) before running `uv run --locked pytest apps/backend/tests -q`. For isolated migration checks, from `apps/backend` first run `uv run --project ../.. --locked python tests/db_safety.py`, then `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` (repeat upgrade to verify idempotence) and `... downgrade base`. The guard does not change ordinary Alembic commands, so always run it before test migrations. The frontend package has no standalone lint script; CI runs its existing strict typecheck, readiness integration test and production build rather than introducing a new lint dependency.
+
+## M02-F01 identity and sessions
+
+The app uses Authlib for OIDC Authorization Code + PKCE (`S256`) with local Keycloak. PostgreSQL stores the immutable `(issuer, subject)` mapping and opaque application sessions; only session and CSRF digests are persisted. Sessions have a 30-minute idle timeout and 12-hour absolute lifetime. `POST /api/v1/auth/logout` revokes the app session; it does not promise to end Keycloak SSO. The app exposes no profile CRUD or password/recovery endpoint.
+
+OIDC browser failures redirect to the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. The page displays a fixed message and sign-in retry; it never displays provider-supplied error text. Invalid or expired session cookies are cleared on the generic 401 response.
+
+The locked Python environment currently resolves Authlib 1.10.0 for OIDC, `cryptography` 50.0.2 for Fernet-encrypted transient OIDC transactions, and `httpx2` 2.18.2 for asynchronous provider HTTP. Their supported ranges are recorded in `pyproject.toml`; `uv.lock` is authoritative for exact versions.
+
+F01 is implemented on `feature/m02-f01` from M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. Local tests and handover evidence are recorded in [TEST_REPORT](docs/handover/TEST_REPORT.md) and [TRACEABILITY](planning/TRACEABILITY.md). The acceptance matrix retains partial/pending criteria; independent review, owner approval, hosted CI and production readiness are separate gates.
 
 ## M01 foundation handover
 
