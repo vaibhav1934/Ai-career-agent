@@ -1,7 +1,6 @@
 import asyncio
 import os
 import time
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
@@ -9,8 +8,7 @@ import httpx
 import httpx2
 import pytest
 from core.config import Settings, get_settings
-from core.database import create_database_engine, session_factory
-from core.models import AppSession, AppUser, Base
+from core.models import AppSession, AppUser
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from identity.routes import IdentityRoutes
@@ -21,17 +19,6 @@ from sqlalchemy import func, select
 
 _OUTAGE_TESTS_ENABLED = os.getenv("F01_KEYCLOAK_OUTAGE_TESTS") == "1"
 _RECOVERY_TESTS_ENABLED = os.getenv("F01_KEYCLOAK_RECOVERY_TESTS") == "1"
-
-
-@pytest.fixture
-def identity_store() -> Iterator[IdentityStore]:
-    settings = get_settings()
-    engine = create_database_engine(settings)
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    yield IdentityStore(settings, session_factory(engine))
-    Base.metadata.drop_all(engine)
-    engine.dispose()
 
 
 def _metadata(settings: Settings) -> dict[str, object]:

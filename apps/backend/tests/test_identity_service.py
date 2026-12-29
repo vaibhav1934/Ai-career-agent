@@ -1,6 +1,5 @@
 import asyncio
 import hashlib
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, tzinfo
 from types import SimpleNamespace, TracebackType
@@ -9,12 +8,10 @@ from typing import Annotated, Self
 import httpx
 import pytest
 from core.config import get_settings
-from core.database import create_database_engine, session_factory
 from core.models import (
     AppSession,
     AppUser,
     AuthRateLimitWindow,
-    Base,
     ExternalIdentity,
     OidcLoginTransaction,
 )
@@ -34,17 +31,6 @@ from identity.service import (
 )
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
-
-
-@pytest.fixture
-def identity_store() -> Iterator[IdentityStore]:
-    settings = get_settings()
-    engine = create_database_engine(settings)
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    yield IdentityStore(settings, session_factory(engine))
-    Base.metadata.drop_all(engine)
-    engine.dispose()
 
 
 def test_safe_return_path_rejects_external_and_control_targets() -> None:

@@ -2,7 +2,6 @@ import asyncio
 import base64
 import hashlib
 import json
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
@@ -10,8 +9,7 @@ import httpx
 import httpx2
 import pytest
 from core.config import get_settings
-from core.database import create_database_engine, session_factory
-from core.models import AppSession, AppUser, Base, OidcLoginTransaction
+from core.models import AppSession, AppUser, OidcLoginTransaction
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from identity.routes import IdentityRoutes
@@ -19,17 +17,6 @@ from identity.service import IdentityStore, digest
 from joserfc import jwt
 from joserfc.jwk import OctKey, RSAKey
 from sqlalchemy import func, select
-
-
-@pytest.fixture
-def identity_store() -> Iterator[IdentityStore]:
-    settings = get_settings()
-    engine = create_database_engine(settings)
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    yield IdentityStore(settings, session_factory(engine))
-    Base.metadata.drop_all(engine)
-    engine.dispose()
 
 
 class SyntheticProvider:
