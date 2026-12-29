@@ -69,7 +69,7 @@ def _resolve_in_child(names: list[str], port: int, deadline: float) -> list[list
         if key.upper() in _RESOLVER_ENVIRONMENT or key.upper().startswith(("LC_", "RESOLV_"))
     }
     try:
-        process = subprocess.Popen(
+        process = subprocess.Popen(  # noqa: S603 - fixed Python child; DNS inputs use stdin
             [sys.executable, "-I", str(_CHILD)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

@@ -1,5 +1,298 @@
 # Test Report
 
+## Previous lifecycle documentation correction
+
+The authoritative Quality E2E Lifecycle Milestone 1 acceptance matrix, superseded retry decision and scheduler assumptions are in [planning/TRACEABILITY.md](../../planning/TRACEABILITY.md#quality-e2e-lifecycle-milestone-1-acceptance). The previously authorized mock-only result was **88 passed, 0 failed, 0 skipped, 0 cancelled**. The documentation audit did not independently inspect the raw output; neither the audit nor this correction reran tests or independently verified the result. Owner approval remains pending.
+
+The previous documentation-only update changed [TRACEABILITY.md](../../planning/TRACEABILITY.md), [TEST_REPORT.md](./TEST_REPORT.md), [KNOWN_ISSUES.md](./KNOWN_ISSUES.md), [SOURCE_OF_TRUTH.md](../SOURCE_OF_TRUTH.md) and [M01_FOUNDATION.md](../lld/M01_FOUNDATION.md). This correction changes [TRACEABILITY.md](../../planning/TRACEABILITY.md), [TEST_REPORT.md](./TEST_REPORT.md) and [KNOWN_ISSUES.md](./KNOWN_ISSUES.md). Coordinator implementation, tests and guards were not edited. No tests, integration operations or Git commands were run; no diff or commit was generated. Scheduler behavior and external finality remain unverified as described in the acceptance record. Documentation readiness does not authorize harness activation, integration or Quality E2E Lifecycle Milestone 2.
+
+## Lifecycle coordinator: start invocation boundary remediation
+
+The independent review found that an injected getter could replace `Reflect.apply` and advance the clock after the final deadline check but before the start callback. Follow-up regression tests also reproduced the same boundary problem through a replaced array method and a replaced numeric validator after the clock read. The coordinator now uses module-captured invocation and number-validation intrinsics, checks the final lifecycle state without an overridable array method, and rejects directly proxied start callbacks before the final clock read. Rejected callbacks settle unknown; cleanup remains blocked by unresolved reporting.
+
+Four deterministic tests exercise these cases for both host and daemon operations. They restore any modified built-ins synchronously within the test process and do not perform external operations. An adapter, bound wrapper or proxy reached inside an adapter can still perform side effects or delay its target after invocation; an OS pause, dishonest clock, or intrinsics already compromised before module initialization are not controlled. External adapters must enforce their own safety and deadline checks immediately before their mutations.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | Historical implementation report: **88 passed**: 87 coordinator cases and one guard case; 0 failed, cancelled or skipped; 72.2094 ms. Before the fix, three new cases failed and the prior 84 passed; after the first changes, the added numeric-validator case failed with 87 passing. The raw output was not independently inspected in the documentation audit or correction. |
+
+No other validation command was run in this follow-up. Changed: `scripts/quality_e2e_coordinator.mjs`, `scripts/quality_e2e_coordinator.test.mjs`, this report, `docs/handover/KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. The coordinator files were already untracked and the documents already modified. No commit, staging or branch change was made.
+
+`CLEANUP_INCOMPLETE` remains terminal and non-retryable, without reconciliation. No started operation has independently established finality; cancellation does not prove termination. Mocks do not establish OS containment, timer delivery, daemon reconciliation or safe adapter behavior. The unconditional harness guard remains unchanged; no harness, Docker, Compose, Playwright, browser, database, volume, test-created subprocess, socket, listener or real signal operation was run. A subsequent mock-only review and acceptance assessment did not constitute Milestone 1 owner approval.
+
+## Lifecycle coordinator: deadline and timer-disposal review follow-up (historical)
+
+At this historical checkpoint the independent review identified two additional medium-severity findings and another review was pending. A later mock-only review and acceptance assessment did not establish real integration safety or owner approval:
+
+- After capturing a host or daemon start callback and its arguments, the coordinator reads the clock again and rechecks the deadline, lifecycle and cancellation before invoking it. At or after the deadline, the operation settles unknown and requests cancellation without invoking the start callback. This is not a hard real-time guarantee against scheduler pauses after the check or side effects inside injected getters or callbacks.
+- Timer disposers are required to complete synchronously. A throw or an object/function return, including a fulfilled, rejected or pending promise, marks disposal unverified and blocks subsequent cleanup validation and mutation for that coordinator. A failure detected after a mutation callback has been entered cannot undo it. The operation record exposes `timerDisposalUnverified`; rejection after terminalization is contained and reported separately without changing terminal evidence. A primitive return is not independent proof of timer removal or delivery. The coordinator does not wait indefinitely for an asynchronous disposer.
+
+The new deterministic tests cover host and daemon start getters at and beyond the deadline, reentrant shutdown during the final clock check, and rejected, resolved and pending disposer promises for both operation and cleanup-revalidation timers. Pending disposers are tested with late rejection and resolution; cleanup mutation and retries remain blocked, and terminal snapshots remain stable.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | **84 passed**: 83 coordinator cases and one guard case; 0 failed, cancelled or skipped; 270.5363 ms. Before the fixes, the initial two new tests failed and the previous 81 passed. |
+| `node --check scripts\quality_e2e_coordinator.mjs` | Exit 0; no output. |
+| `node --check scripts\quality_e2e_coordinator.test.mjs` | Exit 0; no output. |
+| `$env:GIT_OPTIONAL_LOCKS='0'; git -c core.fsmonitor=false diff --check` | Exit 0; no output. This does not cover the untracked coordinator files. |
+
+Changed in this follow-up: `scripts/quality_e2e_coordinator.mjs`, `scripts/quality_e2e_coordinator.test.mjs`, this report, `docs/handover/KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. The JavaScript files were already untracked and the documents already modified. Branch `feature/quality-tooling`, HEAD `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit, staging or branch change.
+
+`CLEANUP_INCOMPLETE` remains terminal and non-retryable, with no reconciliation verifier. Started operations still lack independently established finality; cancellation is not termination, and an external cleanup adapter must independently check ownership and cancellation before its own side effects. Mock results do not prove containment, daemon reconciliation, timer delivery or safe external behavior. The unconditional startup guard is unchanged; no harness, Docker, Compose, Playwright, browser, database, volume, test-created subprocess, socket, listener or real signal operation was run. Independent review was pending at that historical checkpoint; lifecycle Milestone 1 owner approval remains pending.
+
+## Lifecycle coordinator: terminal evidence and cancellation remediation (historical)
+
+At this historical checkpoint the preceding independent review had identified four outstanding coordinator findings, and another review of the isolated remediation was pending:
+
+- Deadline callbacks settle started-operation promises as unknown, dispose their timer once, contain synchronous and rejected disposer failures, and record a failed cancellation request. The failure path latches timeout and requests cancellation of other outstanding work without changing a committed outcome.
+- Before incomplete cleanup is committed, potentially live started host and daemon operations receive idempotent cancellation requests. Further cancellation requests after either terminal state do not reopen cleanup, change the committed reason or exit code, or establish termination. Never-started registered operations are retired before cleanup validation; this does not verify ownership of any resource.
+- Cleanup adapter methods must be own data properties on a non-proxy object, and proxy callbacks are rejected. Accessors are not executed. Captured validation and mutation callbacks are each gated on cancellation, lifecycle, reporting and resource-version checks immediately before invocation. Once entered, the adapter is responsible for checking ownership and cancellation immediately before external mutations; the coordinator cannot enforce that behavior.
+- Terminal state, exit code, cancellation reason and redacted operation records are committed in an immutable `terminalSnapshot`. Late reports, cancellation failures, deadlines and results are exposed separately as redacted `lateObservations`, not used to rewrite the snapshot.
+
+`CLEANUP_INCOMPLETE` remains terminal and non-retryable, and there is no reconciliation verifier. Started operations still lack independently verified reporting closure or termination and cannot reach cleanup-complete or exit 0. Only an empty no-work cleanup completes. Late observations are in-memory and currently unbounded; exact resource IDs remain private, and this is not an external ownership or recovery interface. A future real evidence and retention contract requires separate design and approval.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | **81 passed**: 80 coordinator cases and one guard case; 0 failed, cancelled or skipped; 333.9142 ms. The pre-change baseline was 72 passed. |
+| `node --check scripts\quality_e2e_coordinator.mjs` | Exit 0; no output. |
+| `node --check scripts\quality_e2e_coordinator.test.mjs` | Exit 0; no output. |
+| `git diff --check` with `GIT_OPTIONAL_LOCKS=0` | Exit 0; no output. The coordinator and test files are untracked, so this check does not cover them. |
+
+New deterministic cases cover terminal-before-deadline settlement, repeated and synchronously fired timer callbacks, a rejected timer disposer, failed cancellation requests, live host and daemon cancellation, late results and rejection, accessor and proxy rejection, reentrant validation, cancellation before mutation, resource reporting before cleanup, and stable terminal snapshots. Existing cases were retained; expectations and the cleanup fixture were updated where the approved immutable-snapshot and no-latched-cancellation semantics conflict with the prior behavior. The resource-change case is blocked by unresolved reporting before adapter invocation; the current contract cannot exercise a reporting change during an otherwise eligible cleanup because no started operation can establish reporting finality.
+
+Changed: `scripts/quality_e2e_coordinator.mjs`, `scripts/quality_e2e_coordinator.test.mjs`, `docs/handover/TEST_REPORT.md`, `docs/handover/KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. The two JavaScript files were already untracked and the documents already modified. Branch `feature/quality-tooling`, HEAD `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit or staging. The startup guard is unchanged and unconditional. No Docker, Compose, Playwright, browser, database, volume, test-created subprocess, socket, listener or real signal operation was performed. Mocks do not establish OS containment, daemon reconciliation, timer delivery, external-operation termination or safe real adapter behavior. Milestone 1 is not approved and Milestone 2 has not started.
+
+## Lifecycle coordinator: terminal cleanup remediation (historical)
+
+The following section predates the terminal-evidence remediation and the subsequent independent review; its invocation-boundary and terminal-evidence claims are superseded by the current section.
+
+The owner selected terminal `CLEANUP_INCOMPLETE` and deferred any real reconciliation contract. The coordinator rejects further cleanup and verification once either cleanup terminal state is committed, before reading injected options or clocks. Started daemon operations are sent cancellation on a latched cancellation even when resource verification is `VERIFIED`; that request does not prove termination.
+
+The cleanup invocation boundary reads the adapter property and prepares its arguments before the final cancellation, reporting and resource-version checks, then enters the captured adapter via the captured `Reflect.apply` intrinsic. A callback's custom `call` getter is not evaluated. These coordinator checks do not prove external ownership. Once entered, a real adapter must independently check ownership, cancellation and deadlines immediately before external mutations; already-started effects cannot be undone. No real adapter is supplied or validated.
+
+Cleanup records distinguish `NO_WORK` (no registered operations and no adapter calls), `NOT_SUBMITTED` (no cleanup adapter callback entered), and `UNKNOWN` (an injected cleanup callback was entered, so external effects cannot be excluded). `cleanupMutationInvoked` separately records whether the coordinator entered the mutation adapter. An observed `true` result is recorded as observed success, not independently confirmed external completion; an invoked adapter remains incomplete. The only cleanup-complete path is the empty no-work case. All incomplete cases, including proven pre-callback failure, reject retries. No reconciliation or independently confirmed external-completion API exists; a separately approved real-world evidence contract is required before either can be implemented.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | **72 passed**: 71 coordinator cases and one guard case; 0 failed, cancelled or skipped; 68.8472 ms. An intermediate run after introducing terminal/no-work semantics had 47 passed and 19 failures from prior retry and adapter-call expectations; those cases were updated, and a later intermediate run passed 66. |
+| `node --check .\scripts\quality_e2e_coordinator.mjs` and `node --check .\scripts\quality_e2e_coordinator.test.mjs` | Both exited 0 with no output. |
+| `$env:GIT_OPTIONAL_LOCKS='0'; git -c core.fsmonitor=false diff --check` | Exited 0 with no output. This covers tracked changes, not the untracked coordinator files. |
+
+Regression tests cover cancellation from an adapter getter, an adversarial function `call` getter, revalidation and mutation-adapter rejection, failure before any adapter callback, repeated rejected retries, verified resources with both unknown and observed-success daemon outcomes, and repeated terminal calls with a broken clock. Existing timeout tests verify that late settlement does not enable retry. No mock result proves process-tree termination, daemon quiescence, ownership or actual cleanup.
+
+Changed in this task: `scripts/quality_e2e_coordinator.mjs`, `scripts/quality_e2e_coordinator.test.mjs`, this report, `KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. The coordinator files were already untracked and the documentation already modified. Branch `feature/quality-tooling`, HEAD `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit or staging. The unconditional harness guard remains unchanged; no harness integration or Docker, Compose, Playwright, browser, database, volume, test-created subprocess, socket, listener or real signal operation was performed. Independent review remains required; Milestone 1 is not approved.
+
+## Lifecycle coordinator: four-finding remediation (historical)
+
+The following section predates the terminal cleanup remediation. Its references to retryable incomplete cleanup and adapter-call expectations are superseded by the current section.
+
+The isolated coordinator reserves and tracks registration before injected clocks or schedulers run; an entry cannot start while registration is in progress. Adapter startup rechecks cancellation after obtaining its injected callback. Cleanup reserves its setup before injected callbacks, rejects conflicting concurrent requests, and checks available lifecycle, reporting, resource-version and cancellation state before mock revalidation and again before a mock mutation. These checks do not establish external ownership. `OPEN` and `CLOSED_UNVERIFIED` reporting prevent both cleanup adapter calls. A clock failure permanently latches failure, including across nested clock reads, requests cancellation of potentially live work, leaves uncertain results unknown, and blocks further admission even if the clock recovers. Cancellation callback rejections are contained and redacted.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | **66 passed**: 65 coordinator cases and one guard case; 0 failed, cancelled or skipped; 60.0872 ms. An intermediate run had 50 passed and seven failures because prior assertions expected cleanup calls despite unresolved reporting; those assertions were updated. |
+| `node --check .\scripts\quality_e2e_coordinator.mjs` and `node --check .\scripts\quality_e2e_coordinator.test.mjs` | Both exited 0 with no output. |
+| `$env:GIT_OPTIONAL_LOCKS='0'; git -c core.fsmonitor=false diff --check` | Exited 0 with no output. This command covers tracked changes, not the untracked coordinator files; a separate trailing-whitespace check of those files also passed. |
+
+Regression cases cover scheduler and clock reentrancy during registration, cancellation from the adapter-start getter, cleanup-clock reentrancy, cleanup blocked before adapter invocation, cancellation before mutation, clock failure during fulfillment, rejection, startup admission, nested reads, timeout and cancellation, clock recovery, and rejected asynchronous cancellation callbacks. Existing cases retain conflicting-cleanup, resource-reporting, late-settlement and exit-precedence coverage. Mock adapters and clocks cannot establish actual containment, ownership or quiescence. No started host or daemon operation can attain cleanup-complete or exit 0 without a future independently verified finalization contract; unknown daemon outcomes remain unresolved. Side effects already started cannot be rolled back.
+
+This remediation changes `scripts/quality_e2e_coordinator.mjs`, `scripts/quality_e2e_coordinator.test.mjs`, this report, `KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. The coordinator files were already untracked and the documentation already modified. Branch `feature/quality-tooling`, HEAD `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit or staging. The unconditional harness guard remains unchanged; no harness integration, Docker, Compose, Playwright, browser, database, volume, test-created subprocess, socket, listener or real signal operation was performed. Independent review remains required; Milestone 1 is not approved and Milestone 2 has not started.
+
+## Lifecycle coordinator: second remediation (historical)
+
+The following section predates the four-finding and terminal-cleanup remediations. Its retry, cleanup-completion and post-terminal-cancellation descriptions are historical and superseded, as is its statement that a mock cleanup adapter may run with reporting open. The current coordinator blocks unresolved reporting, permits no cleanup retry or mock reconciliation verifier, and completes only empty no-work cleanup. Valid post-terminal cancellation requests may be observed and dispatched without changing terminal evidence. A real reconciliation contract requires separate design and approval.
+
+The coordinator remains isolated and the harness startup guard is unchanged. Before an injected cleanup run starts, it checks that the resource version and cleanup cancellation state still match the revalidation evidence; a resource report invalidates verification and cancels an active cleanup attempt. At that historical checkpoint a retry required fresh revalidation; that behavior is superseded and no retry is available now. A report during an already-started cleanup cannot undo its side effects. An actual future cleanup adapter must independently verify ownership, cancellation and deadlines immediately before each external mutation; these mock-only checks do not make an external daemon operation atomic.
+
+Resource reporting is `NOT_OPENED` before an adapter starts, `OPEN` after it starts, and `CLOSED_UNVERIFIED` when explicitly closed after settlement. An open callback accepts validated IDs even after timeout; a closed callback rejects a report, marks resource IDs unknown and invalidates verification. Closure, adapter settlement and boolean verification do not prove external quiescence. Consequently, any started operation prevents `CLEANUP_COMPLETE` and exit 0 in this milestone, even after reporting is closed. The historical report allowed a mock adapter call with verified evidence and said cleanup with no started operation could complete and later cancellation requests were rejected. Those claims are superseded: the current only-complete case has no registered work or adapter calls, and valid post-terminal requests do not rewrite the snapshot. Unknown daemon operations remain unresolved and block cleanup.
+
+Settlement at or past a deadline requests timeout cancellation for both success and error paths; the operation remains unknown. Registration rechecks admission after resource validation and scheduler registration, disposing its timer on failure. Start rechecks admission after its injected clock call. A synchronously delivered bounded timer is disposed once. Host/daemon records, redacted public IDs and historical cleanup failure remain separate.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | Final run: **57 passed**: 56 coordinator cases and one guard case; 0 failed, cancelled or skipped; 84.8272 ms. An intermediate run had 45 passed and four failures from old success expectations before those assertions were updated for the intentional fail-closed behavior. |
+
+New tests exercise scheduler-time resource reporting between validation and execution; open and closed reporting, including closure during a getter; terminal-success stability; rejected, malformed and successful settlement at and after deadlines with delayed timers; cancellation during registration and start; and synchronous timer disposal. Existing tests were adjusted only where their prior success expectations conflict with unverified reporting finality. These are deterministic mocks, not evidence of real process containment, IPC, external ownership, Docker reconciliation, sockets, signals or browser execution. No integration commands or full suite were run. No dependency, lockfile, environment, guard or harness changes were made by this remediation.
+
+Changed files: `scripts/quality_e2e_coordinator.mjs`, `scripts/quality_e2e_coordinator.test.mjs`, this report, `KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. The coordinator files were already untracked and the documentation already modified. Branch `feature/quality-tooling`, HEAD `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit or staging. Independent review and owner approval remain pending; Milestone 2 has not started.
+
+## Earlier lifecycle coordinator remediation (historical)
+
+The following section records the prior remediation. The subsequent independent review found cleanup-finality, deadline, reentrancy and timer-disposal defects; its statements about all findings being addressed and completed cleanup being reversible do not describe the current behavior. Any historical retry or reconciliation references below do not authorize a retry or establish a mock reconciliation verifier under the current terminal policy.
+
+The seven findings from the Milestone 1 review were addressed only in the isolated coordinator. Failed or unknown unverified operations receive idempotent cancellation; cancellation and an observed completion are tracked separately. Unknown daemon outcomes block cleanup even if a verification adapter returns true. Result/clock/validation exceptions are redacted and leave uncertain work unknown. Concurrent cleanup calls must have identical valid deadlines and retry flags or are rejected; a failed registration cannot activate a retained timer callback.
+
+The injected `start(record, reportIds)` adapter can report exact 64-character lowercase hexadecimal resource IDs through `reportIds` or in its result's `resourceIds`, including after timeout or cancellation. IDs are deduplicated and bounded to 128 per operation. Public operation snapshots redact them; only trusted injected adapters receive exact IDs. Invalid reports make identity uncertain and block cleanup. New IDs invalidate prior verification; a report during cleanup requests cancellation and prevents a complete outcome, while a report after completion changes cleanup to incomplete and requires revalidation. A late report cannot undo side effects already performed by a cleanup adapter. ID syntax is not ownership proof and cannot distinguish an ID from a secret supplied incorrectly by a caller.
+
+There is deliberately **no resolution API for an unknown daemon outcome** in this milestone. A future, separately reviewed adapter must establish the same daemon identity and exact operation/request identity, independently prove that no associated daemon work can still start or run, and establish a complete, ownership-verified inventory of resulting resources. Immediately before cleanup, exact IDs and ownership must be revalidated; if any operation, identity or resource is uncertain, retain resources. A boolean verification or cleanup result alone cannot establish that evidence.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | **49 passed**: 48 coordinator cases and the existing mock guard case; 0 failed, cancelled or skipped. |
+| `$env:GIT_OPTIONAL_LOCKS='0'; git -c core.fsmonitor=false diff --check` | Passed after documentation updates. |
+
+New deterministic cases cover each review finding, clock and getter exceptions, repeated cancellation, late ID attachment and settlement, ID redaction, reporting during verification and both cleanup phases, cleanup retry, conflicting concurrent requests, and retained scheduler callbacks. The original cases remain passing. The mock guard is not an OS sandbox.
+
+No harness integration, real process containment, real signals, socket/listener, Docker/Compose, database, volume or Playwright test was performed. No dependencies or lockfiles were changed. The unconditional startup guard remains unchanged. Real platform containment, IPC, daemon reconciliation, and separately authorized integration validation remain deferred. The remediation awaits a new independent review and is not owner-approved.
+
+Changed in this remediation: `scripts/quality_e2e_coordinator.mjs`, `scripts/quality_e2e_coordinator.test.mjs`, this report, `KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. The two coordinator files were already untracked; existing work was preserved. Branch `feature/quality-tooling`, HEAD `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit or staging.
+
+## Earlier Milestone 1 implementation report (pre-review)
+
+The following section is historical. The independent review found that its claim that unknown operations always blocked cleanup was not true for the earlier implementation. Its retry and reconciliation descriptions are superseded: the current coordinator has no retry or mock reconciliation verifier, and a real reconciliation contract requires separate design and approval.
+
+The standalone `scripts/quality_e2e_coordinator.mjs` implements lifecycle transitions, separate host/daemon/cleanup operation records, injected monotonic clock and scheduler, cancellation callbacks, bounded observation, cleanup revalidation and exit-result precedence. Records contain validated IDs and statuses, not command output, SQL, environment data or exception details. Callers must provide actual resource IDs rather than secrets; the syntax check alone cannot establish that an ID is not a secret.
+
+The coordinator is not imported by the E2E harness. No real process, daemon, cleanup or signal adapter is supplied. Host exit is distinct from verified termination, daemon completion is independent of host completion, and timeouts/missing responses remain unknown. Unknown or still-in-flight operations block cleanup. The historical implementation serialized cleanup and described an explicit revalidated retry and failure retention even after retry; those retry semantics are superseded and do not apply now. The historical report also described signal effects during cleanup.
+
+This evidence is limited to injected mocks and deterministic timers. Injected adapters must not block the event loop; neither a timer nor a mock is proof that an external operation stopped. Async Docker execution, worker IPC, platform containment, daemon reconciliation, real OS-process tests and separately approved live Docker/Playwright validation remain deferred. The startup guard is unchanged and the harness remains disabled on every platform.
+
+| Command | Actual result |
+|---|---|
+| `node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none scripts\quality_e2e_coordinator.test.mjs scripts\quality_e2e_mock_guard.test.mjs` | **33 passed**: 32 coordinator cases and the existing mock guard case. No skipped or failed cases. |
+| `node --check .\scripts\quality_e2e_coordinator.mjs`; `node --check .\scripts\quality_e2e_coordinator.test.mjs` | Both passed. |
+| `$env:GIT_OPTIONAL_LOCKS='0'; git -c core.fsmonitor=false diff --check` | Passed after documentation updates. This checks tracked changes; the new JavaScript files were separately syntax-checked and tested. |
+
+The cases exercise valid/invalid transitions; explicit reconciliation; duplicate/failed registration; operation completion; cancellation before/during execution and repeatedly; deadline, delayed timer and late-completion handling; unresolved start/cancel callbacks; unverified termination; independent host/daemon outcomes; ambiguous responses; verification timeout and cancellation race; cleanup success/failure, serialized cleanup, authorized retry and deadline races; exit precedence; admission rejection; and redaction. The existing mock guard's own rejection test also passed. The preload blocks common Node process, signal, network and DNS APIs but is not an OS sandbox.
+
+The full existing safety suite, real process containment, real signals, sockets, Docker/Compose, databases, volumes and Playwright were **not run**. No real child process or network operation was created by the tests. No dependencies or lockfiles were changed.
+
+This milestone adds the two untracked coordinator files and updates this report, `KNOWN_ISSUES.md` and `planning/TRACEABILITY.md`. Existing work was retained. Branch: `feature/quality-tooling`; HEAD: `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit was created. Independent review and owner approval remain pending.
+
+## Mock-only test isolation: earlier Phase 1 blocker
+
+At this earlier checkpoint the lifecycle coordinator, operation registry and narrow worker IPC were **not implemented**. The existing worker guard and harness still call synchronous `captureProcess`, which blocks the coordinator's event loop. Safely meeting the requested operation deadlines and interruption behavior in the harness requires an asynchronous owner-side operation path; wrapping the current calls in a timer would not establish those guarantees. The existing startup guard remains unchanged and the harness remains disabled.
+
+The safety suite was classified before execution. The following PowerShell command selects only the 19 existing mock-only cases and one new guard test. The preload blocks common Node process, signal, network and DNS entry points; it is not an OS sandbox and does not prove containment against native or deliberately bypassing code. The Playwright configuration import is now deferred to its own test so selecting these cases does not load it.
+
+```powershell
+node --require .\scripts\quality_e2e_mock_guard.cjs --test --test-isolation=none --test-name-pattern='^(Mock-only guard|Windows and unknown|POSIX harness|POSIX mocked normal|POSIX mocked timeout|POSIX mocked cleanup|Compose context|Database container|Database target|Runtime mounts|Compose and runtime|Image metadata|Local Docker host|Project cleanup|Partial startup|Browser guard requires|Browser routing disables|Browser routing denies|Reporter never|A redaction assertion)' scripts\quality_e2e_mock_guard.test.mjs scripts\quality_e2e_safety.test.mjs
+```
+
+Result: **20 passed** (19 existing cases plus the guard test). The complete 26-case suite was **not run**. POSIX behavior in these selected cases uses injected process/signal mocks; database and Docker operations use fabricated fixtures and callbacks.
+
+| Existing case | Classification |
+|---|---|
+| Windows and unknown platforms fail closed before spawning | Mock-only; rejects before spawning |
+| POSIX harness remains disabled until Docker CLI containment is implemented | Mock-only; guard check |
+| POSIX mocked normal completion reaps the group after a grace period | Mock-only; injected process and signal callbacks |
+| POSIX mocked timeout and interruption terminate descendants only once | Mock-only; injected process and signal callbacks |
+| POSIX mocked cleanup and supervisor failures fail closed | Mock-only; injected process and signal callbacks |
+| Compose context and model fail closed for unsafe volumes or database targets | Mock-only; in-memory model |
+| Database container labels, runtime mount and SQL identity are required | Mock-only; in-memory metadata |
+| Database target is inspected before the identity query | Mock-only; injected Docker callback |
+| Runtime mounts match explicit service allowlists without conflicting configuration | Mock-only; in-memory metadata |
+| Compose and runtime reject weakened host security properties | Mock-only; in-memory metadata |
+| Image metadata and pinned ID come from a single inspection per reference | Mock-only; injected image inspection |
+| Local Docker host, proxy namespace and cleanup snapshots fail closed | Mock-only; injected resource inspection |
+| Project cleanup is ownership-checked and runs only once | Mock-only; injected removal callbacks |
+| Partial startup, changed ownership and cleanup errors fail without retrying | Mock-only; injected removal callbacks |
+| Proxy verifies challenge without revealing the per-run secret | Deferred; loopback listener and HTTP request |
+| Proxy forwards traffic only to its supplied synthetic tunnel | Deferred; loopback listeners and HTTP requests |
+| A failed forwarder callback closes its temporary listener | Deferred; temporary loopback listener |
+| A client proof cannot be replayed on another proxy connection | Deferred; loopback listener and TCP connections |
+| A forged proxy proof receives no browser request or run secret | Deferred; loopback listener and TCP connections |
+| Browser guard requires verified resources and proxy proof before database access | Mock-only; injected Docker, file-read and fetch callbacks |
+| Browser routing disables automatic redirects and rejects unverified destinations | Mock-only; in-memory route and forwarder |
+| Browser routing denies non-local URLs before forwarding | Mock-only; in-memory route |
+| Failed child output and exception details never reach caller logs | Deferred; starts synthetic Node subprocesses |
+| Reporter never prints synthetic titles, errors, stacks or unknown statuses | Mock-only; in-memory reporter |
+| A redaction assertion failure does not disclose captured output | Mock-only; in-memory assertions |
+| Browser configuration keeps localhost on IPv4 and disables recorded artifacts | Deferred; loads Playwright configuration/package, although it does not start a browser |
+
+Other validation: `node --check` passed for `scripts\quality_e2e_mock_guard.cjs`, `scripts\quality_e2e_mock_guard.test.mjs` and `scripts\quality_e2e_safety.test.mjs`; `git -c core.fsmonitor=false diff --check` passed with `GIT_OPTIONAL_LOCKS=0`. Two initial `node --import .\scripts\quality_e2e_mock_guard.mjs` attempts failed before tests because Node did not accept the Windows path as an ESM specifier; the documented CommonJS preload was then used. No Docker, Compose, Playwright command, database, volume, test-created subprocess, listener or real signal was used.
+
+## Process-containment follow-up: uncommitted, incomplete
+
+The POSIX browser-child runner uses a dedicated session and a supervisor that remains the group leader through a bounded SIGTERM grace period and SIGKILL escalation. It checks group absence and the supervisor's close event; inability to confirm cleanup causes a fixed error and retains project resources. Signal handlers and interruption checkpoints are added around the harness lifecycle, and cleanup now revalidates ownership through an idempotent helper. The harness still fails before startup on every platform: Docker CLI children are not covered, Windows Job Object containment is not implemented, and no real POSIX validation was available on this Windows host. This is not authorization for live execution.
+
+| Command | Observed result |
+|---|---|
+| `node --test --test-isolation=none scripts\quality_e2e_safety.test.mjs`, launched with a 60-second timeout | 26 passed. POSIX process-group behavior, signals, descendants and cleanup failures were mocked; Windows and unknown-platform rejection was tested. Synthetic loopback listeners and child processes used bounded timeouts. |
+| `node --check` on `scripts\quality_e2e.mjs`, `scripts\quality_e2e_proxy.mjs`, `scripts\quality_e2e_process_supervisor.mjs`, `scripts\quality_e2e_safety.mjs` and `scripts\quality_e2e_safety.test.mjs`, each with a 30-second timeout | Passed. |
+| `git -c core.fsmonitor=false diff --check` with `GIT_OPTIONAL_LOCKS=0` | Passed. |
+
+No Docker, Compose, Playwright, database or volume operation, dependency change, commit, push or merge was performed. Process-group escape, real POSIX signal delivery, Windows Job Objects, synchronous Docker interruption, live ownership checks and browser behavior remain unverified. A suspended-create, assign-before-resume Windows Job Object helper with kill-on-close and checked termination is a possible future solution.
+
+This follow-up changes `scripts/quality_e2e.mjs`, `scripts/quality_e2e_proxy.mjs`, `scripts/quality_e2e_safety.mjs`, `scripts/quality_e2e_safety.test.mjs`, `README.md`, `docs/handover/KNOWN_ISSUES.md`, this report and `planning/TRACEABILITY.md`, and adds untracked `scripts/quality_e2e_process_supervisor.mjs`. Earlier uncommitted changes are retained. The branch remains `feature/quality-tooling` at `7211a67ec27faa6d3e4a57b9ebef26114753714e`; no commit was created.
+
+## Security-review follow-up: uncommitted, incomplete
+
+The browser harness now fails before creating temporary files or accessing Docker because verified process-tree containment is not implemented. Per-request forwarding verifies a challenge and sends the request on the same connection; synthetic tests also exercise a forged proof and temporary-listener failure cleanup. Compose and runtime security-property checks cover privilege, capabilities, device access, writable roots and host namespace settings. Browser HTTP routing remains best-effort filtering, not a network-egress boundary. No owner approval or product acceptance criterion is implied.
+
+| Command | Observed result |
+|---|---|
+| `node --test --test-isolation=none scripts\quality_e2e_safety.test.mjs`, launched with a 60-second process timeout | 20 passed. Listeners used synthetic data on random IPv4 loopback ports; child-process tests used bounded timeouts. |
+| `node --check` on `scripts\quality_e2e.mjs`, `scripts\quality_e2e_safety.mjs`, `scripts\quality_e2e_proxy.mjs`, `scripts\quality_e2e_browser_guard.mjs`, `scripts\quality_e2e_safety.test.mjs` and `tests\browser\auth.spec.mjs`, each with a 30-second process timeout | Passed. |
+| `git -c core.fsmonitor=false diff --check` with `GIT_OPTIONAL_LOCKS=0` | Passed. |
+
+These are synthetic checks only. The new forwarding has not been exercised with Playwright, cookies or redirects in a browser; actual Docker Compose model/runtime representations, cleanup, process containment and non-HTTP browser networking remain unverified. No Docker or Playwright command, database access, container or volume operation, commit, push or merge was performed.
+
+The follow-up changes `scripts/quality_e2e.mjs`, `scripts/quality_e2e_safety.mjs`, `scripts/quality_e2e_proxy.mjs`, `scripts/quality_e2e_browser_guard.mjs`, `scripts/quality_e2e_safety.test.mjs`, `tests/browser/auth.spec.mjs`, `README.md`, `docs/handover/KNOWN_ISSUES.md`, this report and `planning/TRACEABILITY.md`. The four `quality_e2e_*` helper files were already untracked. All work remains uncommitted on `feature/quality-tooling` at `7211a67ec27faa6d3e4a57b9ebef26114753714e`; unrelated pre-existing changes remain in the diff.
+
+## Second quality-tooling remediation: uncommitted, awaiting review
+
+Following owner selection of the loopback-proxy design, the runner is implemented but is not approved for browser or Docker execution. It uses one inspection per image reference, per-service mount allowlists, an unpublished Compose topology with authenticated loopback proxies, per-test context/resource/proxy verification, snapshot-based cleanup, fixed redaction failure messages and an independent password URL expectation. Containers are intended to be created and inspected before the initializer starts. These are implementation claims, not live Docker or browser evidence.
+
+| Command | Observed result |
+|---|---|
+| `node --check scripts\quality_e2e.mjs`; `node --check scripts\quality_e2e_safety.mjs`; `node --check scripts\quality_e2e_proxy.mjs`; `node --check scripts\quality_e2e_browser_guard.mjs`; `node --check scripts\quality_e2e_safety.test.mjs`; `node --check tests\browser\auth.spec.mjs`; `node --check tests\browser\playwright.config.mjs` | Passed. |
+| `node --test scripts\quality_e2e_safety.test.mjs` | 14 passed: mocked image inspection, mount, port, resource, guard, redirect and redaction cases, plus ephemeral-loopback synthetic proxy tests; no Docker or Playwright. |
+| `$env:RUFF_NO_CACHE='true'; .\.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests`; `.\.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests` | Passed; 19 files already formatted. No pytest was run. |
+| From `apps\web`: `.\node_modules\.bin\eslint.cmd .`; `.\node_modules\.bin\tsc.cmd --noEmit --incremental false` | Passed. An initial attempt using the root `node_modules\.bin` path failed because ESLint was not present there; TypeScript was not run in that attempt. |
+| `git -c core.fsmonitor=false diff --check` with `GIT_OPTIONAL_LOCKS=0` | Passed. |
+
+These are synthetic/static checks, not proof of endpoint ownership, actual Compose configuration or startup, live mount representations, network namespaces, cleanup, redirects or browser safety. No Docker command, container lifecycle operation, volume operation, Playwright run, pytest, commit, push or PR was performed in this work.
+
+## Quality-tooling remediation: uncommitted working tree
+
+Starting branch `feature/quality-tooling`, HEAD `7211a67ec27faa6d3e4a57b9ebef26114753714e` and a clean worktree were verified. No commit, push, merge, Docker container start/stop, Docker volume modification or Playwright run occurred. No dependency manifest or lockfile changed. This is not owner review or approval.
+
+| Command or operation | Actual result |
+|---|---|
+| `.\.venv\Scripts\ruff.exe check apps\backend\src apps\backend\tests`; `.\.venv\Scripts\ruff.exe format --check apps\backend\src apps\backend\tests` with `RUFF_NO_CACHE=true` | Passed; 19 files already formatted. Three specific `S603` exceptions remain, with comments. |
+| `.\node_modules\.bin\eslint.cmd .`; `.\node_modules\.bin\tsc.cmd --noEmit` from `apps\web` | Both passed. |
+| `.\.venv\Scripts\mypy.exe apps\backend\src apps\backend\tests --cache-dir <session-specific-cache>` | Passed: 19 source files. An earlier attempt with `--cache-dir NUL` failed with a Mypy internal error; the isolated cache retry succeeded. |
+| `.venv` pytest with `DATABASE_NAME=quality_remediation_pytest`, synthetic connection settings and targeted configuration/resolver/database-guard tests | 14 passed; no database connection or migration. The exact test nodes are listed below. |
+| `node --test scripts\quality_e2e_safety.test.mjs` | 6 passed, including synthetic child-output and reporter redaction sentinels, fail-closed configuration/container tests and browser artifact/IPv4 configuration. |
+| Generated override piped into `docker compose --project-name quality-e2e-aaaaaaaaaaaaaaaaaaaaaaaa --env-file .env.example -f compose.yaml -f - config --format json`, then checked by `validateComposeModel` | Passed: six pinned-image references, both PostgreSQL-image data mounts tmpfs, no declared named volumes and isolated database network. Image metadata inspection showed the PostgreSQL data path is an image-declared volume. No container was started. |
+| `next build` in isolated session copy using dependency junctions | Failed: Turbopack could not resolve Next outside its workspace root. `next build --webpack` in that copy passed. |
+| `npm exec --offline --yes --package=pnpm@12.31.0 -- pnpm install --offline --frozen-lockfile` in a fresh isolated session copy, then `next build` | Passed; all 369 packages reused from cache and default Turbopack build succeeded. The existing project `.next` directory was not used. |
+| Isolated production Next server and HTTP probes | Homepage and all three auth-error query URLs returned HTTP 200 with the server-rendered loading shell. This is not an interactive browser test. The specific local server process was stopped. |
+| Node auth-error mapping assertions | Four cases passed; Node emitted its existing module-type warning. |
+| `node --check scripts\quality_e2e.mjs`; `node --check tests\browser\auth.spec.mjs`; `git diff --check` | Passed. |
+
+Targeted pytest invocation, after setting `PYTHONPATH=apps\backend\src`, `DATABASE_NAME=quality_remediation_pytest`, a synthetic unreachable database host/port and synthetic credentials:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -q apps\backend\tests\test_config_database.py::test_database_url_quotes_credentials apps\backend\tests\test_config_database.py::test_percent_and_special_character_password_url_is_safe apps\backend\tests\test_config_database.py::test_readiness_resolver_starts_no_child_without_hostname_lookup apps\backend\tests\test_config_database.py::test_readiness_resolver_child_imports_no_database_driver apps\backend\tests\test_config_database.py::test_readiness_resolver_preserves_hostname_and_system_addresses apps\backend\tests\test_config_database.py::test_readiness_resolver_kills_timed_out_child apps\backend\tests\test_database_safety.py
+```
+
+The working diff covers browser harness/safety tests, CI safety-test invocation, synthetic/backend lint fixes, the authentication page, browser reporter/spec and these handover/traceability records. Database-dependent health/OIDC tests, live Compose safety, Playwright flows and CI remain unrun. See KNOWN_ISSUES for remaining risks.
+
+## Quality-tooling branch: initial local evidence
+
+All commands below use the locked project environment. No application findings were fixed or suppressed.
+
+| Command | Observed result |
+|---|---|
+| `uv sync --all-groups`; `uv lock --check` | Passed; pytest-cov 7.1.0 installed into the project environment. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --no-frozen-lockfile`; `pnpm install --frozen-lockfile --lockfile-only` | Passed; pnpm flagged ESLint 9.39.3 as deprecated. |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests --output-format concise` | Failed with eight S-rule findings; locations and assessment in KNOWN_ISSUES. |
+| `pnpm --filter career-agent-web lint` | Failed: one React Hooks error and one Next.js warning; details in KNOWN_ISSUES. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests`; `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; 19 files checked by each. |
+| `uv run --locked pytest apps/backend/tests -q --cov=apps/backend/src --cov-report=term` | Passed against a disposable PostgreSQL container and `_pytest` database: 102 passed, 3 skipped, 90% reported coverage; child-process instrumentation limitation in KNOWN_ISSUES. |
+| `pnpm api:check`; `pnpm --filter career-agent-web typecheck`; `pnpm --filter career-agent-web exec next build`; `pnpm --filter career-agent-web test:readiness` | Passed. Build emitted the existing Next experimental-setting notice; readiness emitted a Node module-type warning. |
+| `uv audit --locked --preview-features audit-command`; `pnpm audit --recursive --audit-level=low` | Passed: no known vulnerabilities or adverse project statuses reported. |
+| `pnpm exec playwright install chromium` | Passed with browser binaries under project-local `node_modules/.cache/ms-playwright`. |
+| First `pnpm test:e2e` | Failed: three auth-error tests failed; registration, email verification, sign-in/out and accelerated session-expiry test passed with real local Keycloak and Mailpit. The isolated project and its volume were removed. |
+| Final `pnpm test:e2e` | Passed: 4 tests, including all three error messages and the complete synthetic-user flow with real Keycloak and Mailpit. The test selector was narrowed to the requested alert text; no application code changed. The isolated project and its volume were removed. |
+| Pinned TruffleHog, feature range `f559bd29..9b25c56` | Passed locally with verification disabled and output withheld. |
+
+Hosted [CI run 31](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105286) on `9b25c56acce05219970aa1ca2384d634940a2e06` failed only its newly enabled Ruff and ESLint checks. Backend tests passed 102 with 3 skipped and 88% reported coverage; browser tests passed 4; migrations, contracts, build, typecheck, readiness, dependency audits and secret scan passed. The browser job took 102 seconds; the backend job took 93 seconds. The previous main run's backend job took 88 seconds; durations vary and do not isolate instrumentation overhead.
+
+[CodeQL run 1](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105362) passed for Python and JavaScript/TypeScript in parallel (48 and 43 seconds respectively); the GitHub code-scanning API returned zero open alerts for the feature branch. Dependabot is configured, but no scheduled update run has yet been observed. Existing F01 partial criteria are not upgraded by this tooling record.
+
 | Command | Result |
 |---|---|
 | `uv python install 3.13` | Passed: Python 3.13.15 installed through uv |
@@ -776,7 +1069,7 @@ Validation was run on `feature/m01-f04`, implementation commit `5240e386977a3d07
 | `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0 (`tsc --noEmit`). |
 | Frozen frontend dependency check | `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile --ignore-scripts`: exit 0; lockfile current. |
 
-FastAPI remains the source of truth. `openapi-typescript` 7.13.0 is pinned as a root development dependency; `openapi-fetch` 0.17.0 is a runtime dependency of `@ai-career-agent/api-client`. Neither is an AI-provider dependency. The API client consumes generated `paths` types, and the web app calls `/health/ready` through that client.
+FastAPI remains the source of truth. `openapi-typescript` 7.13.0 is pinned as a root development dependency; `openapi-fetch` 0.17.0 is a runtime dependency of `@ai-career-agent/api-client`. Neither is an AI-provider dependency. At F04, the API client consumed generated `paths` types, and the then-current web app called `/health/ready` through that client.
 
 ### Backend, Compose and container validation
 
@@ -805,9 +1098,9 @@ The first run of the newly added web smoke assertion returned a false negative: 
 
 The median and percentile columns summarize the five individual 80-request cycle reports in each group; they are not recomputed from raw pooled request samples. Maximum observed server duration was 3,051.70 ms. All 20 recovery checks returned ready 200 with zero active/checked-out resources. The approved acceptance client was retained unchanged.
 
-## M01-F04 frontend resilience hardening
+## M01-F04 frontend resilience hardening (historical)
 
-The independent source review identified that the original server-rendered homepage awaited the backend readiness route without a request deadline or exception handling. Connection errors, DNS errors, invalid response JSON or a timeout could therefore fail the homepage render instead of showing the scaffold. `apps/web/app/page.tsx` now uses the existing generated-type API client, a native two-second `AbortSignal.timeout`, an HTTP 200 and runtime payload check, and a fixed generic `unavailable` fallback. It never renders the backend URL, response body details or exception text. It performs no retries. This targeted hardening is committed and pushed as `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` on `feature/m01-f04`.
+The independent source review identified that the original server-rendered homepage awaited the backend readiness route without a request deadline or exception handling. Connection errors, DNS errors, invalid response JSON or a timeout could therefore fail the homepage render instead of showing the scaffold. At F04, `apps/web/app/page.tsx` was changed to use the existing generated-type API client, a native two-second `AbortSignal.timeout`, an HTTP 200 and runtime payload check, and a fixed generic `unavailable` fallback. It did not render the backend URL, response body details or exception text, and performed no retries. This targeted hardening was committed and pushed as `cac74a1fb8e34d15bbab85805ddd68c27e0bcb76` on `feature/m01-f04`. F01 later replaced this homepage with the authentication shell; the current smoke test does not cover the historical outage/recovery scenarios below.
 
 | Command / scenario | Actual result |
 |---|---|
@@ -818,13 +1111,13 @@ The independent source review identified that the original server-rendered homep
 | `node --check scripts/test_web_readiness.mjs` | Exit 0. |
 | Isolated `docker compose --progress quiet --env-file .env.example -p <unique> up --build -d`, HTTP readiness checks and `down --volumes` | Initial run before the container correction logged `EROFS` writing `/workspace/apps/web/next-env.d.ts`; a homepage request timed out. Next.js 16.5.3's type setup writes that file during dev startup, conflicting with the existing read-only root. The Dockerfile now symlinks that generated declaration into the already-writable `/tmp` tmpfs; no read-only/capability controls were weakened. Rebuilt Compose smoke exited 0: backend ready and homepage HTTP 200 rendered `Backend readiness: ok`; isolated containers/networks/volume were removed; `ai-career-agent_postgres_data` remained present. |
 
-The readiness integration runner uses only Node's built-in HTTP, process and assertion modules. It starts and stops its Next.js and mock backend processes in `finally`; the timeout scenario verified that the delayed backend response was aborted. No dependency or generated contract change was needed.
+The historical F04 readiness integration runner used only Node's built-in HTTP, process and assertion modules. It started and stopped its Next.js and mock backend processes in `finally`; the timeout scenario verified that the delayed backend response was aborted. No dependency or generated contract change was needed for that historical run.
 
 The first post-correction Compose wrapper had exit code 1 after the homepage and backend checks had passed: PowerShell treated the expected nonzero `docker volume inspect` for an already-removed isolated volume as a terminating native-command error. The check was corrected to use `docker volume ls`; the repeated end-to-end Compose smoke and cleanup then exited 0. No application or data test was skipped as a result.
 
 ### Remaining evidence boundary
 
-F04 acceptance and regression checks pass. On 28 December 2026 the owner approved F04 closure after independent source code review and reported runtime validation, for head `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`; merge commit on `main` is `aa850a851663c86b8e97af0f7b474b1ef31d724d`. This records owner-confirmed review and approval; it is not a new independent review or a rerun of the historical test runs. The existing F03 risks (custom NSS behavior, OS scheduling/CPU starvation, Psycopg private API upgrade constraints, secondary HTTPX timing history, and future production deployment hardening) remain in KNOWN_ISSUES. Current contract drift detection does not enforce backward compatibility against historical published specifications; no such versioning policy is defined in the current F04 requirements.
+The recorded F04 acceptance and regression checks passed at the time. On 28 December 2026 the owner approved F04 closure after independent source code review and reported runtime validation, for head `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`; merge commit on `main` is `aa850a851663c86b8e97af0f7b474b1ef31d724d`. This records owner-confirmed review and approval; it is not a new independent review or a rerun of the historical test runs. The existing F03 risks (custom NSS behavior, OS scheduling/CPU starvation, Psycopg private API upgrade constraints, secondary HTTPX timing history, and future production deployment hardening) remain in KNOWN_ISSUES. Current contract drift detection does not enforce backward compatibility against historical published specifications; no such versioning policy is defined in the current F04 requirements.
 
 ## M01-F05 local validation (before hosted CI)
 
@@ -1067,3 +1360,92 @@ The starting branch `feature/m02-f01`, commit `7d2aaf6825b62116b37b0cac0ea19ae94
 - Fix `75c515679d742db6644d56a4872f6160010df1d0` changes only range selection for a non-main push or manual branch run without a base, using `git merge-base origin/main <head>`; other cases, detectors and scanner flags are unchanged. Git Bash exercised new-branch, manual-branch, existing-base push, pull-request and main-without-base selection; all five passed. `git diff --check` passed.
 - The pinned scanner with the same network-disabled, read-only container options and CI arguments scanned `24dc83472d74d39ca608426d9d58d08b4baacca0..75c515679d742db6644d56a4872f6160010df1d0`: exit **0**. In a separate throwaway clone, an unpushed synthetic fake credential was committed and scanned from the same merge base: exit **183**, with the synthetic value, file and commit detected. Raw output and the fixture value were not printed; the clone was removed.
 - The `fix/*` branch is not selected by the push trigger, so existing `workflow_dispatch` ran branch [run 28](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471404754), which passed all three jobs. Fix merge `0bf30580f87d3293a5eb083b7164d242ea068363` passed main [run 29](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471689908). No exclusions or result filters were added. A full-history scan will still report the historical JDBC finding; a full-history scan was not rerun during this correction.
+
+## Architecture-review documentation consistency correction
+
+This documentation-only correction updates [README](../../README.md), [M02 LLD](../lld/M02_IDENTITY_PROFILE.md), [TRACEABILITY](../../planning/TRACEABILITY.md), [IMPLEMENTATION_STATUS](./IMPLEMENTATION_STATUS.md), [KNOWN_ISSUES](./KNOWN_ISSUES.md) and this report. It aligns the current web smoke-test description with static inspection, labels the earlier F04 homepage coverage as historical, consolidates the duplicate future profile row, and distinguishes F01 implementation and historical test evidence from its owner-approved merge and separate closure decisions. Earlier evidence above remains historical.
+
+No tests or integration operations were run, and no Git command, diff or commit was produced. F01 acceptance criteria remain as recorded in traceability; the merge does not establish a separate F01 closure decision or M02 milestone closure.
+
+## Documentation consistency correction (no test execution)
+
+This documentation-only correction updates [README](../../README.md), [KNOWN_ISSUES](./KNOWN_ISSUES.md), [M02 LLD](../lld/M02_IDENTITY_PROFILE.md), [TRACEABILITY](../../planning/TRACEABILITY.md), [IMPLEMENTATION_STATUS](./IMPLEMENTATION_STATUS.md) and this report. It clarifies volume-preservation limits, the configured but startup-blocked browser CI job, historical lint and F04 evidence, the current frontend API address, the future profile API proposals, and the F01-20 regression evidence boundary. Historical results, criterion statuses and approval records are retained; F01 merge approval does not establish a separate F01 closure decision or M02 milestone closure.
+
+No tests, Git commands or integration operations were run, and current hosted CI status was not checked. The changes are documentation only; no implementation, test, configuration or guard was changed, and no commit was made.
+
+## Corrected M02-F01R Gate A validation (2026-12-29)
+
+Gate A only was run against the current worktree with the locked project Python environment and pinned pnpm. `DATABASE_NAME` was initially unset; the DB-free pytest invocation below set a synthetic `gate_a_synthetic_pytest` name and synthetic connection settings. No PostgreSQL, Docker/Compose, Alembic, provider, Playwright, or live-browser operation was run.
+
+| Exact command | Result |
+|---|---|
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Exit 0; all checks passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Exit 0; 19 files already formatted. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Exit 0; no issues found in 19 source files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Exit 0; OpenAPI and generated TypeScript contracts current. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint` | Exit 0. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Exit 0. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Exit 0; production build and type validation completed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | Exit 0; fixed auth-error mapping and homepage HTTP 200 smoke checks passed. Node emitted a non-fatal module-type warning for `auth-error.ts`. |
+| `node --test scripts/quality_e2e_safety.test.mjs` | Exit 0; 26 passed, 0 failed, 0 skipped. Synthetic safety tests only; not browser, Docker, or containment-runtime evidence. |
+
+The DB-free pytest selection used:
+
+```powershell
+$env:DATABASE_NAME = 'gate_a_synthetic_pytest'
+$env:DATABASE_HOST = '127.0.0.1'
+$env:DATABASE_PORT = '65432'
+$env:DATABASE_USER = 'gate_a_synthetic'
+$env:DATABASE_PASSWORD = 'gate-a-synthetic-only'
+$env:PYTHONPATH = 'apps\backend\src'
+uv run --locked pytest -q -p no:cacheprovider apps/backend/tests/test_config_database.py::test_database_url_quotes_credentials apps/backend/tests/test_config_database.py::test_database_settings_reject_blank_required_values apps/backend/tests/test_config_database.py::test_database_settings_reject_invalid_values apps/backend/tests/test_config_database.py::test_database_password_is_secret_in_settings_validation_error apps/backend/tests/test_config_database.py::test_percent_and_special_character_password_url_is_safe apps/backend/tests/test_config_database.py::test_database_engine_and_session_factory apps/backend/tests/test_config_database.py::test_get_session_reuses_supplied_factory apps/backend/tests/test_database_safety.py apps/backend/tests/test_health.py::test_live_is_available_without_database apps/backend/tests/test_health.py::test_ready_is_ok_when_database_is_available apps/backend/tests/test_health.py::test_ready_is_generic_503_when_database_is_unavailable apps/backend/tests/test_health.py::test_ready_maps_pool_timeout_to_generic_503 apps/backend/tests/test_openapi_contract.py
+```
+
+Result: exit 0; 24 passed in 8.71 seconds. These selected cases use synthetic settings, mocked readiness connections, contract inspection, or the database-name guard; none required a PostgreSQL connection. This does not validate the excluded database-backed identity/provider suite or migrations.
+
+Next.js regenerated `apps/web/next-env.d.ts` during the build. That generated diff was restored to its pre-validation tracked content; no pre-existing work in that file was present. No Gate B, branch, commit, or CI change was made.
+
+## M02-F01R — Gate A & Gate B validation (2026-12-29)
+
+Validation was run on local branch `preserve/quality-tooling-worktree-2026-12-29` at `e421c9d`, preserving `feature/quality-tooling` at `7211a67` and its worktree changes. No push was made.
+
+**Gate A — static and database-free validation: passed.** Ruff check and format, Mypy, `pnpm api:check`, web lint/typecheck/build/`test:readiness`, `node --test scripts/quality_e2e_safety.test.mjs` (26/26), and the selected DB-free pytest set (24/24) all exited 0. The unstaged `apps/web/app/page.tsx` diff was source-audited: native GET forms retain fixed login/register modes and `next=/`; the auth-error banner is hydration-gated. No obvious security issue or contract regression was identified by source inspection; live browser behavior remains unverified. The build-generated `apps/web/next-env.d.ts` diff was restored.
+
+**Gate B — isolated tmpfs PostgreSQL 17.12 validation: passed.** Container `gate-b-pg-9a271d57d63c` used `docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`, loopback port `127.0.0.1:54691`, `.Mounts = []`, and `.HostConfig.Tmpfs = {"/var/lib/postgresql/data":"rw,noexec,nosuid,size=512m"}`. The `.Mounts` result confirms no volume or bind mount; the data path was configured as tmpfs.
+
+| Exact command | Exit | Result |
+|---|---:|---|
+| `uv run --locked pytest apps/backend/tests -q` | 0 | `102 passed, 3 skipped in 51.50s`. |
+| From `apps/backend`: `uv run --project ../.. --locked python tests/db_safety.py` | 0 | `DATABASE_NAME=gate_b_pytest` accepted. |
+| From `apps/backend`: `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` | 0 | First upgrade completed. |
+| Same `upgrade head` command | 0 | Second upgrade completed (idempotence check). |
+| From `apps/backend`: `uv run --project ../.. --locked alembic -c alembic.ini downgrade base` | 0 | Downgrade completed. |
+| `docker exec gate-b-pg-9a271d57d63c psql -U gate_b_user -d gate_b_pytest -v ON_ERROR_STOP=1 -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version';"` | 0 | Non-Alembic public table count: `0`. |
+| `docker rm -f gate-b-pg-9a271d57d63c` | 0 | Disposable container removed; final `docker ps -a --filter name=gate-b-pg- --format {{.Names}}` returned no containers. |
+
+The three skipped tests were `test_token_exchange_fails_generically_while_local_keycloak_is_down` and `test_jwks_fetch_fails_generically_while_local_keycloak_is_down` (each requires the isolated local Keycloak container to be stopped), plus `test_keycloak_discovery_recovers_after_restart` (requires it to be running after restart). `F01_KEYCLOAK_OUTAGE_TESTS` and `F01_KEYCLOAK_RECOVERY_TESTS` were unset. No live Keycloak outage/recovery test or Gate D browser validation was run; `requireHarnessContainment` was unchanged and Gate D remains disabled.
+
+No existing or backup PostgreSQL volume was accessed. This isolated run does not resolve the historical pre-clone snapshot gap and does not change `TC-M02-F01-14`, `TC-M02-F01-16`, or `TC-M02-F01-21` from `Partial`.
+
+## M02-F01R clean quality baseline — Gate A (2026-12-29)
+
+The local branch `chore/m02-f01r-quality-baseline` was created directly from `main` at `f559bd2`. It carries the approved backend lint fixes, Python/web quality tooling, CI/security automation without a browser job, and this M02-F01R documentation. It excludes the Playwright dependency and browser harness; `apps/web/app/page.tsx` remains identical to `main`. Gate B was not rerun on this branch; its successful isolated tmpfs PostgreSQL evidence above remains associated with `preserve/quality-tooling-worktree-2026-12-29` at `e421c9d`.
+
+The lock was refreshed with pinned pnpm 12.31.0. `@playwright/test` is absent from both package manifests and has no resolved package entry in `pnpm-lock.yaml`; the lock retains only Next.js 16.5.3's optional peer metadata for that name. The owner accepted this upstream metadata; the lockfile was not hand-edited and Next.js was not changed.
+
+| Exact command | Exit | Result |
+|---|---:|---|
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm install` | 0 | Lockfile passed supply-chain policies; pnpm removed the Playwright development package (`Packages: +17 -19`). |
+| `uv lock --check` | 0 | Resolved 54 packages; lock is current. |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | 0 | All checks passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | 0 | 19 files already formatted. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | 0 | No issues in 19 source files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile` | 0 | Lockfile current; resolution skipped; pnpm 12.31.0. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | 0 | OpenAPI and generated TypeScript contracts current. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint` | 0 | 0 errors, 1 visible `@next/next/no-location-assign-relative-destination` warning. A temporary file-scoped override disables only `react-hooks/set-state-in-effect` for the unchanged `app/page.tsx`; it is documented in KNOWN_ISSUES and must be revisited after the preserved page refactor receives separate review and browser testing. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | 0 | TypeScript check passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | 0 | Production build compiled and generated routes. Next.js rewrote `apps/web/next-env.d.ts`; the generated change was restored and verified absent. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | 0 | Fixed auth-error mappings passed; production homepage returned HTTP 200 with auth shell present. Node emitted a non-fatal module-type warning for `auth-error.ts`. |
+| `git diff --check` | 0 | No whitespace errors. |
+
+The initial ESLint run exited 1 on the unchanged `main` page; after the owner-approved, single-rule file-scoped override, the exact lint command above exited 0. No browser tests, Docker, database, migrations, or existing/backup volumes were accessed during this Gate A run. Product/acceptance statuses are unchanged: `TC-M02-F01-14`, `TC-M02-F01-16`, and `TC-M02-F01-21` remain Partial; R01-R14 and R06C remain Pending; M02-F02 has not started.

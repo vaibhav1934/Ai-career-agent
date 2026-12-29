@@ -4,7 +4,7 @@ M01-F01 and M01-F02 are implemented and verified. M01-F02 has owner approval.
 
 M01-F03 is implemented and owner-approved for closure on 28 December 2026 at commit `78a17f96aaed091a27b414af2d0d51da9a72bfb0`; it was merged to `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`. The owner confirmed independent static review and approved proceeding based on that review and recorded runtime evidence. Historical review findings and corrective evidence remain in REVIEW_REPORT and TEST_REPORT; this status update does not claim those runtime checks were rerun during closure.
 
-M01-F04 was owner-approved for closure on 28 December 2026, following independent source code review and reported runtime validation. Approved feature head: `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`; merge commit on synchronized `main`: `aa850a851663c86b8e97af0f7b474b1ef31d724d`. F04 provides deterministic FastAPI OpenAPI export, generated TypeScript types, a reusable `openapi-fetch` client, Next.js integration, drift detection and homepage resilience. It introduced no business endpoint, table, AI provider or later-feature behavior. The prior runtime evidence was not rerun during closure.
+M01-F04 was owner-approved for closure on 28 December 2026, following independent source code review and reported runtime validation. Approved feature head: `feature/m01-f04` at `7035bd275a63f89462809e42f836cf6124e01ef5`; merge commit on synchronized `main`: `aa850a851663c86b8e97af0f7b474b1ef31d724d`. F04 provided deterministic FastAPI OpenAPI export, generated TypeScript types, a reusable `openapi-fetch` client, Next.js integration, drift detection and resilience for the then-current homepage. F01 later replaced that homepage with an authentication shell. F04 introduced no business endpoint, table, AI provider or later-feature behavior. The prior runtime evidence was not rerun during closure.
 
 F02 implementation commit: `9bb9fa1a2a1f51718a5769a7c3477273508a1546`.
 
@@ -14,7 +14,7 @@ The owner separately approved the short-lived resolver subprocess approach and t
 
 Final F03 engineering hardening after `7105ec7a50e42447e4dca592ba460a93c3bb8b9c` keeps that subprocess design but plans attempts in-process and resolves hostnames in a standard-library-only child, removes private Psycopg module imports from the resolver, constrains Psycopg to `>=3.3.11,<3.4`, adds override regression tests, and replaces Starlette's `TestClient` with httpx's `ASGITransport`. The owner approved proceeding; residual risks remain documented in KNOWN_ISSUES.
 
-Implemented:
+At M01-F02, the historical implementation snapshot included:
 - Local Git repository initialization
 - Project-local Python 3.13 environment
 - Project pnpm workspace metadata
@@ -23,10 +23,12 @@ Implemented:
 - PostgreSQL 17 Compose service and network/volume configuration
 - Minimal FastAPI and Next.js container startup scaffolds
 
-Not implemented:
+Not implemented at M01-F02:
 - CI workflow
 - Review-bundle generator
 - Business modules
+
+F05 subsequently added a CI workflow. Its configuration includes backend, frontend/contracts, security and browser jobs; configuration alone does not establish execution or success. Historical hosted F05 results are recorded below. The current browser job invokes a harness whose startup guard unconditionally rejects execution; current hosted CI status was not checked during this documentation correction.
 
 F03 health endpoints, DB session wiring and the empty baseline migration are implemented.
 
@@ -40,11 +42,13 @@ M01-F05 was owner-approved for closure on 28 December 2026 and merged from appro
 
 M01-F06 was started on `feature/m01-f06` from synchronized main baseline `ee16ca52d429ebb8fec44df143823e6605b270fb`, whose hosted run 6 passed all jobs. The F01-F05 source review found no confirmed application-code defect; it corrected a README migration/environment mismatch and added explicit locked clean-checkout setup steps. Clean-clone Windows and Docker backend suites each passed 50 tests; frontend, contract, migration, Compose, outage/recovery, audit and handover-matrix evidence is recorded in TEST_REPORT, TRACEABILITY and REQUIREMENTS_TRACEABILITY. The owner approved F06 closure on 28 December 2026 at `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`, reporting independent repository and handover review; hosted run 9 passed all jobs. F06 was merged non-fast-forward as `22c48ec4d60e87a321c7986331f78b994b951199`, and post-merge run 11 passed all jobs. This merge commit is the approved M01 baseline. This status records owner approval but does not claim a new independent review.
 
-Final targeted hardening after the independent source review added a two-second native timeout and safe runtime response validation/fallback to the server-rendered homepage. It also corrected Next.js dev startup under the existing read-only container policy by placing its generated `next-env.d.ts` target on the existing tmpfs. Production build, fault-injection integration tests, contract drift check, typecheck and isolated Compose smoke pass; evidence is in TEST_REPORT and TRACEABILITY. These changes do not constitute independent approval.
+Historical F04 targeted hardening after the independent source review added a two-second native timeout and safe runtime response validation/fallback to the then-current server-rendered homepage. It also corrected Next.js dev startup under the existing read-only container policy by placing its generated `next-env.d.ts` target on the existing tmpfs. The recorded F04 production build, fault-injection integration tests, contract drift check, typecheck and isolated Compose smoke passed; evidence is in TEST_REPORT and TRACEABILITY. F01 replaced that homepage, and the current smoke does not exercise those former outage/recovery scenarios. These changes did not themselves constitute independent approval.
 
 ## M02-F01 implementation status
 
 The owner approved ADR-11 identity decisions and later approved merging M02-F01 only: OIDC Authorization Code + PKCE, local Keycloak, self-registration with verified-email gating, provider-managed password/recovery, immutable issuer+subject mapping, and opaque PostgreSQL sessions with 30-minute idle and 12-hour absolute lifetimes. The planning documents preserve production/provider/privacy open items; approval does not imply production readiness.
+
+F01 implementation and its historical local/hosted test evidence are recorded below; some acceptance criteria remain partial. The approved merge does not establish a separate F01 closure decision or M02 milestone closure. The review was AI-assisted without rerunning tests; no human independent review is claimed. See the [criterion-by-criterion record](../../planning/TRACEABILITY.md#m02-f01-identity-and-sessions).
 
 Owner-approved F01 architecture documents were validated on `feature/m02-planning` commit `11374ab9e16e03665859b645dd7ce844d13d63a3`; hosted run 17 passed all jobs. The documents were merged non-fast-forward as `e1d99fb50290a0d2dd0ee3e88c21b4cd7bf92737`; post-merge run 18 passed. F01 was implemented from baseline `0fddc424266e66f198b344ef519c6bca161670c0` and its owner-approved head `71886c3532d113a9f0ad4186304e92fab31d0a0c` was merged as `24dc83472d74d39ca608426d9d58d08b4baacca0`.
 
@@ -54,3 +58,8 @@ Owner-approved F01 architecture documents were validated on `feature/m02-plannin
 - Bounded hardening validation: full backend suite 91 passed, 3 opt-in provider tests skipped in the ordinary full-suite run and separately exercised; Ruff, format, Mypy, deterministic API generate/check, frontend typecheck/build/readiness and both dependency audits passed. Synthetic-key Authlib callback negatives, unverified-principal guard, exact session boundaries, app rate-limit thresholds, real local Keycloak outage/recovery, live synthetic-user brute-force lockout, log/browser-storage redaction and isolated migration sentinel evidence are recorded in TEST_REPORT and TRACEABILITY.
 - Fresh-clone README setup and stale OpenAPI/TypeScript negative controls passed at commit `67d6c3974b9f80fc2e39a03229e76763f3a9e822`; the first clone startup exposed the fixed Compose project-name collision and README now documents unique project naming for isolated clones. Hosted [run 23](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52333228614) passed backend quality/migrations/tests (91 passed, 3 skipped), frontend/contracts, and dependency/secret scans on hardening commit `a055590c9527d17b8e22db755d8a52139ac27624`. Remaining partial criteria include browser verification of session expiration, all UI failure/unavailable states, and historical volume preservation. See `planning/TRACEABILITY.md` and `docs/handover/KNOWN_ISSUES.md`.
 - The owner approved the merge after an AI-assisted code review that did not rerun the test suite; no human independent review is claimed. Merge [run 27](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52468079151) failed on a historical JDBC false positive; scan-range fix merge `0bf30580f87d3293a5eb083b7164d242ea068363` passed main [run 29](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471689908). No M02-F02 work, product/profile features or production deployment is authorized by this status.
+- **M02-F01R validation:** Gate A and isolated tmpfs PostgreSQL 17.12 Gate B passed on local branch `preserve/quality-tooling-worktree-2026-12-29` at `e421c9d`; see TEST_REPORT for commands and evidence. Ready for owner review/merge of this validation work. F01 partial criteria remain Partial, Gate D remains disabled, and M02-F02 has not started and awaits explicit owner approval.
+
+## M02-F01R clean quality baseline
+
+The local branch `chore/m02-f01r-quality-baseline` was created from `main` at `f559bd2` and contains only the approved tooling, backend lint fixes, CI/security automation without a browser job, and the M02-F01R documentation. It excludes the Playwright/browser harness and keeps `apps/web/app/page.tsx` unchanged from `main`. Gate A passed on this branch; exact commands and results are in TEST_REPORT. Gate B evidence remains the earlier isolated run on the preserved branch and was not repeated here. A temporary file-scoped ESLint exception is recorded in KNOWN_ISSUES; the Next.js navigation warning remains visible. The branch is ready for owner review; nothing was pushed. `TC-M02-F01-14`, `TC-M02-F01-16`, and `TC-M02-F01-21` remain Partial; R01-R14 and R06C remain Pending. M02-F02 has not started and awaits explicit owner approval.

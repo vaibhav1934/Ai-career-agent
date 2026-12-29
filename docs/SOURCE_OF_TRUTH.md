@@ -58,6 +58,8 @@ Monorepo; modular monolith backend. Next.js/TypeScript web; Python/FastAPI/Pydan
 
 CI workflow checks and GitHub branch protection are separate controls. CI defines executable validation; branch protection separately decides whether those checks block merge.
 
+The separate Quality E2E Lifecycle Milestone 1 is an isolated mock-only coordinator, not a change to the product M01 foundation acceptance. Its [acceptance record](../planning/TRACEABILITY.md#quality-e2e-lifecycle-milestone-1-acceptance) records the current owner-selected cleanup policy, assumptions and pending owner decision.
+
 ## 5. Module inventory and LLD order
 | Module | Responsibility | Dependencies / acceptance gate |
 |---|---|---|

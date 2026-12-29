@@ -11,6 +11,8 @@ F01 scaffold and lock dependencies: fresh clone installs. F02 Compose/config: do
 ## Non-goals
 No auth implementation, RAG, scraping, desktop production build, Kubernetes or real credentials. No requirement to start Redis until needed. Definition of done: all applicable checks pass, reviewer sees evidence, owner accepts. Repository and environment not yet inspected.
 
+The separate Quality E2E Lifecycle Milestone 1 does not alter this foundation's F01-F06 criteria; its isolated coordinator [acceptance record](../../planning/TRACEABILITY.md#quality-e2e-lifecycle-milestone-1-acceptance) is maintained separately.
+
 ## Approved F01 baseline
 - Runtime baseline: uv-managed Python 3.13.15, project `.venv`, Node.js 24.19.0, pinned pnpm 12.31.0.
 - Repository baseline: local Git repository only; no remote or push.

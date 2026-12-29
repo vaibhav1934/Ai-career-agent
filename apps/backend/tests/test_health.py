@@ -16,7 +16,7 @@ import httpx
 import main
 import pytest
 from core.resolver import resolve_for_readiness
-from sqlalchemy import Connection, event
+from sqlalchemy import Connection, event, text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.pool import QueuePool
@@ -701,9 +701,12 @@ def test_readiness_wait_timeout_releases_server_work_and_pool_reuses_healthy_con
 
     def stalled_backend_active(pid: int) -> bool:
         with main.engine.connect() as connection:
-            count: int = connection.exec_driver_sql(
-                "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' "
-                f"AND query = 'SELECT pg_sleep(5)' AND pid = {pid}"
+            count: int = connection.execute(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' "
+                    "AND query = :query AND pid = :pid"
+                ),
+                {"query": "SELECT pg_sleep(5)", "pid": pid},
             ).scalar_one()
             return count > 0
 
