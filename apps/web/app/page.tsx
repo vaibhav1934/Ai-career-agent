@@ -2,6 +2,7 @@
 
 import { createApiClient, type components } from "@ai-career-agent/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { authErrorMessage } from "./auth-error";
 
 const SESSION_IDLE_MS = 30 * 60 * 1000;
 const API_BASE_URL =
@@ -16,6 +17,7 @@ type ViewState =
 
 export default function Home() {
   const [view, setView] = useState<ViewState>({ status: "loading" });
+  const [authError, setAuthError] = useState<string | null>(null);
   const api = useMemo(() => createApiClient(API_BASE_URL), []);
 
   const refreshSession = useCallback(async (signal?: AbortSignal) => {
@@ -43,6 +45,7 @@ export default function Home() {
   }, [api]);
 
   useEffect(() => {
+    setAuthError(authErrorMessage(window.location.search));
     const controller = new AbortController();
     void refreshSession(controller.signal);
     return () => controller.abort();
@@ -87,6 +90,14 @@ export default function Home() {
   return (
     <main>
       <h1>AI Career Agent</h1>
+      {authError && (
+        <section>
+          <p role="alert">{authError}</p>
+          <button type="button" onClick={() => startAuthentication("login")}>
+            Try signing in again
+          </button>
+        </section>
+      )}
       {view.status === "loading" && <p role="status">Checking your session…</p>}
       {view.status === "unavailable" && (
         <section>

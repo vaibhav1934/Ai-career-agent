@@ -341,48 +341,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Return to the application after authentication. */
+            /** @description Return to the application after authentication, or to the configured web origin with auth_error=invalid, unavailable, or rate_limited. */
             302: {
                 headers: {
+                    Location?: string;
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
-                };
+                content?: never;
             };
         };
     };
     oidc_start_api_v1_auth_oidc_start_get: {
         parameters: {
-            query: {
-                mode: "login" | "register";
+            query?: {
+                /** @description Use login or register. */
+                mode?: string;
                 next?: string;
             };
             header?: never;
@@ -391,23 +365,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Redirect to the configured identity provider. */
+            /** @description Redirect to the identity provider, or to the configured web origin with auth_error=invalid, unavailable, or rate_limited. */
             302: {
                 headers: {
+                    Location?: string;
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -416,24 +381,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
                 };
             };
         };

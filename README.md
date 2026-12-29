@@ -103,6 +103,8 @@ From the repository root, set `$env:PYTHONPATH = "apps/backend/src"` and `$env:D
 
 The app uses Authlib for OIDC Authorization Code + PKCE (`S256`) with local Keycloak. PostgreSQL stores the immutable `(issuer, subject)` mapping and opaque application sessions; only session and CSRF digests are persisted. Sessions have a 30-minute idle timeout and 12-hour absolute lifetime. `POST /api/v1/auth/logout` revokes the app session; it does not promise to end Keycloak SSO. The app exposes no profile CRUD or password/recovery endpoint.
 
+OIDC browser failures redirect to the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. The page displays a fixed message and sign-in retry; it never displays provider-supplied error text. Invalid or expired session cookies are cleared on the generic 401 response.
+
 The locked Python environment currently resolves Authlib 1.10.0 for OIDC, `cryptography` 50.0.2 for Fernet-encrypted transient OIDC transactions, and `httpx2` 2.18.2 for asynchronous provider HTTP. Their supported ranges are recorded in `pyproject.toml`; `uv.lock` is authoritative for exact versions.
 
 F01 is implemented on `feature/m02-f01` from M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. Local tests and handover evidence are recorded in [TEST_REPORT](docs/handover/TEST_REPORT.md) and [TRACEABILITY](planning/TRACEABILITY.md). The acceptance matrix retains partial/pending criteria; independent review, owner approval, hosted CI and production readiness are separate gates.

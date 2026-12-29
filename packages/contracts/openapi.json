@@ -296,42 +296,19 @@
         "operationId": "oidc_callback_api_v1_auth_oidc_callback_get",
         "responses": {
           "302": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Return to the application after authentication."
-          },
-          "400": {
-            "content": {
-              "application/json": {
+            "description": "Return to the application after authentication, or to the configured web origin with auth_error=invalid, unavailable, or rate_limited.",
+            "headers": {
+              "Location": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
                 }
               }
-            },
-            "description": "Bad Request"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
+            }
           }
         },
         "summary": "Oidc Callback"
@@ -342,14 +319,13 @@
         "operationId": "oidc_start_api_v1_auth_oidc_start_get",
         "parameters": [
           {
+            "description": "Use login or register.",
             "in": "query",
             "name": "mode",
-            "required": true,
+            "required": false,
             "schema": {
-              "enum": [
-                "login",
-                "register"
-              ],
+              "default": "",
+              "description": "Use login or register.",
               "title": "Mode",
               "type": "string"
             }
@@ -367,22 +343,19 @@
         ],
         "responses": {
           "302": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Redirect to the configured identity provider."
-          },
-          "400": {
-            "content": {
-              "application/json": {
+            "description": "Redirect to the identity provider, or to the configured web origin with auth_error=invalid, unavailable, or rate_limited.",
+            "headers": {
+              "Location": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
                 }
               }
-            },
-            "description": "Bad Request"
+            }
           },
           "422": {
             "content": {
@@ -393,26 +366,6 @@
               }
             },
             "description": "Validation Error"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
           }
         },
         "summary": "Oidc Start"

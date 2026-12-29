@@ -215,8 +215,8 @@ F01 implements only the identity/session endpoints below. FastAPI/Pydantic defin
 
 | Endpoint | Authentication | Purpose / responses |
 |---|---|---|
-| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Initiate provider redirect; bind a one-use transaction to the browser and validate the safe return path. `302`, `400`, `429`, `503`. |
-| `GET /api/v1/auth/oidc/callback` | OIDC callback + transaction cookie | Atomically consume browser-bound state, validate the OIDC response, resolve/provision identity and set the application session. `302`; generic `400`, `429`, `503`. Never echo provider errors or tokens. |
+| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Initiate provider redirect; bind a one-use transaction to the browser and validate the safe return path. `302` to provider or fixed browser-error redirect. |
+| `GET /api/v1/auth/oidc/callback` | OIDC callback + transaction cookie | Atomically consume browser-bound state, validate the OIDC response, resolve/provision identity and set the application session. `302` to application or fixed browser-error redirect. Never echo provider errors or tokens. |
 | `GET /api/v1/auth/me` | Session | Return local user ID, mutable email, email-verification state, and account status only. `200`, `401`, `503`. |
 | `GET /api/v1/auth/csrf` | Session | Return a session-bound synchronizer CSRF token for unsafe requests. `200`, `401`, `503`. |
 | `POST /api/v1/auth/logout` | Session + CSRF + exact Origin | Revoke current session and expire cookie. `204`, `401`, `403`, `503`. |
@@ -232,6 +232,8 @@ F01 implements only the identity/session endpoints below. FastAPI/Pydantic defin
 | `DELETE /api/v1/profile/evidence/{evidence_id}` | Session + CSRF | Remove owned reference according to retention rules. `204`, `404`, `401`. |
 
 Registration and password recovery are provider-controlled; the application exposes neither password nor account-recovery endpoints. The registration query option only starts Keycloak's configured self-registration flow. Candidate-profile API rows below are future proposals and are not implemented in F01.
+
+For browser navigation errors, the fixed redirect targets the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. Rate-limited redirects retain `Retry-After`. The homepage maps these codes to fixed messages and a retry action; unknown values are ignored.
 
 ### Error and HTTP behavior
 

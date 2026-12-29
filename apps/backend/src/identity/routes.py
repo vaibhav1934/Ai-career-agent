@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
-from starlette.responses import JSONResponse, RedirectResponse
+from starlette.responses import RedirectResponse
 
 from identity.service import (
     OIDC_BINDING_COOKIE,
@@ -102,21 +102,29 @@ class IdentityRoutes:
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
 
-    def _unavailable(self) -> JSONResponse:
-        return JSONResponse(
-            status_code=503,
-            content={"detail": "Authentication unavailable"},
-            headers={"Cache-Control": "no-store"},
+    def _browser_error(
+        self,
+        code: Literal["invalid", "unavailable", "rate_limited"],
+        *,
+        clear_binding: bool = False,
+        retry_after: int | None = None,
+    ) -> RedirectResponse:
+        result = RedirectResponse(
+            f"{str(self.settings.web_origin).rstrip('/')}/?auth_error={code}",
+            status_code=302,
         )
-
-    def _invalid(self) -> JSONResponse:
-        result = JSONResponse(
-            status_code=400,
-            content={"detail": "Invalid request"},
-            headers={"Cache-Control": "no-store"},
-        )
-        self._clear_cookie(result, OIDC_BINDING_COOKIE)
+        self._no_store(result)
+        if clear_binding:
+            self._clear_cookie(result, OIDC_BINDING_COOKIE)
+        if retry_after is not None:
+            result.headers["Retry-After"] = str(retry_after)
         return result
+
+    def _unavailable(self) -> RedirectResponse:
+        return self._browser_error("unavailable")
+
+    def _invalid(self) -> RedirectResponse:
+        return self._browser_error("invalid", clear_binding=True)
 
     def _record_rate_limit(self, request: Request, scope: str, maximum: int) -> None:
         self.store.enforce_rate_limit(scope, self._peer(request), maximum)
@@ -143,7 +151,10 @@ class IdentityRoutes:
             raise HTTPException(
                 status_code=401,
                 detail="Authentication required",
-                headers={"Cache-Control": "no-store"},
+                headers={
+                    "Cache-Control": "no-store",
+                    "Set-Cookie": response.headers["set-cookie"],
+                },
             )
         now = datetime.now(UTC)
         remaining = min(
@@ -158,32 +169,34 @@ class IdentityRoutes:
         @self.router.get(
             "/oidc/start",
             status_code=302,
+            response_class=RedirectResponse,
             responses={
-                302: {"description": "Redirect to the configured identity provider."},
-                400: {"model": AuthErrorResponse},
-                429: {"model": AuthErrorResponse},
-                503: {"model": AuthErrorResponse},
+                302: {
+                    "description": (
+                        "Redirect to the identity provider, or to the configured web origin with "
+                        "auth_error=invalid, unavailable, or rate_limited."
+                    ),
+                    "headers": {
+                        "Location": {"schema": {"type": "string"}},
+                        "Retry-After": {"schema": {"type": "integer"}},
+                    },
+                },
             },
         )
         async def oidc_start(
             request: Request,
-            mode: Annotated[Literal["login", "register"], Query()],
+            mode: Annotated[str, Query(description="Use login or register.")] = "",
             next_path: Annotated[str, Query(alias="next")] = "/",
         ) -> Response:
             try:
+                if mode not in ("login", "register"):
+                    return self._invalid()
                 return_path = safe_return_path(next_path)
                 self._record_rate_limit(request, "oidc-start", 10)
             except ValueError:
                 return self._invalid()
             except RateLimitExceeded as error:
-                return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Authentication unavailable"},
-                    headers={
-                        "Retry-After": str(error.retry_after),
-                        "Cache-Control": "no-store",
-                    },
-                )
+                return self._browser_error("rate_limited", retry_after=error.retry_after)
             except SQLAlchemyError as error:
                 logger.warning("Authentication database operation failed: %s", type(error).__name__)
                 return self._unavailable()
@@ -223,14 +236,7 @@ class IdentityRoutes:
                     return_path,
                 )
             except RateLimitExceeded as error:
-                return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Authentication unavailable"},
-                    headers={
-                        "Retry-After": str(error.retry_after),
-                        "Cache-Control": "no-store",
-                    },
-                )
+                return self._browser_error("rate_limited", retry_after=error.retry_after)
             except (httpx2.HTTPError, TimeoutError):
                 return self._unavailable()
             except OAuthError:
@@ -251,27 +257,27 @@ class IdentityRoutes:
         @self.router.get(
             "/oidc/callback",
             status_code=302,
+            response_class=RedirectResponse,
             responses={
-                302: {"description": "Return to the application after authentication."},
-                400: {"model": AuthErrorResponse},
-                429: {"model": AuthErrorResponse},
-                503: {"model": AuthErrorResponse},
+                302: {
+                    "description": (
+                        "Return to the application after authentication, or to the configured web "
+                        "origin with auth_error=invalid, unavailable, or rate_limited."
+                    ),
+                    "headers": {
+                        "Location": {"schema": {"type": "string"}},
+                        "Retry-After": {"schema": {"type": "integer"}},
+                    },
+                },
             },
         )
         async def oidc_callback(request: Request) -> Response:
             try:
                 self._record_rate_limit(request, "oidc-callback", 20)
             except RateLimitExceeded as error:
-                result = JSONResponse(
-                    status_code=429,
-                    content={"detail": "Authentication unavailable"},
-                    headers={
-                        "Retry-After": str(error.retry_after),
-                        "Cache-Control": "no-store",
-                    },
+                return self._browser_error(
+                    "rate_limited", clear_binding=True, retry_after=error.retry_after
                 )
-                self._clear_cookie(result, OIDC_BINDING_COOKIE)
-                return result
             except SQLAlchemyError as error:
                 logger.warning("Authentication database operation failed: %s", type(error).__name__)
                 return self._unavailable()

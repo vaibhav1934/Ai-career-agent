@@ -127,8 +127,11 @@ def test_token_exchange_fails_generically_while_local_keycloak_is_down(
 
     start, callback, elapsed = asyncio.run(run())
     assert start.status_code == 302
-    assert callback.status_code == 503
-    assert callback.json() == {"detail": "Authentication unavailable"}
+    assert callback.status_code == 302
+    assert callback.headers["location"] == (
+        f"{str(routes.settings.web_origin).rstrip('/')}/?auth_error=unavailable"
+    )
+    assert callback.content == b""
     assert elapsed <= 3.5
     print(f"token-exchange-outage elapsed_ms={elapsed * 1000:.1f}")
     with identity_store.sessions() as session:
@@ -176,8 +179,11 @@ def test_jwks_fetch_fails_generically_while_local_keycloak_is_down(
         return callback, elapsed, provider_transport
 
     callback, elapsed, provider_transport = asyncio.run(run())
-    assert callback.status_code == 503
-    assert callback.json() == {"detail": "Authentication unavailable"}
+    assert callback.status_code == 302
+    assert callback.headers["location"] == (
+        f"{str(routes.settings.web_origin).rstrip('/')}/?auth_error=unavailable"
+    )
+    assert callback.content == b""
     assert provider_transport.jwks_attempts == 1
     assert elapsed <= 3.5
     print(f"jwks-fetch-outage elapsed_ms={elapsed * 1000:.1f}")

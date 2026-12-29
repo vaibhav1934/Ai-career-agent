@@ -18,10 +18,12 @@ FastAPI/Pydantic defines the auth contracts; `packages/contracts/openapi.json` a
 
 | Endpoint | Authentication | Purpose / responses |
 |---|---|---|
-| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Begin OIDC Authorization Code + PKCE; safe local return path; `302`, generic `400`/`429`/`503`. |
-| `GET /api/v1/auth/oidc/callback` | One-time browser-bound OIDC transaction | Validate provider response and verified identity; provision/reuse local user and rotate app session; `302`, generic `400`/`429`/`503`. |
+| `GET /api/v1/auth/oidc/start?mode=login\|register` | Anonymous | Begin OIDC Authorization Code + PKCE; safe local return path; `302` to provider or fixed browser-error redirect. |
+| `GET /api/v1/auth/oidc/callback` | One-time browser-bound OIDC transaction | Validate provider response and verified identity; provision/reuse local user and rotate app session; `302` to application or fixed browser-error redirect. |
 | `GET /api/v1/auth/me` | Application session | Return local user ID, email, verification state and status; `200`, generic `401`/`503`. |
 | `GET /api/v1/auth/csrf` | Application session | Return in-memory synchronizer token for logout; `200`, generic `401`/`503`. |
 | `POST /api/v1/auth/logout` | Session + CSRF + exact Origin | Revoke local session and clear cookie; `204`, generic `401`/`403`/`503`. |
 
 Authlib validates OIDC state/nonce/PKCE and token claims through the configured issuer; the application additionally checks the issuer and required user claims. Password, email verification and password recovery remain Keycloak-controlled. App logout does not promise Keycloak SSO logout. No profile endpoints or business routes are implemented. Contract generation, stale-output checks, frontend typecheck and production build passed locally; full F01 acceptance evidence and remaining protocol/UI gaps are tracked in `planning/TRACEABILITY.md`.
+
+Browser-error redirects target only the configured web origin with `?auth_error=invalid`, `unavailable`, or `rate_limited`; rate-limited redirects retain `Retry-After`. No provider or input detail is forwarded. A 401 for a supplied invalid session clears its cookie; unrelated JSON API errors remain unchanged.

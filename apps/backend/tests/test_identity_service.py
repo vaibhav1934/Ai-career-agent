@@ -565,6 +565,38 @@ def test_database_failure_for_current_user_is_generic(
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("endpoint", ["/me", "/csrf", "/logout"])
+def test_invalid_session_401_deletes_the_cookie(
+    identity_store: IdentityStore, endpoint: str
+) -> None:
+    settings = get_settings()
+    routes = IdentityRoutes(settings, identity_store.sessions)
+    app = FastAPI()
+    app.state.identity_routes = routes
+    app.include_router(routes.router, prefix="/api/v1/auth")
+
+    async def run() -> None:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+            client.cookies.set(
+                SESSION_COOKIE, "invalid-session", domain="localhost.local", path="/"
+            )
+            method = "POST" if endpoint == "/logout" else "GET"
+            response = await client.request(method, f"/api/v1/auth{endpoint}")
+            assert SESSION_COOKIE not in client.cookies
+        assert response.status_code == 401
+        assert response.json() == {"detail": "Authentication required"}
+        cookie = response.headers["set-cookie"]
+        assert f"{SESSION_COOKIE}=" in cookie
+        assert "Max-Age=0" in cookie
+        assert "Path=/" in cookie
+        assert "HttpOnly" in cookie
+        assert "SameSite=lax" in cookie
+        assert response.headers["cache-control"] == "no-store"
+
+    asyncio.run(run())
+
+
 def test_rate_limit_uses_hashed_peer_and_resets_expired_window(
     identity_store: IdentityStore,
 ) -> None:
@@ -604,16 +636,24 @@ def test_auth_endpoints_reject_anonymous_and_open_redirect_requests(
             )
             invalid_callback = await client.get(
                 "/api/v1/auth/oidc/callback",
-                params={"code": "synthetic-code", "state": "unbound-state"},
+                params={"error": "synthetic-private-provider-detail", "state": "unbound-state"},
+            )
+            missing_mode = await client.get("/api/v1/auth/oidc/start")
+            invalid_mode = await client.get(
+                "/api/v1/auth/oidc/start", params={"mode": "synthetic-invalid"}
             )
         assert anonymous.status_code == 401
         assert anonymous.json() == {"detail": "Authentication required"}
-        assert redirect.status_code == 400
-        assert redirect.json() == {"detail": "Invalid request"}
-        assert invalid_callback.status_code == 400
-        assert invalid_callback.json() == {"detail": "Invalid request"}
+        for result in (redirect, invalid_callback, missing_mode, invalid_mode):
+            assert result.status_code == 302
+            assert result.headers["location"] == "http://localhost:3000/?auth_error=invalid"
+            assert result.content == b""
+            assert "synthetic" not in str(result.headers)
 
     asyncio.run(run())
+    with identity_store.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(AppUser)) == 0
+        assert session.scalar(select(func.count()).select_from(AppSession)) == 0
 
 
 @pytest.mark.parametrize(
@@ -678,10 +718,14 @@ def test_callback_rejects_invalid_provider_claims(
                 "/api/v1/auth/oidc/callback",
                 params={"code": "synthetic-code", "state": state},
             )
-        assert response.status_code == 400
-        assert response.json() == {"detail": "Invalid request"}
+        assert response.status_code == 302
+        assert response.headers["location"] == "http://localhost:3000/?auth_error=invalid"
+        assert response.content == b""
 
     asyncio.run(run())
+    with identity_store.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(AppUser)) == 0
+        assert session.scalar(select(func.count()).select_from(AppSession)) == 0
 
 
 def test_cors_is_restricted_to_configured_web_origin() -> None:

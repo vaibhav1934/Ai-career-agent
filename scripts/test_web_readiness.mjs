@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { authErrorMessage } from "../apps/web/app/auth-error.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const webDirectory = resolve(root, "apps/web");
@@ -84,6 +85,18 @@ async function stopNext(instance) {
 
 let next;
 try {
+  assert.equal(authErrorMessage("?auth_error=invalid"), "Sign-in could not be completed.");
+  assert.equal(
+    authErrorMessage("?auth_error=unavailable"),
+    "Authentication is temporarily unavailable.",
+  );
+  assert.equal(
+    authErrorMessage("?auth_error=rate_limited"),
+    "Too many sign-in attempts. Please wait and try again.",
+  );
+  assert.equal(authErrorMessage("?auth_error=synthetic-untrusted-detail"), null);
+  assert.equal(authErrorMessage(""), null);
+  console.log("authentication error mapping: fixed messages only");
   next = await startNext();
   const response = await fetch(next.url, {
     signal: AbortSignal.timeout(7_000),

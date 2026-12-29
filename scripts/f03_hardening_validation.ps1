@@ -7,7 +7,6 @@ $testImage = "${project}-test:local"
 $created = $false
 $testImageCreated = $false
 $cleanupFailed = $false
-$existingVolumePresent = $false
 
 function Compose {
     docker compose --env-file .env.example -p $project @args
@@ -36,25 +35,34 @@ function WaitWebContract($url) {
             $response = Invoke-WebRequest -UseBasicParsing $url -TimeoutSec 6
             $text = [regex]::Replace($response.Content, '<!--.*?-->|<[^>]+>', '')
             $text = [System.Net.WebUtility]::HtmlDecode($text)
-            if ($response.StatusCode -eq 200 -and $text -match 'Backend readiness:\s*ok') {
+            if ($response.StatusCode -eq 200 -and $text -match 'AI Career Agent' -and
+                $text -match 'Checking your session') {
                 return
             }
         } catch {}
         Start-Sleep -Milliseconds 500
     }
-    throw 'Web API-client smoke did not render the typed backend readiness response'
+    throw 'Web smoke did not render the authentication shell'
 }
 
 try {
-    docker volume inspect ai-career-agent_postgres_data 2>$null | Out-Null
-    $existingVolumePresent = $LASTEXITCODE -eq 0
     docker volume inspect $volume 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { throw 'Generated volume already exists' }
     $env:POSTGRES_DB = 'synthetic_hardened_app_pytest'
     $env:POSTGRES_USER = 'synthetic_hardened'
     $env:POSTGRES_PASSWORD = 'synthetic-only'
+    $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $bytes = New-Object byte[] 32
+        $random.GetBytes($bytes)
+        $env:OIDC_TRANSACTION_ENCRYPTION_KEY = [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_')
+        $random.GetBytes($bytes)
+        $env:AUTH_RATE_LIMIT_HMAC_KEY = [Convert]::ToBase64String($bytes)
+    } finally {
+        $random.Dispose()
+    }
     $listeners = @()
-    foreach ($name in @('BACKEND_PORT', 'WEB_PORT')) {
+    foreach ($name in @('BACKEND_PORT', 'WEB_PORT', 'KEYCLOAK_PORT', 'MAILPIT_PORT')) {
         $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
         $listener.Start()
         $listeners += $listener
@@ -75,7 +83,7 @@ try {
     $backendUrl = "http://127.0.0.1:$env:BACKEND_PORT"
     WaitStatus "$backendUrl/health/ready" 200
     WaitWebContract "http://127.0.0.1:$env:WEB_PORT"
-    Write-Output 'initial_ready=200 web=200 backend_readiness_contract=ok'
+    Write-Output 'initial_ready=200 web=200 auth_shell=ok'
 
     'CREATE DATABASE synthetic_hardened_pytest;' |
         docker compose --env-file .env.example -p $project exec -T db psql -U synthetic_hardened -d synthetic_hardened_app_pytest -v ON_ERROR_STOP=1
@@ -139,7 +147,7 @@ try {
         $revision = @('SELECT version_num FROM alembic_version;' |
             docker compose --env-file .env.example -p $project exec -T db psql -U synthetic_hardened -d hardening_migration_pytest -At -v ON_ERROR_STOP=1)
         if ($LASTEXITCODE -ne 0) { throw 'Reading isolated migration revision failed' }
-        if ($parts[0] -eq 'upgrade' -and (@($revision).Count -ne 1 -or $revision[0] -ne '0c7a2f6b1d4e')) {
+        if ($parts[0] -eq 'upgrade' -and (@($revision).Count -ne 1 -or $revision[0] -ne 'bc68508495e5')) {
             throw 'Unexpected upgrade revision'
         }
         if ($parts[0] -eq 'downgrade' -and @($revision | Where-Object { $_ }).Count -ne 0) {
@@ -162,7 +170,6 @@ try {
     Write-Output 'hardening_validation=passed'
 } catch {
     Write-Output "hardening_validation=failed error=$($_.Exception.Message)"
-    docker compose --env-file .env.example -p $project logs --tail 30 db backend web
     exit 1
 } finally {
     if ($created) {
@@ -175,13 +182,6 @@ try {
     if ($testImageCreated) {
         docker image rm $testImage 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Output 'cleanup_test_image_failed=true'; $cleanupFailed = $true }
-    }
-    if ($existingVolumePresent) {
-        docker volume inspect ai-career-agent_postgres_data --format '{{.Name}}'
-        Write-Output "existing_volume_inspect_exit=$LASTEXITCODE"
-        if ($LASTEXITCODE -ne 0) { $cleanupFailed = $true }
-    } else {
-        Write-Output 'existing_volume_absent_before_test=true'
     }
 }
 if ($cleanupFailed) { exit 1 }

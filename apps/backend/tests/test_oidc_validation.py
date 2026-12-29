@@ -175,6 +175,15 @@ def _base64url(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 
 
+def _assert_error_redirect(response: httpx.Response, code: str) -> None:
+    assert response.status_code == 302
+    assert response.headers["location"] == (
+        f"{str(get_settings().web_origin).rstrip('/')}/?auth_error={code}"
+    )
+    assert response.headers["cache-control"] == "no-store"
+    assert response.content == b""
+
+
 def _make_routes(
     identity_store: IdentityStore,
     scenario: str,
@@ -288,8 +297,7 @@ def test_real_callback_validation_rejects_bad_protocol_inputs_generically(
         return response
 
     response = asyncio.run(run())
-    assert response.status_code == 400
-    assert response.json() == {"detail": "Invalid request"}
+    _assert_error_redirect(response, "invalid")
     assert "synthetic" not in response.text
     assert (provider.jwks_requests > 0) is expected_jwks
     if change == "pkce":
@@ -319,8 +327,7 @@ def test_provider_rejects_replayed_authorization_code_after_a_valid_callback(
 
     accepted, rejected = asyncio.run(run())
     assert accepted.status_code == 302
-    assert rejected.status_code == 400
-    assert rejected.json() == {"detail": "Invalid request"}
+    _assert_error_redirect(rejected, "invalid")
     assert provider.token_requests == 2
     with identity_store.sessions() as session:
         assert session.scalar(select(func.count()).select_from(AppUser)) == 1
@@ -361,8 +368,7 @@ def test_replayed_callback_state_does_not_exchange_code_again(
 
     accepted, rejected = asyncio.run(run())
     assert accepted.status_code == 302
-    assert rejected.status_code == 400
-    assert rejected.json() == {"detail": "Invalid request"}
+    _assert_error_redirect(rejected, "invalid")
     assert provider.token_requests == 1
     with identity_store.sessions() as session:
         assert session.scalar(select(func.count()).select_from(AppUser)) == 1
@@ -416,9 +422,11 @@ def test_oidc_start_rate_limit_allows_ten_and_rejects_the_eleventh(
 
     responses = asyncio.run(run())
     assert [response.status_code for response in responses[:10]] == [302] * 10
-    assert responses[10].status_code == 429
-    assert responses[10].json() == {"detail": "Authentication unavailable"}
+    _assert_error_redirect(responses[10], "rate_limited")
     assert "Retry-After" in responses[10].headers
+    with identity_store.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(AppUser)) == 0
+        assert session.scalar(select(func.count()).select_from(AppSession)) == 0
 
 
 def test_oidc_callback_rate_limit_allows_twenty_and_rejects_the_twenty_first(
@@ -442,7 +450,42 @@ def test_oidc_callback_rate_limit_allows_twenty_and_rejects_the_twenty_first(
             ]
 
     responses = asyncio.run(run())
-    assert [response.status_code for response in responses[:20]] == [400] * 20
-    assert responses[20].status_code == 429
-    assert responses[20].json() == {"detail": "Authentication unavailable"}
+    for response in responses[:20]:
+        _assert_error_redirect(response, "invalid")
+    _assert_error_redirect(responses[20], "rate_limited")
     assert "Retry-After" in responses[20].headers
+    with identity_store.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(AppUser)) == 0
+        assert session.scalar(select(func.count()).select_from(AppSession)) == 0
+
+
+@pytest.mark.parametrize("stage", ["start", "callback"])
+def test_provider_failure_redirects_without_disclosing_details(
+    identity_store: IdentityStore, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    routes, provider, app = _make_routes(identity_store, "valid")
+    original = provider.handle
+
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        if stage == "start" or request.url.path.endswith("/protocol/openid-connect/token"):
+            raise httpx2.ConnectError("synthetic-provider-private-detail", request=request)
+        return original(request)
+
+    monkeypatch.setattr(provider, "handle", fail)
+    routes.client.client_kwargs["transport"] = httpx2.MockTransport(provider.handle)
+
+    async def run() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://localhost:8000"
+        ) as client:
+            if stage == "start":
+                return await client.get("/api/v1/auth/oidc/start?mode=login")
+            return await _start_and_callback(provider, client, routes)
+
+    response = asyncio.run(run())
+    _assert_error_redirect(response, "unavailable")
+    assert "synthetic-provider-private-detail" not in str(response.headers)
+    with identity_store.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(AppUser)) == 0
+        assert session.scalar(select(func.count()).select_from(AppSession)) == 0
