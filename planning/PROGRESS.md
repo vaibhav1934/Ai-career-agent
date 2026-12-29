@@ -2,7 +2,7 @@
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
 ## Quality-tooling branch
-Owner authorized tooling only, with no application behavior changes or merge. Local backend coverage passed 102 tests with 3 skips; the isolated real-Keycloak browser suite passed 4 tests, including accelerated session expiry. Ruff and ESLint expose existing unsuppressed findings and remain failing pending owner direction; see `docs/handover/KNOWN_ISSUES.md` and `docs/handover/TEST_REPORT.md`. CI and CodeQL require hosted verification. Existing F01 partial criteria and production decisions remain open.
+Owner authorized tooling only, with no application behavior changes or merge. Local backend coverage passed 102 tests with 3 skips; the isolated real-Keycloak browser suite passed 4 tests, including accelerated session expiry. On implementation commit `9b25c56acce05219970aa1ca2384d634940a2e06`, [CI run 31](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105286) failed the newly enabled Ruff and ESLint checks, while the other jobs passed; [CodeQL run 1](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105362) passed with zero open branch alerts. Findings remain unsuppressed pending owner direction; see `docs/handover/KNOWN_ISSUES.md` and `docs/handover/TEST_REPORT.md`. Existing F01 partial criteria and production decisions remain open.
 
 ## M01-F03 closure
 Status: closed with owner approval on 28 December 2026; ready for M01-F04.

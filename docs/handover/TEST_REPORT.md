@@ -17,8 +17,11 @@ All commands below use the locked project environment. No application findings w
 | `pnpm exec playwright install chromium` | Passed with browser binaries under project-local `node_modules/.cache/ms-playwright`. |
 | First `pnpm test:e2e` | Failed: three auth-error tests failed; registration, email verification, sign-in/out and accelerated session-expiry test passed with real local Keycloak and Mailpit. The isolated project and its volume were removed. |
 | Final `pnpm test:e2e` | Passed: 4 tests, including all three error messages and the complete synthetic-user flow with real Keycloak and Mailpit. The test selector was narrowed to the requested alert text; no application code changed. The isolated project and its volume were removed. |
+| Pinned TruffleHog, feature range `f559bd29..9b25c56` | Passed locally with verification disabled and output withheld. |
 
-CI and CodeQL results require hosted execution. Existing F01 partial criteria are not upgraded by this tooling record.
+Hosted [CI run 31](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105286) on `9b25c56acce05219970aa1ca2384d634940a2e06` failed only its newly enabled Ruff and ESLint checks. Backend tests passed 102 with 3 skipped and 88% reported coverage; browser tests passed 4; migrations, contracts, build, typecheck, readiness, dependency audits and secret scan passed. The browser job took 102 seconds; the backend job took 93 seconds. The previous main run's backend job took 88 seconds; durations vary and do not isolate instrumentation overhead.
+
+[CodeQL run 1](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105362) passed for Python and JavaScript/TypeScript in parallel (48 and 43 seconds respectively); the GitHub code-scanning API returned zero open alerts for the feature branch. Dependabot is configured, but no scheduled update run has yet been observed. Existing F01 partial criteria are not upgraded by this tooling record.
 
 | Command | Result |
 |---|---|
