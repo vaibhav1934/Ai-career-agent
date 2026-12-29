@@ -9,9 +9,11 @@
   "scripts": {
     "check:f01": "node scripts/check-f01.mjs",
     "api:generate": "uv run --locked python scripts/export_openapi.py --write && node scripts/generate_api_types.mjs --write",
-    "api:check": "uv run --locked python scripts/export_openapi.py --check && node scripts/generate_api_types.mjs --check"
+    "api:check": "uv run --locked python scripts/export_openapi.py --check && node scripts/generate_api_types.mjs --check",
+    "test:e2e": "node scripts/quality_e2e.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "openapi-typescript": "7.13.0"
   }
 }

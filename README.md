@@ -97,7 +97,21 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm audit --recursive --audit-level=lo
 
 Backend pytest and Alembic migration checks require a separately isolated, disposable PostgreSQL database configured with `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` and `DATABASE_PASSWORD`; do not point them at the persistent development volume. Tests drop and recreate tables. Explicitly set `DATABASE_NAME` in the process environment to a name ending in `_pytest` (for example, `career_agent_pytest`); a value only in `.env` is not accepted. The suffix is a safety check, not isolation: use a disposable database and restricted credentials.
 
-From the repository root, set `$env:PYTHONPATH = "apps/backend/src"` and `$env:DATABASE_NAME = "career_agent_pytest"` (plus the other connection variables) before running `uv run --locked pytest apps/backend/tests -q`. For isolated migration checks, from `apps/backend` first run `uv run --project ../.. --locked python tests/db_safety.py`, then `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` (repeat upgrade to verify idempotence) and `... downgrade base`. The guard does not change ordinary Alembic commands, so always run it before test migrations. The frontend package has no standalone lint script; CI runs its existing strict typecheck, readiness integration test and production build rather than introducing a new lint dependency.
+From the repository root, set `$env:PYTHONPATH = "apps/backend/src"` and `$env:DATABASE_NAME = "career_agent_pytest"` (plus the other connection variables) before running `uv run --locked pytest apps/backend/tests -q --cov=apps/backend/src --cov-report=term`. For isolated migration checks, from `apps/backend` first run `uv run --project ../.. --locked python tests/db_safety.py`, then `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` (repeat upgrade to verify idempotence) and `... downgrade base`. The guard does not change ordinary Alembic commands, so always run it before test migrations.
+
+## Quality tooling
+
+The quality-tooling branch adds Ruff security rules (only test-file `S101` is ignored), pytest-cov 7.1.0 without a coverage threshold, ESLint 9.39.3 with Next.js 16.5.3 and React Hooks 7.1.0 rules, and Playwright 1.66.1. Ruff is pinned to 0.17.8. A separate CodeQL workflow analyzes Python and JavaScript/TypeScript with job-scoped permissions; weekly Dependabot updates group minor and patch releases. The new Ruff and ESLint baselines currently report existing findings; they are not suppressed or fixed by this tooling change. See [KNOWN_ISSUES](docs/handover/KNOWN_ISSUES.md).
+
+Run frontend lint with `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint`. To run browser tests, ensure localhost ports 3000, 8000, 8025 and 8080 are free, then:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) 'node_modules\.cache\ms-playwright'
+npm exec --yes --package=pnpm@12.31.0 -- pnpm exec playwright install chromium
+npm exec --yes --package=pnpm@12.31.0 -- pnpm test:e2e
+```
+
+The browser runner creates a random Compose project, synthetic credentials and a disposable `_pytest` database, applies migrations explicitly, and removes only that project's containers and volume. It refuses to start if a required port is occupied. Session expiry is accelerated by changing only the synthetic user's session in that isolated database; it is not a real-time 30-minute test. It disables traces, screenshots and video and does not upload artifacts. Existing development volumes must not be used by this runner.
 
 ## M02-F01 identity and sessions
 

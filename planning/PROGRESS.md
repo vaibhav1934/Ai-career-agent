@@ -1,6 +1,9 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## Quality-tooling branch
+Owner authorized tooling only, with no application behavior changes or merge. Local backend coverage passed 102 tests with 3 skips; the isolated real-Keycloak browser suite passed 4 tests, including accelerated session expiry. Ruff and ESLint expose existing unsuppressed findings and remain failing pending owner direction; see `docs/handover/KNOWN_ISSUES.md` and `docs/handover/TEST_REPORT.md`. CI and CodeQL require hosted verification. Existing F01 partial criteria and production decisions remain open.
+
 ## M01-F03 closure
 Status: closed with owner approval on 28 December 2026; ready for M01-F04.
 

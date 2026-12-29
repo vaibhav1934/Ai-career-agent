@@ -1,5 +1,25 @@
 # Test Report
 
+## Quality-tooling branch: initial local evidence
+
+All commands below use the locked project environment. No application findings were fixed or suppressed.
+
+| Command | Observed result |
+|---|---|
+| `uv sync --all-groups`; `uv lock --check` | Passed; pytest-cov 7.1.0 installed into the project environment. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm install --no-frozen-lockfile`; `pnpm install --frozen-lockfile --lockfile-only` | Passed; pnpm flagged ESLint 9.39.3 as deprecated. |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests --output-format concise` | Failed with eight S-rule findings; locations and assessment in KNOWN_ISSUES. |
+| `pnpm --filter career-agent-web lint` | Failed: one React Hooks error and one Next.js warning; details in KNOWN_ISSUES. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests`; `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; 19 files checked by each. |
+| `uv run --locked pytest apps/backend/tests -q --cov=apps/backend/src --cov-report=term` | Passed against a disposable PostgreSQL container and `_pytest` database: 102 passed, 3 skipped, 90% reported coverage; child-process instrumentation limitation in KNOWN_ISSUES. |
+| `pnpm api:check`; `pnpm --filter career-agent-web typecheck`; `pnpm --filter career-agent-web exec next build`; `pnpm --filter career-agent-web test:readiness` | Passed. Build emitted the existing Next experimental-setting notice; readiness emitted a Node module-type warning. |
+| `uv audit --locked --preview-features audit-command`; `pnpm audit --recursive --audit-level=low` | Passed: no known vulnerabilities or adverse project statuses reported. |
+| `pnpm exec playwright install chromium` | Passed with browser binaries under project-local `node_modules/.cache/ms-playwright`. |
+| First `pnpm test:e2e` | Failed: three auth-error tests failed; registration, email verification, sign-in/out and accelerated session-expiry test passed with real local Keycloak and Mailpit. The isolated project and its volume were removed. |
+| Final `pnpm test:e2e` | Passed: 4 tests, including all three error messages and the complete synthetic-user flow with real Keycloak and Mailpit. The test selector was narrowed to the requested alert text; no application code changed. The isolated project and its volume were removed. |
+
+CI and CodeQL results require hosted execution. Existing F01 partial criteria are not upgraded by this tooling record.
+
 | Command | Result |
 |---|---|
 | `uv python install 3.13` | Passed: Python 3.13.15 installed through uv |

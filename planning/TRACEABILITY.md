@@ -1,4 +1,5 @@
 # Requirements traceability
+Quality-tooling evidence is recorded separately in `docs/handover/TEST_REPORT.md`; adding tests does not by itself change any F01 acceptance status. The new Ruff and ESLint findings remain open in `docs/handover/KNOWN_ISSUES.md`.
 Product requirement tests below remain pending; executed M01 foundation tests are recorded separately. M02-F01 implementation is owner-authorized and locally validated; the feature has not passed independent review or owner closure approval. Its acceptance status is recorded criterion-by-criterion below.
 | Requirement | Epic | Test ID | Acceptance | Code/evidence | Status |
 |---|---|---|---|---|---|
