@@ -16,6 +16,19 @@ F01 creates only these tables:
 | `oidc_login_transaction` | One-use state and browser-binding digests, encrypted Authlib transaction state (including PKCE verifier/nonce), safe return path, expiry index. |
 | `auth_rate_limit_window` | HMAC-derived key digest, window count and expiry; no raw client IP is persisted. |
 
-No password, access token, refresh token, ID token, candidate profile, fact, evidence, job or application table is introduced. Session idle timeout is 30 minutes and absolute lifetime is 12 hours. The Keycloak database is managed separately by the Compose bootstrap script and is not an application Alembic schema.
+F01 introduces no password, access token, refresh token, ID token, candidate profile, fact, evidence, job or application table. Session idle timeout is 30 minutes and absolute lifetime is 12 hours. The Keycloak database is managed separately by the Compose bootstrap script and is not an application Alembic schema.
 
 The pytest schema fixture uses the isolated F01 test database and drops its test tables after each fixture. The default development volume must not be used for migration or test lifecycle checks.
+
+## M02-F02 structural ownership migration
+
+Revision `a60f2f13d7c9` (`apps/backend/migrations/versions/a60f2f13d7c9_m02_f02_ownership_constraints.py`) follows F01 revision `bc68508495e5`. It adds the following structural-only tables; no profile/fact/evidence content fields or APIs are included.
+
+| Table | Structural columns and constraints |
+|---|---|
+| `candidate_profile` | UUID `id` primary key; `owner_user_id` restricted FK to `app_user`; `created_at`; unique `owner_user_id` and `(id, owner_user_id)`. |
+| `candidate_fact` | UUID `id` primary key; `profile_id`, `owner_user_id`, `created_at`; unique `(id, owner_user_id)`; composite restricted FK `(profile_id, owner_user_id)` to `candidate_profile`; index `(owner_user_id, profile_id)`. |
+| `evidence_record` | UUID `id` primary key; `profile_id`, `owner_user_id`, `created_at`; unique `(id, owner_user_id)`; composite restricted FK `(profile_id, owner_user_id)` to `candidate_profile`; index `(owner_user_id, profile_id)`. |
+| `fact_evidence` | Composite primary key `(fact_id, evidence_id)`; `owner_user_id`, `created_at`; composite restricted FKs to fact and evidence with the same owner. |
+
+The migration leaves the F01 `(issuer, subject)` unique constraint intact and downgrades only these four tables. Gate B applied the migration twice to an isolated tmpfs PostgreSQL database; the migrated-schema PostgreSQL tests verified duplicate identity/profile-owner rejection and cross-owner composite-FK rejection before a successful downgrade. The existing and backup volumes were not accessed.

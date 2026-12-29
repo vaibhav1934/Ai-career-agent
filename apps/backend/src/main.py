@@ -12,6 +12,7 @@ from core.database import (
     readiness_deadline,
     session_factory,
 )
+from core.ownership import OwnedResourceNotFound
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -95,6 +96,20 @@ app = FastAPI(
     redoc_url=None,
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(OwnedResourceNotFound)
+async def owned_resource_not_found(
+    _request: Request,
+    _error: Exception,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"detail": "Not found"},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[str(settings.web_origin).rstrip("/")],

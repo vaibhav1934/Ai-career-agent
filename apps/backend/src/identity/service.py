@@ -61,6 +61,11 @@ class SessionContext:
     absolute_expires_at: datetime
 
 
+@dataclass(frozen=True)
+class VerifiedPrincipal:
+    user_id: uuid.UUID
+
+
 def digest(value: str) -> bytes:
     return hashlib.sha256(value.encode("utf-8")).digest()
 

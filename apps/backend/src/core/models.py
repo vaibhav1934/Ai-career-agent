@@ -5,9 +5,11 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
+    PrimaryKeyConstraint,
     String,
     Text,
     UniqueConstraint,
@@ -38,6 +40,89 @@ class AppUser(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OwnedEntity:
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("app_user.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
+class CandidateProfile(OwnedEntity, Base):
+    __tablename__ = "candidate_profile"
+    __table_args__ = (
+        UniqueConstraint("owner_user_id", name="uq_candidate_profile_owner_user_id"),
+        UniqueConstraint("id", "owner_user_id", name="uq_candidate_profile_id_owner"),
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class CandidateFact(OwnedEntity, Base):
+    __tablename__ = "candidate_fact"
+    __table_args__ = (
+        UniqueConstraint("id", "owner_user_id", name="uq_candidate_fact_id_owner"),
+        ForeignKeyConstraint(
+            ["profile_id", "owner_user_id"],
+            ["candidate_profile.id", "candidate_profile.owner_user_id"],
+            name="fk_candidate_fact_profile_owner",
+            ondelete="RESTRICT",
+        ),
+        Index("ix_candidate_fact_owner_profile", "owner_user_id", "profile_id"),
+    )
+
+    profile_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class EvidenceRecord(OwnedEntity, Base):
+    __tablename__ = "evidence_record"
+    __table_args__ = (
+        UniqueConstraint("id", "owner_user_id", name="uq_evidence_record_id_owner"),
+        ForeignKeyConstraint(
+            ["profile_id", "owner_user_id"],
+            ["candidate_profile.id", "candidate_profile.owner_user_id"],
+            name="fk_evidence_record_profile_owner",
+            ondelete="RESTRICT",
+        ),
+        Index("ix_evidence_record_owner_profile", "owner_user_id", "profile_id"),
+    )
+
+    profile_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class FactEvidence(Base):
+    __tablename__ = "fact_evidence"
+    __table_args__ = (
+        PrimaryKeyConstraint("fact_id", "evidence_id", name="pk_fact_evidence"),
+        ForeignKeyConstraint(
+            ["fact_id", "owner_user_id"],
+            ["candidate_fact.id", "candidate_fact.owner_user_id"],
+            name="fk_fact_evidence_fact_owner",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["evidence_id", "owner_user_id"],
+            ["evidence_record.id", "evidence_record.owner_user_id"],
+            name="fk_fact_evidence_evidence_owner",
+            ondelete="RESTRICT",
+        ),
+    )
+
+    fact_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    evidence_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class ExternalIdentity(Base):

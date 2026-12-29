@@ -36,3 +36,22 @@ def test_oidc_navigation_contract_describes_redirect_responses() -> None:
         assert "auth_error=invalid, unavailable, or rate_limited" in redirect["description"]
         assert "content" not in redirect
         assert not {"400", "429", "503"} & responses.keys()
+
+
+def test_m02_f02_preserves_f01_auth_openapi_contract() -> None:
+    paths = main.app.openapi()["paths"]
+    me = paths["/api/v1/auth/me"]["get"]["responses"]
+    csrf = paths["/api/v1/auth/csrf"]["get"]["responses"]
+    logout = paths["/api/v1/auth/logout"]["post"]["responses"]
+
+    assert me["200"]["content"]["application/json"]["schema"]["$ref"] == (
+        "#/components/schemas/CurrentUserResponse"
+    )
+    assert {"200", "401", "503"} <= me.keys()
+    assert csrf["200"]["content"]["application/json"]["schema"]["$ref"] == (
+        "#/components/schemas/CsrfResponse"
+    )
+    assert {"200", "401", "403", "503"} <= csrf.keys()
+    assert logout["204"]["description"] == "Successful Response"
+    assert {"204", "401", "403", "503"} <= logout.keys()
+    assert not any(path.startswith("/api/v1/profile") for path in paths)

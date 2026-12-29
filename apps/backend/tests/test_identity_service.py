@@ -26,7 +26,7 @@ from identity.service import (
     IdentityStore,
     InvalidOidcTransaction,
     RateLimitExceeded,
-    SessionContext,
+    VerifiedPrincipal,
     safe_return_path,
 )
 from sqlalchemy import func, select, update
@@ -436,7 +436,7 @@ def test_unverified_session_only_reaches_current_user_and_logout(
 
     @app.get("/test-only")
     def test_only(
-        _context: Annotated[SessionContext, Depends(require_verified_principal)],
+        _principal: Annotated[VerifiedPrincipal, Depends(require_verified_principal)],
     ) -> dict[str, bool]:
         return {"allowed": True}
 
