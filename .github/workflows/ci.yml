@@ -170,6 +170,12 @@ jobs:
             head="$PUSH_HEAD"
           fi
 
+          if [[ "$EVENT_NAME" != "pull_request" && "$GITHUB_REF" == refs/heads/* &&
+                "$GITHUB_REF" != "refs/heads/main" &&
+                ( -z "$base" || "$base" == "0000000000000000000000000000000000000000" ) ]]; then
+            base="$(git merge-base origin/main "$head")"
+          fi
+
           args=(git file:///repo --branch "$head" --fail --fail-on-scan-errors --no-update --no-verification)
           if [[ -n "$base" && "$base" != "0000000000000000000000000000000000000000" ]]; then
             args+=(--since-commit "$base")
