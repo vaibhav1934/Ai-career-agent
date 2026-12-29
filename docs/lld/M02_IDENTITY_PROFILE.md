@@ -1,11 +1,11 @@
 # M02 — Identity and Candidate Profile Low-Level Design
 
-**Status:** M02-F01 implementation delivered on `feature/m02-f01`; independent review and owner closure approval remain pending
+**Status:** M02-F01 owner-approved and merged to `main`; partial criteria remain open
 **Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`, with approved M02 planning baseline `79ed1cb2b52fad5c1394a349aa51288cabba1f7b`
 **Decision reference:** [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md)
 **Scope boundary:** Owner approval authorizes M02-F01 only. It does not authorize M02-F02 or later, production deployment, paid services, profile CRUD, or changes to M01 behavior.
 
-Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). Local backend, migration, contract, frontend, and dependency checks have run; criteria without complete evidence remain Partial or Pending. This status is not an independent review or owner approval.
+Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). The owner approved F01's merge at `24dc83472d74d39ca608426d9d58d08b4baacca0`; its code review was AI-assisted and did not rerun the suite, not a human independent review. Criteria without complete evidence remain Partial or Pending.
 
 ## 1. Requirements and scope
 

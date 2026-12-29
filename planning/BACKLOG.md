@@ -26,7 +26,7 @@ Core estimate: 22–34 engineering person-days. F01 architecture is approved, bu
 
 ### M02-F01 delivery status
 
-F01 implementation is on `feature/m02-f01` from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. Local backend tests, isolated migrations, generated contracts, frontend validation and dependency audits have run; the acceptance matrix records Partial/Pending items. Initial hosted run 52263001458 exposed a credential-free Keycloak JDBC URL scanner false positive; Compose now uses the pinned provider's supported split DB settings. Corrected hosted [run 52263746062](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52263746062) passed all jobs, including 68 backend tests and the secret scan. Independent review and owner closure approval remain pending. F02 must not start until those gates and its separate scope approval are complete.
+The owner approved F01 head `71886c3532d113a9f0ad4186304e92fab31d0a0c`, merged as `24dc83472d74d39ca608426d9d58d08b4baacca0`. The review was AI-assisted, did not rerun the test suite, and was not a human independent review. The acceptance matrix retains its Partial/Pending items. Merge [run 27](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52468079151) failed on a historical credential-free JDBC false positive; the scan-range fix was merged as `0bf30580f87d3293a5eb083b7164d242ea068363` and [run 29](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471689908) passed. Browser session-expiry coverage, the unknown pre-clone development-volume state, the Keycloak registration quirk and production decisions remain open. F02 requires its own scope approval and has not started.
 
 ## M01-F01 subtask
 Repository Foundation and Toolchain Configuration:

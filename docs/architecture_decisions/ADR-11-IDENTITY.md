@@ -1,9 +1,11 @@
 # ADR-11 — Identity, sessions, and candidate ownership
 
-**Status:** Owner-approved for M02-F01 implementation; implementation is on `feature/m02-f01`; independent review and owner closure approval remain pending
+**Status:** M02-F01 owner-approved and merged to `main`; production decisions remain open
 **Scope:** Identity architecture for M02. Approval authorizes only the M02-F01 implementation scope and does not approve production deployment, profile features, or M02 closure.
 
 Local implementation and test evidence is tracked in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). No production identity-provider, hosting, retention, backup, or privileged-role decision is made by this implementation.
+
+The owner approved merging F01 at `71886c3532d113a9f0ad4186304e92fab31d0a0c`; the merge is `24dc83472d74d39ca608426d9d58d08b4baacca0`. The code review was AI-assisted and did not rerun the test suite; it was not a human independent review. Partial acceptance criteria and production gates remain open.
 
 ## Context
 

@@ -347,7 +347,7 @@ Fresh-clone, Windows/Docker, frontend, migration, contract, audit and hosted CI 
 
 On 28 December 2026 the owner approved F06 closure, reporting independent repository review, handover review and successful hosted CI. Approved feature head: `3f497ff7a0644b863445e6a1e8f39ca95eb70a95`; [run 9](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52245088015) passed all jobs on that commit. This records the owner's review statement, not an independent review conducted by this task. F06 was merged as `22c48ec4d60e87a321c7986331f78b994b951199`; post-merge [run 11](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52247115686) passed. This merge commit is the approved M01 baseline.
 
-## M02-F01 implementation handoff — not an independent review
+## M02-F01 implementation handoff — historical, not an independent review
 
 F01 is implemented on `feature/m02-f01` from approved M01 baseline `0fddc424266e66f198b344ef519c6bca161670c0`. This section records implementation evidence and outstanding acceptance coverage only; it is not an independent review, security certification, owner approval, or closure verdict.
 
@@ -386,3 +386,11 @@ Clean-clone README setup and stale-generated-output negative controls are now co
 ## M02-F01 review-finding fixes — implementation evidence only
 
 The three requested fixes update the isolated hardening harness, replace expected OIDC browser JSON failures with fixed-code redirects, and send the deleting session cookie on 401. The harness completed in its own Compose project; tests retained the no-user/no-session assertions. Production-browser checks observed all three fixed messages and a retry action. Detailed commands and limitations are in TEST_REPORT and KNOWN_ISSUES. This is not a new independent review or owner approval.
+
+## M02-F01 owner approval and merge
+
+On 29 December 2026 the owner approved merging F01 head `71886c3532d113a9f0ad4186304e92fab31d0a0c`; its non-fast-forward merge is `24dc83472d74d39ca608426d9d58d08b4baacca0`. The code review was AI-assisted and did not rerun the test suite. No human independent review or production certification is claimed. The later CI runs executed their own checks separately from that review.
+
+Merge [run 27](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52468079151) failed its history scan on the previously identified credential-free JDBC value in `7a57466fe8da40cf4d33b92b372505328a2ed362`. The owner approved a range-selection fix, not an exclusion or result filter. Fix commit `75c515679d742db6644d56a4872f6160010df1d0` passed branch [run 28](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471404754); fix merge `0bf30580f87d3293a5eb083b7164d242ea068363` passed main [run 29](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471689908). A full-history scan will still report the historical finding. See TEST_REPORT for the exact local checks.
+
+The approval does not upgrade partial acceptance criteria or resolve browser session-expiry coverage, the unknown pre-clone development-volume state, the Keycloak registration quirk or production decisions. No M02-F02 work is authorized by this record.
