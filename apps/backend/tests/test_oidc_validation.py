@@ -31,10 +31,9 @@ class SyntheticProvider:
         self.scenario = scenario
         self.client_id = client_id
         self.redirect_uri = redirect_uri
-        self.token_endpoint = (
-            "http://keycloak:8080/realms/ai-career-agent/protocol/openid-connect/token"
-        )
-        self.jwks_uri = "http://keycloak:8080/realms/ai-career-agent/protocol/openid-connect/certs"
+        self.endpoint_base = "http://keycloak:8080/realms/ai-career-agent/protocol/openid-connect"
+        self.token_endpoint = f"{self.endpoint_base}/token"
+        self.jwks_uri = f"{self.endpoint_base}/certs"
         self.private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.untrusted_private_key = rsa.generate_private_key(
             public_exponent=65537,
@@ -54,10 +53,9 @@ class SyntheticProvider:
         self.redirect_uri_valid: bool | None = None
 
     def discovery(self) -> dict[str, object]:
-        base = "http://keycloak:8080/realms/ai-career-agent/protocol/openid-connect"
         return {
             "issuer": self.issuer,
-            "authorization_endpoint": f"{base}/auth",
+            "authorization_endpoint": f"{self.endpoint_base}/auth",
             "token_endpoint": self.token_endpoint,
             "jwks_uri": self.jwks_uri,
             "response_types_supported": ["code"],

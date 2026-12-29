@@ -163,8 +163,7 @@ The F01 identity/session tables below are approved for implementation. Keep appl
 | `app_session` | `id UUID PK`; `user_id UUID FK`; `token_digest BYTEA UNIQUE`; `csrf_digest BYTEA`; `created_at`; `last_seen_at`; `idle_expires_at`; `absolute_expires_at`; `revoked_at`; indexes on `(user_id, revoked_at)` and expiry | Opaque server-side application session. Store only a SHA-256 digest of a high-entropy random cookie secret and CSRF token. Enforce 30-minute idle and 12-hour absolute expiry. Do not store IP/user-agent or provider tokens. |
 | `oidc_login_transaction` | `id UUID PK`; `state_digest BYTEA UNIQUE`; `browser_binding_digest BYTEA`; `encrypted_session_data BYTEA`; `return_path TEXT`; `created_at`; `expires_at`; expiry index | Single-use, browser-bound OIDC state/nonce/PKCE transaction; the short-lived Authlib session data containing the verifier is authenticated-encrypted and removed atomically before exchange. No token response is persisted. |
 | `auth_rate_limit_window` | `key_digest BYTEA PK`; `window_started_at`; `request_count`; expiry index | Short-lived hashed keys for bounded application auth-start/callback rate limiting; no raw client IP is stored; stale rows are purged opportunistically. |
-| `candidate_profile` | `id UUID PK`; `owner_user_id UUID NOT NULL FK app_user(id)`; timestamps; `UNIQUE(owner_user_id)`; `UNIQUE(id,owner_user_id)` | Future profile feature only; excluded from F01 migrations. |
-| `candidate_profile` | `id UUID PK`; `owner_user_id UUID NOT NULL FK app_user(id)`; timestamps; `UNIQUE(owner_user_id)`; `UNIQUE(id,owner_user_id)` | One owner profile; exact fields require product approval. |
+| `candidate_profile` | `id UUID PK`; `owner_user_id UUID NOT NULL FK app_user(id)`; timestamps; `UNIQUE(owner_user_id)`; `UNIQUE(id,owner_user_id)` | Future profile feature only; one owner profile, excluded from F01 migrations. Exact fields require product approval. |
 | `candidate_fact` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `fact_type`; typed value or constrained JSON; `confirmation_state` (proposed `unconfirmed`/`candidate_confirmed`); timestamps; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)` to profile; index on `(owner_user_id,profile_id,fact_type)` | Candidate claims with provenance/state. Candidate confirmation is not independent evidence verification. Define `fact_type` and value validation before schema implementation. |
 | `evidence_record` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `evidence_type`; `storage_reference` nullable; `created_at`; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)`; index on `(owner_user_id,profile_id,created_at)` | Evidence metadata/reference, not necessarily file bytes. Data location, encryption, allowed formats, size limits, retention, and malware scanning are open. |
 | `fact_evidence` | `(fact_id, evidence_id) PK`; `owner_user_id`; composite FKs to fact and evidence with the same owner | Many-to-many support links; prevents linking another user's evidence to a fact. |
@@ -211,7 +210,7 @@ Candidate profile/fact/evidence relationships remain future design. The F01 uniq
 
 ## 5. F01 API contract
 
-F01 implements only the identity/session endpoints below. FastAPI/Pydantic defines the concrete schemas and status codes, OpenAPI is regenerated, and the shared TypeScript client remains the only frontend API contract.
+F01 implements only the identity/session endpoints in the following table. FastAPI/Pydantic defines the concrete schemas and status codes, OpenAPI is regenerated, and the shared TypeScript client remains the only frontend API contract.
 
 | Endpoint | Authentication | Purpose / responses |
 |---|---|---|
@@ -220,6 +219,17 @@ F01 implements only the identity/session endpoints below. FastAPI/Pydantic defin
 | `GET /api/v1/auth/me` | Session | Return local user ID, mutable email, email-verification state, and account status only. `200`, `401`, `503`. |
 | `GET /api/v1/auth/csrf` | Session | Return a session-bound synchronizer CSRF token for unsafe requests. `200`, `401`, `503`. |
 | `POST /api/v1/auth/logout` | Session + CSRF + exact Origin | Revoke current session and expire cookie. `204`, `401`, `403`, `503`. |
+
+Registration and password recovery are provider-controlled; the application exposes neither password nor account-recovery endpoints. The registration query option only starts Keycloak's configured self-registration flow.
+
+For browser navigation errors, the fixed redirect targets the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. Rate-limited redirects retain `Retry-After`. The homepage maps these codes to fixed messages and a retry action; unknown values are ignored.
+
+### Future candidate-profile API proposals
+
+The following profile, fact and evidence endpoints are proposals for later work, not implemented F01 endpoints or an approved implementation scope. Their contract requires separate approval.
+
+| Endpoint | Authentication | Purpose / responses |
+|---|---|---|
 | `GET /api/v1/profile` | Session | Return the owner's profile. `200`, `404`, `401`. |
 | `PUT /api/v1/profile` | Session + CSRF | Create/update only approved profile fields. `200`, `201`, `401`, `403`, `422`. |
 | `GET /api/v1/profile/facts` | Session | List facts for current owner only. `200`, `401`. |
@@ -230,10 +240,6 @@ F01 implements only the identity/session endpoints below. FastAPI/Pydantic defin
 | `GET /api/v1/profile/evidence` | Session | List metadata references only. `200`, `401`. |
 | `POST /api/v1/profile/evidence` | Session + CSRF | Add an approved evidence reference or upload only after storage policy is approved. `201`, `401`, `413`, `415`, `422`. |
 | `DELETE /api/v1/profile/evidence/{evidence_id}` | Session + CSRF | Remove owned reference according to retention rules. `204`, `404`, `401`. |
-
-Registration and password recovery are provider-controlled; the application exposes neither password nor account-recovery endpoints. The registration query option only starts Keycloak's configured self-registration flow. Candidate-profile API rows below are future proposals and are not implemented in F01.
-
-For browser navigation errors, the fixed redirect targets the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. Rate-limited redirects retain `Retry-After`. The homepage maps these codes to fixed messages and a retry action; unknown values are ignored.
 
 ### Error and HTTP behavior
 
@@ -309,7 +315,7 @@ Definition of done for every feature: owner-approved criteria; migration tested 
 
 ## 9. Acceptance/test strategy
 
-All IDs below are acceptance checks, **Pending** until implementation and execution. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
+The IDs below define acceptance checks. For recorded M02-F01 evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-f01-identity-and-sessions). M02-F02 through F04 remain pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
 
 | Test ID | Acceptance |
 |---|---|

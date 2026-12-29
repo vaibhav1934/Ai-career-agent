@@ -1,5 +1,6 @@
 import json
 import runpy
+import secrets
 import socket
 import subprocess
 import sys
@@ -18,19 +19,22 @@ from core.resolver import resolve_for_readiness
 from psycopg import OperationalError
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import create_engine
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
 
 
 def test_database_url_quotes_credentials() -> None:
+    expected_password = secrets.token_urlsafe(16) + "p@ss:/word"
     database = DatabaseSettings(
         host="localhost",
         port=5432,
         name="career_agent",
         user="career agent",
-        password=SecretStr("p@ss:/word"),
+        password=SecretStr(expected_password),
     )
 
-    assert database.sqlalchemy_url.password == "p@ss:/word"
+    rendered = database.sqlalchemy_url.render_as_string(hide_password=False)
+    assert make_url(rendered).password == expected_password
+    assert "%40" in rendered and "%3A" in rendered and "%2F" in rendered
     assert database.connect_timeout_seconds == 3
     assert isinstance(database.password, SecretStr)
     assert "p@ss:/word" not in repr(database)
@@ -89,7 +93,7 @@ def test_database_password_is_secret_in_settings_validation_error() -> None:
 
 
 def test_percent_and_special_character_password_url_is_safe() -> None:
-    password = "synthetic:%@/!$[]"
+    password = secrets.token_urlsafe(16) + ":%@/!$[]"
     database = DatabaseSettings(
         host="localhost",
         port=5432,
@@ -218,7 +222,12 @@ def test_readiness_resolver_rejects_mismatched_inherited_hostaddr(
 
 @pytest.mark.parametrize(
     ("host", "hostaddr"),
-    [("127.0.0.1", None), ("::1", None), ("synthetic.invalid", "192.0.2.1"), ("/tmp", None)],
+    [
+        ("127.0.0.1", None),
+        ("::1", None),
+        ("synthetic.invalid", "192.0.2.1"),
+        ("/var/run/postgresql", None),
+    ],
 )
 def test_readiness_resolver_starts_no_child_without_hostname_lookup(
     monkeypatch: pytest.MonkeyPatch, host: str, hostaddr: str | None
@@ -241,7 +250,7 @@ def test_readiness_resolver_child_imports_no_database_driver() -> None:
         "print(); print(sorted(m for m in sys.modules if m.split('.')[0] in "
         "('psycopg', 'psycopg_binary', 'sqlalchemy')))"
     )
-    result = subprocess.run(
+    result = subprocess.run(  # noqa: S603 - fixed Python probe verifies child isolation
         [sys.executable, "-I", "-c", probe, str(child)],
         input='{"queries": [["localhost", "5432"]]}',
         capture_output=True,

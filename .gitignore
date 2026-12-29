@@ -7,6 +7,9 @@ node_modules/
 .next/
 dist/
 coverage/
+.coverage
+.coverage.*
+test-results/
 *.tsbuildinfo
 .env
 .env.*

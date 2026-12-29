@@ -60,8 +60,6 @@ jobs:
             uv.lock
       - name: Install locked backend dependencies
         run: uv sync --locked --all-groups
-      - name: Ruff lint
-        run: uv run --locked ruff check apps/backend/src apps/backend/tests
       - name: Ruff format
         run: uv run --locked ruff format --check apps/backend/src apps/backend/tests
       - name: Strict mypy
@@ -77,7 +75,9 @@ jobs:
         working-directory: apps/backend
         env:
           PYTHONPATH: src
-        run: uv run --project ../.. --locked pytest tests -q
+        run: uv run --project ../.. --locked pytest tests -q --cov=src --cov-report=term
+      - name: Ruff lint
+        run: uv run --locked ruff check apps/backend/src apps/backend/tests
 
   frontend:
     name: Frontend and API contracts
@@ -118,6 +118,8 @@ jobs:
         run: pnpm --filter career-agent-web typecheck
       - name: Run production readiness integration tests
         run: pnpm --filter career-agent-web test:readiness
+      - name: ESLint
+        run: pnpm --filter career-agent-web lint
 
   security:
     name: Dependency and secret scans

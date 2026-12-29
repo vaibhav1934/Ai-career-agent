@@ -15,7 +15,7 @@ def test_unsafe_database_name_stops_pytest_before_collection(name: str | None) -
     else:
         env["DATABASE_NAME"] = name
     test = Path(__file__).with_name("test_identity_service.py")
-    result = subprocess.run(
+    result = subprocess.run(  # noqa: S603 - fixed pytest child verifies the collection guard
         [
             sys.executable,
             "-m",

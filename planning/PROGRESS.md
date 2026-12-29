@@ -1,6 +1,12 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## Quality-tooling branch
+Owner authorized tooling only, with no application behavior changes or merge. Historical backend coverage and isolated real-Keycloak browser evidence belong to the preserved work branch, not the clean quality baseline below. On implementation commit `9b25c56acce05219970aa1ca2384d634940a2e06`, [CI run 31](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105286) failed the newly enabled Ruff and ESLint checks, while the other jobs passed; [CodeQL run 1](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105362) passed with zero open branch alerts. The clean baseline has a temporary, file-scoped exception for one existing auth-shell lint error; its separate Next.js navigation warning remains visible. See `docs/handover/KNOWN_ISSUES.md` and `docs/handover/TEST_REPORT.md`. Existing F01 partial criteria and production decisions remain open.
+
+## M02-F01R clean quality baseline
+The local branch `chore/m02-f01r-quality-baseline` was created from `main` at `f559bd2`. It carries only the approved tooling/backend fixes, CI/security automation without a browser job, and M02-F01R handover evidence. It excludes the preserved Gate D harness and Playwright dependency and keeps `apps/web/app/page.tsx` unchanged from `main`. Gate A passed on this branch; exact commands and outcomes are in TEST_REPORT. Gate B is historical evidence from the separate preserved branch and was not rerun here. F01 partial criteria and product requirements remain unchanged; M02-F02 has not started.
+
 ## M01-F03 closure
 Status: closed with owner approval on 28 December 2026; ready for M01-F04.
 
