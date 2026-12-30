@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
 
+from candidate_profile.routes import router as profile_router
 from core.config import get_settings
 from core.database import (
     READINESS_TIMEOUT_SECONDS,
@@ -14,12 +15,15 @@ from core.database import (
 )
 from core.ownership import OwnedResourceNotFound
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from identity.routes import IdentityRoutes
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.middleware.base import RequestResponseEndpoint
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -110,15 +114,67 @@ async def owned_resource_not_found(
     )
 
 
+@app.exception_handler(RequestValidationError)
+async def profile_validation_error(request: Request, error: RequestValidationError) -> Response:
+    if request.url.path == "/api/v1/profile" or request.url.path.startswith("/api/v1/profile/"):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Invalid request"},
+            headers={"Cache-Control": "no-store"},
+        )
+    return await request_validation_exception_handler(request, error)
+
+
+@app.middleware("http")
+async def profile_database_errors(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    is_profile = request.url.path == "/api/v1/profile" or request.url.path.startswith(
+        "/api/v1/profile/"
+    )
+    try:
+        return await call_next(request)
+    except SQLAlchemyError as error:
+        if not is_profile:
+            raise
+        logger.warning("Profile database operation failed: %s", type(error).__name__)
+        return JSONResponse(status_code=503, content={"detail": "Profile unavailable"})
+
+
+@app.middleware("http")
+async def private_api_errors(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    try:
+        return await call_next(request)
+    except Exception as error:
+        if not request.url.path.startswith("/api/v1/"):
+            raise
+        logger.error("Unhandled private API error: %s", type(error).__name__)
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal server error"},
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[str(settings.web_origin).rstrip("/")],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["content-type", "x-csrf-token"],
 )
+
+
+@app.middleware("http")
+async def profile_privacy_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    response = await call_next(request)
+    if request.url.path == "/api/v1/profile" or request.url.path.startswith("/api/v1/profile/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.state.identity_routes = identity_routes
+app.state.profile_sessions = sessions
 app.include_router(identity_routes.router, prefix="/api/v1/auth")
+app.include_router(profile_router, prefix="/api/v1/profile")
 
 
 @app.get("/health/live", response_model=HealthOkResponse)

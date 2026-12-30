@@ -2,6 +2,7 @@ import asyncio
 import concurrent.futures
 import gc
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -16,8 +17,9 @@ import httpx
 import main
 import pytest
 from core.resolver import resolve_for_readiness
-from sqlalchemy import Connection, event, text
-from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from psycopg import OperationalError as PsycopgOperationalError
+from sqlalchemy import Connection, create_engine, event, text
+from sqlalchemy.exc import InvalidatePoolError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.pool import QueuePool
 
@@ -48,6 +50,19 @@ def _use_test_dns_hostname(patch: pytest.MonkeyPatch) -> None:
 
     patch.delenv("PGHOSTADDR", raising=False)
     patch.setattr("core.database.resolve_for_readiness", resolve)
+
+
+async def _await_pool_exhaustion_check(pending: asyncio.Future[None]) -> None:
+    try:
+        await pending
+    except SQLAlchemyTimeoutError:
+        pass
+    except OperationalError as error:
+        if not (
+            isinstance(error.orig, PsycopgOperationalError)
+            and str(error.orig) == "readiness resolution deadline exceeded"
+        ):
+            raise
 
 
 def test_live_is_available_without_database(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -287,10 +302,7 @@ def test_application_pool_exhaustion_recovery_is_repeatable(
                             connection.close()
                     pending: main.ReadinessCheck = main.app.state.readiness_check
                     assert pending.pending is not None
-                    try:
-                        await pending.pending
-                    except SQLAlchemyTimeoutError:
-                        pass
+                    await _await_pool_exhaustion_check(pending.pending)
                     assert pool.checkedout() == 0
                     recovered = await client.get("/health/ready")
                     assert recovered.status_code == 200
@@ -299,6 +311,67 @@ def test_application_pool_exhaustion_recovery_is_repeatable(
                         f"postgres cycle={cycle + 1} responses=80 elapsed_ms={elapsed * 1000:.1f}"
                         f" checks={checks} checked_out={pool.checkedout()}"
                     )
+
+    asyncio.run(exercise())
+
+
+def test_ready_handles_invalidated_pool_reconnect_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fail_reconnect = False
+    attempts = 0
+    invalidations: list[BaseException | None] = []
+
+    def connect() -> sqlite3.Connection:
+        nonlocal attempts
+        attempts += 1
+        if fail_reconnect:
+            raise OperationalError(
+                None, None, PsycopgOperationalError("readiness resolution deadline exceeded")
+            )
+        return sqlite3.connect(":memory:", check_same_thread=False)
+
+    engine = create_engine("sqlite://", creator=connect, poolclass=QueuePool, pool_pre_ping=True)
+    with engine.connect():
+        pass
+
+    @event.listens_for(engine, "invalidate")
+    def record_invalidation(
+        _connection: object, _record: object, error: BaseException | None
+    ) -> None:
+        invalidations.append(error)
+
+    monkeypatch.setattr(engine.dialect, "do_ping", lambda _connection: False)
+    monkeypatch.setattr(main, "engine", engine)
+    fail_reconnect = True
+
+    (response,) = _get("/health/ready")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+    assert attempts == 2
+    assert any(isinstance(error, InvalidatePoolError) for error in invalidations)
+    pending: main.ReadinessCheck = main.app.state.readiness_check
+    assert pending.pending is not None
+    error = pending.pending.exception()
+    assert isinstance(error, OperationalError)
+    assert isinstance(error.orig, PsycopgOperationalError)
+    assert str(error.orig) == "readiness resolution deadline exceeded"
+
+    async def verify_expected_error() -> None:
+        future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        future.set_exception(error)
+        await _await_pool_exhaustion_check(future)
+
+    asyncio.run(verify_expected_error())
+
+
+def test_pool_exhaustion_check_does_not_hide_unexpected_operational_errors() -> None:
+    async def exercise() -> None:
+        future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        future.set_exception(OperationalError(None, None, PsycopgOperationalError("unexpected")))
+        with pytest.raises(OperationalError, match="unexpected"):
+            await _await_pool_exhaustion_check(future)
 
     asyncio.run(exercise())
 

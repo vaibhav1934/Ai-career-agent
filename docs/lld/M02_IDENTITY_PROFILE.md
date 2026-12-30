@@ -1,9 +1,9 @@
 # M02 — Identity and Candidate Profile Low-Level Design
 
-**Status:** M02-F01 owner-approved and merged; M02-F02 implementation is local on `feature/m02-f02` and awaits independent review and owner approval
+**Status:** M02-F01 and M02-F02 owner-approved and merged; M02-F03A backend/contracts implementation is local and awaits review and owner approval
 **Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`, with approved M02 planning baseline `79ed1cb2b52fad5c1394a349aa51288cabba1f7b`
 **Decision reference:** [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md)
-**Scope boundary:** The F01 approval authorized M02-F01 only. M02-F02 was separately authorized for implementation on 2026-12-29. This does not authorize F03 or later, production deployment, paid services, profile CRUD, or changes to M01 behavior.
+**Scope boundary:** F01 and F02 were separately approved. The owner authorized F03A backend/contracts, metadata-only references and local-MVP hard deletion on 2026-12-30. F03B UI, production deployment, paid services, file uploads, URL fetching and later features remain outside this authorization.
 
 Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). The owner approved F01's merge at `24dc83472d74d39ca608426d9d58d08b4baacca0`; its code review was AI-assisted and did not rerun the suite, not a human independent review. Criteria without complete evidence remain Partial or Pending.
 
@@ -28,7 +28,7 @@ M02 may later include identity, authorization, candidate profiles, facts, and ev
 3. Keep private-resource authorization server-side; no profile/business resource is added in F01.
 4. Publish explicit FastAPI schemas through OpenAPI and the generated TypeScript client.
 
-Candidate profile/fact/evidence features remain later roadmap work and require their own approved criteria. F01 adds no password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, CAPTCHA bypass, or automated applications.
+F03A separately implements the approved profile/fact/evidence-reference subset; F03B UI and production policy remain later work. F01 adds no password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, CAPTCHA bypass, or automated applications.
 
 ## 2. Component and trust boundaries
 
@@ -79,7 +79,7 @@ sequenceDiagram
 
 Login and registration use the same flow; the local Keycloak adapter adds the provider-supported registration action only for registration. For an existing `(issuer, subject)`, resolve the local user and issue a fresh session, revoking the browser's prior session when present. Email changes update display data and never create or link an identity. Reject disabled/deleted local accounts even if the provider authenticates them. Redirect destinations are allowlisted relative paths; absolute, scheme-relative, backslash, and control-character destinations are rejected.
 
-### Authenticated request and ownership (later profile features)
+### Authenticated request and ownership
 
 ```mermaid
 sequenceDiagram
@@ -163,12 +163,12 @@ The F01 identity/session tables below are approved for implementation. Keep appl
 | `app_session` | `id UUID PK`; `user_id UUID FK`; `token_digest BYTEA UNIQUE`; `csrf_digest BYTEA`; `created_at`; `last_seen_at`; `idle_expires_at`; `absolute_expires_at`; `revoked_at`; indexes on `(user_id, revoked_at)` and expiry | Opaque server-side application session. Store only a SHA-256 digest of a high-entropy random cookie secret and CSRF token. Enforce 30-minute idle and 12-hour absolute expiry. Do not store IP/user-agent or provider tokens. |
 | `oidc_login_transaction` | `id UUID PK`; `state_digest BYTEA UNIQUE`; `browser_binding_digest BYTEA`; `encrypted_session_data BYTEA`; `return_path TEXT`; `created_at`; `expires_at`; expiry index | Single-use, browser-bound OIDC state/nonce/PKCE transaction; the short-lived Authlib session data containing the verifier is authenticated-encrypted and removed atomically before exchange. No token response is persisted. |
 | `auth_rate_limit_window` | `key_digest BYTEA PK`; `window_started_at`; `request_count`; expiry index | Short-lived hashed keys for bounded application auth-start/callback rate limiting; no raw client IP is stored; stale rows are purged opportunistically. |
-| `candidate_profile` | `id UUID PK`; `owner_user_id UUID NOT NULL FK app_user(id)`; timestamps; `UNIQUE(owner_user_id)`; `UNIQUE(id,owner_user_id)` | Future profile feature only; one owner profile, excluded from F01 migrations. Exact fields require product approval. |
-| `candidate_fact` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `fact_type`; typed value or constrained JSON; `confirmation_state` (proposed `unconfirmed`/`candidate_confirmed`); timestamps; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)` to profile; index on `(owner_user_id,profile_id,fact_type)` | Candidate claims with provenance/state. Candidate confirmation is not independent evidence verification. Define `fact_type` and value validation before schema implementation. |
-| `evidence_record` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `evidence_type`; `storage_reference` nullable; `created_at`; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)`; index on `(owner_user_id,profile_id,created_at)` | Evidence metadata/reference, not necessarily file bytes. Data location, encryption, allowed formats, size limits, retention, and malware scanning are open. |
+| `candidate_profile` | `id UUID PK`; `owner_user_id UUID NOT NULL FK app_user(id)`; nullable `full_name`, `headline`, `location_country`, `location_city`, `requires_visa_sponsorship`; timestamps; `UNIQUE(owner_user_id)`; `UNIQUE(id,owner_user_id)` | One owner profile; null sponsorship means unknown. Fields are bounded and were excluded from F01. |
+| `candidate_fact` | `id UUID PK`; `profile_id`, `owner_user_id`; allowlisted `fact_type`; `label`, nullable `detail`; immutable `provenance`; `confirmation_state`, nullable `confirmed_at`; timestamps; `UNIQUE(id,owner_user_id)`; composite owner/profile FK | Candidate claims with explicit provenance and confirmation; no arbitrary JSON. Candidate confirmation is not independent evidence verification. |
+| `evidence_record` | `id UUID PK`; `profile_id`, `owner_user_id`; allowlisted `evidence_type`; `title`, nullable `summary` and HTTPS-only `reference_url`; timestamps; `UNIQUE(id,owner_user_id)`; composite owner/profile FK | Bounded metadata references only, never fetched. Binary storage, malware scanning and production retention remain open. |
 | `fact_evidence` | `(fact_id, evidence_id) PK`; `owner_user_id`; composite FKs to fact and evidence with the same owner | Many-to-many support links; prevents linking another user's evidence to a fact. |
 
-M02-F02 adds a structural-only migration for `candidate_profile`, `candidate_fact`, `evidence_record`, and `fact_evidence`. These tables contain IDs, owner/profile/relationship keys, and `created_at` only, plus the ownership constraints and indexes; no profile fields, fact vocabulary/values, confirmation state, evidence metadata, or storage references are introduced. The existing F01 `UNIQUE(issuer, subject)` remains unchanged. F03 must add approved content fields and APIs separately.
+M02-F02 added a structural-only migration for the four profile tables, containing IDs, owner/profile/relationship keys, `created_at`, constraints and indexes only. F03A separately extends these tables as described below. The F01 `UNIQUE(issuer, subject)` remains unchanged.
 
 Use restrictive deletes for application users/sessions. Expired OIDC transactions, sessions, and rate-limit windows are removed through bounded cleanup; expiration is enforced at lookup even if cleanup has not yet run. Do not add a generic JSON profile or arbitrary evidence upload surface without separately approved field, size, content, and retention controls.
 
@@ -208,7 +208,9 @@ erDiagram
   }
 ```
 
-Candidate profile/fact/evidence relationships remain future design. The F01 uniqueness constraint on `(issuer, subject)` is the concurrency boundary that prevents duplicate local identities.
+The F01 uniqueness constraint on `(issuer, subject)` is the concurrency boundary that prevents duplicate local identities.
+
+F03A extends the F02 structural tables with approved bounded profile fields, fact type/label/detail/provenance and confirmation, and evidence type/title/summary/HTTPS reference. Revision `f03a24c1b895` refuses migration if existing structural facts or evidence lack required values; it never invents them. The backend never fetches a reference URL. Candidate confirmation is a user assertion, not independent evidence verification; evidence sufficiency remains undecided. Local-MVP deletion hard-deletes owner-scoped joins and records transactionally; production retention/soft-delete remains open.
 
 ## 5. F01 API contract
 
@@ -226,22 +228,24 @@ Registration and password recovery are provider-controlled; the application expo
 
 For browser navigation errors, the fixed redirect targets the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. Rate-limited redirects retain `Retry-After`. The homepage maps these codes to fixed messages and a retry action; unknown values are ignored.
 
-### Future candidate-profile API proposals
+### Candidate-profile API
 
-The following profile, fact and evidence endpoints are proposals for later work, not implemented F01 endpoints or an approved implementation scope. Their contract requires separate approval.
+The following F03A profile, fact and evidence routes are separate from F01. All reads require a verified principal; all writes additionally require session CSRF and exact Origin. The generated OpenAPI contract is authoritative.
 
 | Endpoint | Authentication | Purpose / responses |
 |---|---|---|
 | `GET /api/v1/profile` | Session | Return the owner's profile. `200`, `404`, `401`. |
 | `PUT /api/v1/profile` | Session + CSRF | Create/update only approved profile fields. `200`, `201`, `401`, `403`, `422`. |
 | `GET /api/v1/profile/facts` | Session | List facts for current owner only. `200`, `401`. |
-| `POST /api/v1/profile/facts` | Session + CSRF | Create a fact with explicit candidate-confirmation/provenance state. `201`, `401`, `422`. |
+| `POST /api/v1/profile/facts` | Session + CSRF | Create a fact with provenance and default unconfirmed state. `201`, `401`, `403`, `404`, `422`. |
 | `GET /api/v1/profile/facts/{fact_id}` | Session | Read owned fact; foreign resource is indistinguishable from absent. `200`, `404`, `401`. |
 | `PATCH /api/v1/profile/facts/{fact_id}` | Session + CSRF | Update owned fact; changing confirmation state or evidence links is explicit. `200`, `404`, `401`, `422`. |
-| `DELETE /api/v1/profile/facts/{fact_id}` | Session + CSRF | Remove/deactivate owned fact per retention decision. `204`, `404`, `401`. |
+| `DELETE /api/v1/profile/facts/{fact_id}` | Session + CSRF | Hard-delete owned fact and its links for local MVP. `204`, `404`, `401`, `403`. |
 | `GET /api/v1/profile/evidence` | Session | List metadata references only. `200`, `401`. |
-| `POST /api/v1/profile/evidence` | Session + CSRF | Add an approved evidence reference or upload only after storage policy is approved. `201`, `401`, `413`, `415`, `422`. |
-| `DELETE /api/v1/profile/evidence/{evidence_id}` | Session + CSRF | Remove owned reference according to retention rules. `204`, `404`, `401`. |
+| `POST /api/v1/profile/evidence` | Session + CSRF | Add bounded metadata only; no upload. `201`, `401`, `403`, `404`, `422`. |
+| `DELETE /api/v1/profile/evidence/{evidence_id}` | Session + CSRF | Hard-delete owned reference and its links for local MVP. `204`, `404`, `401`, `403`. |
+
+F03A also adds `DELETE /api/v1/profile`, `GET`/`PATCH /api/v1/profile/evidence/{evidence_id}`, `GET /api/v1/profile/facts/{fact_id}/evidence`, and `PUT`/`DELETE /api/v1/profile/facts/{fact_id}/evidence/{evidence_id}`. Writes are CSRF/Origin protected; links are idempotent on PUT. All private responses use `Cache-Control: no-store`; missing and foreign-owned IDs have identical 404 bodies. No upload endpoint is implemented.
 
 ### Error and HTTP behavior
 
@@ -317,7 +321,7 @@ Definition of done for every feature: owner-approved criteria; migration tested 
 
 ## 9. Acceptance/test strategy
 
-The IDs below define acceptance checks. For recorded F01/F02 evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-planning-and-approval-history). M02-F02 has local implementation and isolated Gate A/B evidence but awaits independent review and owner approval; F03/F04 remain pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
+The IDs below define acceptance checks. For recorded evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-planning-and-approval-history). F02 was owner-approved and merged. F03A has local implementation and isolated validation but awaits independent review and owner approval; F03B and F04 remain pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
 
 | Test ID | Acceptance |
 |---|---|
@@ -361,6 +365,6 @@ Avoid tests that use real candidate data or live provider accounts. Prefer a dis
 
 Owner-approved for F01: OIDC Authorization Code + PKCE (`S256`); local Keycloak with self-registration and verified-email gating; provider-managed passwords/recovery; opaque server-side PostgreSQL sessions with a hashed random identifier, 30-minute idle and 12-hour absolute lifetime; session rotation/revocation; `(issuer, subject)` identity mapping without email linking; optional standard-user MFA and mandatory MFA before privileged application roles; local-only Mailpit; isolated Keycloak database/role; Docker Compose; no paid/cloud services.
 
-Explicitly deferred: production identity provider, hosting region, retention periods, backup/restore obligations, production availability target, profile vocabulary, evidence storage, account export/deletion, and privileged-role design. No privileged application roles or candidate-profile features are implemented in F01. Require a separate approval before production deployment or later M02 features.
+Explicitly deferred: production identity provider, hosting region, retention periods, backup/restore obligations, production availability target, binary evidence storage, account export/deletion, and privileged-role design. The owner later approved the bounded F03A vocabulary and local profile hard deletion; this is not a production retention policy. No privileged application roles or candidate-profile features were implemented in F01. Require separate approval before production deployment or later M02 features.
 
-Not included in F01: authorization/profile CRUD, candidate facts/evidence, matching or job eligibility, job ingestion, resume tailoring, application approval/submission, RAG, learning, interview preparation, email reading/sending, desktop automation, paid provider setup, or production deployment. Only identity/session migrations are approved. M04 remains dependent on M02 and M03; M03 public collection must not read private candidate profile repositories.
+Not included in F01: authorization/profile CRUD, candidate facts/evidence, matching or job eligibility, job ingestion, resume tailoring, application approval/submission, RAG, learning, interview preparation, email reading/sending, desktop automation, paid provider setup, or production deployment. F02/F03A migrations were separately authorized later. M04 remains dependent on M02 and M03; M03 public collection must not read private candidate profile repositories.

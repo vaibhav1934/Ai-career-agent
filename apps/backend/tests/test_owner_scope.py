@@ -79,7 +79,13 @@ def _test_app(identity_store: IdentityStore) -> FastAPI:
             )
             fact = create_owned(
                 session,
-                CandidateFact(profile_id=profile.id, owner_user_id=principal.user_id),
+                CandidateFact(
+                    profile_id=profile.id,
+                    owner_user_id=principal.user_id,
+                    fact_type="skill",
+                    label="Synthetic skill",
+                    provenance="candidate_entered",
+                ),
                 owner_user_id=principal.user_id,
             )
             return {"id": str(fact.id)}
@@ -100,7 +106,12 @@ def _test_app(identity_store: IdentityStore) -> FastAPI:
             )
             evidence = create_owned(
                 session,
-                EvidenceRecord(profile_id=profile.id, owner_user_id=principal.user_id),
+                EvidenceRecord(
+                    profile_id=profile.id,
+                    owner_user_id=principal.user_id,
+                    evidence_type="project_ref",
+                    title="Synthetic project reference",
+                ),
                 owner_user_id=principal.user_id,
             )
             return {"id": str(evidence.id)}

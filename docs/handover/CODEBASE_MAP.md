@@ -9,7 +9,10 @@ Key additions:
 - `compose.yaml`, `.dockerignore`, `.env.example`
 - `apps/backend/Dockerfile`, `apps/backend/src/main.py`
 - `apps/backend/src/core/`, `apps/backend/src/identity/`, `apps/backend/migrations/`, `apps/backend/tests/` (`core/_resolver_child.py` is the standard-library-only readiness DNS child)
+- `apps/backend/src/core/ownership.py` (framework-independent owner-scoped persistence)
+- `apps/backend/src/candidate_profile/` (`domain.py`, `service.py`, `routes.py`: confirmation rules, profile service and API routes)
 - `apps/backend/migrations/versions/bc68508495e5_m02_f01_identity_sessions.py` and `apps/backend/src/core/models.py` (F01 identity, session, OIDC transaction and rate-limit schema)
+- `apps/backend/migrations/versions/a60f2f13d7c9_m02_f02_ownership_constraints.py` (owner-scoped profile structure) and `apps/backend/migrations/versions/f03a24c1b895_m02_f03a_profile.py` (bounded profile, fact and evidence fields)
 - `apps/web/Dockerfile`, `apps/web/app/`, `apps/web/package.json`
 - `config/keycloak/` and `scripts/provision_keycloak_db.sql` (pinned local Keycloak image, realm/client import and separate DB role)
 - Compose `keycloak` and `mailpit` services; provider/email ports bind to loopback
@@ -26,4 +29,4 @@ Key additions:
 - `docs/handover/M01_FINAL_HANDOVER.md` (F06 final report; created by F06)
 - `docs/handover/` (test evidence, known issues and implementation context)
 
-M02-F01 was owner-approved and merged as `24dc83472d74d39ca608426d9d58d08b4baacca0`; Authlib is the OIDC client and `cryptography` provides the authenticated encryption primitive used for short-lived OIDC transaction state. The locked `cryptography` version is 50.0.2. The F01 migration adds identity/session tables only. No profile CRUD, profile/evidence tables, AI provider, paid service or cloud deployment is included. Local and hosted evidence and remaining gaps are in `planning/TRACEABILITY.md`. The review was AI-assisted without rerunning the suite, not a human independent review.
+M02-F01 was owner-approved and merged as `24dc83472d74d39ca608426d9d58d08b4baacca0`; Authlib is the OIDC client and `cryptography` provides authenticated encryption for short-lived OIDC transaction state. The F01 migration adds identity/session tables only. F02 adds owner-scoped profile structure, and F03A adds profile/fact CRUD and metadata-only evidence references. Binary uploads, production retention decisions and the F03B UI remain outside F03A. Local and hosted evidence and remaining gaps are in `planning/TRACEABILITY.md`; F03A owner approval remains pending.
