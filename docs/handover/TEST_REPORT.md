@@ -41,7 +41,11 @@ The container was stopped with exit 0 and an ID-specific inspect verified it was
 - `TC-M02-F01-16`/`-21`: the owner accepts the missing historical pre-start volume snapshot as a residual waiver. This does not prove historical data state; the protected volumes were not accessed. Isolated tmpfs/fresh-project validation is the baseline going forward.
 - F03B offset pagination with frontend drift detection/deduplication and non-atomic profile PUTs are accepted for single-user Local MVP. Manual live-browser smoke against merged F03B remains deferred and unclaimed.
 
-M02 is closed for Local MVP only. `TC-M02-F01-14`, `-16`, `-21`, `TC-M02-F04-03`, and `-04` retain Partial status where evidence is incomplete; product requirements R01–R14 and R06C remain Pending. The fresh Compose/clean-checkout gate and dependency audit were not run here. PR #16 hosted CI/CodeQL and its final offline secret scan are separate from this local gate. Production readiness is not implied. The acceptance matrix is in [TRACEABILITY](../../planning/TRACEABILITY.md).
+### Hosted PR #16 checks
+
+On the initial documentation commit `4d930323a8f525bcb229dc7aeead60bc323fd208`, hosted [CI run 52819533491](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52819533491) passed all three jobs: backend quality/tests/migrations; frontend/API contracts; and dependency/secret scans. The frontend job passed API drift, production build, typecheck, component tests, readiness integration, and ESLint. Hosted [CodeQL run 52819533472](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52819533472) passed JavaScript/TypeScript and Python analysis. The initial committed-range offline TruffleHog scan exited 0 with 0 metadata records. Final scan and workflow results for subsequent documentation-only commits are reported with the PR outcome.
+
+M02 is closed for Local MVP only. `TC-M02-F01-14`, `-16`, `-21`, and `TC-M02-F04-03` retain Partial status where evidence is incomplete; product requirements R01–R14 and R06C remain Pending. The fresh Compose/clean-checkout gate was not run here. Production readiness is not implied. The acceptance matrix is in [TRACEABILITY](../../planning/TRACEABILITY.md).
 
 All earlier implementation and validation sections below are historical checkpoints. Their then-current local, pending, or partial statuses were accurate at those checkpoints and are superseded where applicable by PR #15 and the M02-F04 evidence above; their command results remain historical rather than fresh reruns.
 
