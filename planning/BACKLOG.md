@@ -2,7 +2,7 @@
 | Epic | Depends on | Acceptance |
 |---|---|---|
 | M01 foundation | none | See M01 LLD |
-| M02 identity/profile | M01; separately authorized F01–F03 slices | F01/F02 and F03A merged; F03B implemented locally, pending review and approval; F04 remains separately gated |
+| M02 identity/profile | M01; separately authorized F01–F03 slices | F01–F03B merged; M02 closed for Local MVP through F04 documentation/release-gate evidence, with browser, production-policy and historical-volume residuals explicitly retained |
 | M03 collection/normalization | M01, source permission | One source, provenance, idempotent dedup |
 | M04 eligibility/matching/gaps | M02,M03 | Explained match, unknown eligibility, gap categories |
 | M05 resume/approval | M04 | No unsupported claims, autosave, edit revokes approval |
@@ -11,18 +11,18 @@
 | M08 later features | MVP review | Separate approved LLDs for RAG/email/learning/interview/analytics/admin |
 Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No calendar dates are committed. The M02 person-day ranges below are planning estimates, not schedule or approval.
 
-## M02 identity/profile — F03B local, F04 pending
+## M02 identity/profile — Local MVP closed; production gates deferred
 
-The owner approved ADR-11 identity decisions for M02-F01, separately approved F02 and F03A, and authorized F03B local implementation. F03A was merged as `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`; F03B awaits independent review and owner approval. These decisions do not authorize F04, binary evidence storage, production deployment, or unresolved production/privacy decisions. Product requirements remain pending. See `docs/lld/M02_IDENTITY_PROFILE.md` and [ADR-11](../docs/architecture_decisions/ADR-11-IDENTITY.md).
+The owner-approved F03B change merged via PR #15 as `30bab4489d5b2a88022c30af9365f2775baea0d7`; its PR and post-merge CI/CodeQL passed. The owner approved M02 closure for the Local MVP after fresh Gate A and isolated tmpfs PostgreSQL Gate B verification. `candidate_confirmed` is eligible for downstream Local MVP use only when explicitly labeled; local hard-delete satisfies M02 while production retention/soft-delete/object-storage policy remains deferred. The accepted F03B offset-pagination and non-atomic profile-write limitations, deferred live-browser smoke, and historical volume-snapshot waiver remain explicit residuals. This does not close product requirements R01–R14/R06C or authorize production deployment, binary evidence storage, or unrelated features. See `docs/lld/M02_IDENTITY_PROFILE.md` and [ADR-11](../docs/architecture_decisions/ADR-11-IDENTITY.md).
 
 | Feature | Objective and dependencies | Proposed scope and acceptance gate | Estimate |
 |---|---|---|---|
 | M02-F01 — Identity and sessions | Implement owner-approved local Keycloak/OIDC identity and server-side sessions; depends on M01 and finalized ADR-11. | Authlib OIDC Authorization Code + PKCE (`S256`), provider registration/verified-email handling, immutable `(issuer, subject)` mapping, opaque app sessions, CSRF, local logout, Keycloak/Mailpit Compose, OpenAPI/client, minimal UI. No profiles. Test real local registration/verification/login/logout and negative, outage, concurrency, migration, security, and regression cases. | 8–12 engineering days |
 | M02-F02 — Authorization and isolation | Enforce user ownership; depends on completed and approved F01 plus approved ownership constraints. | Verified principal derived only from validated session; owner-scoped repositories and database integrity constraints. Two-user direct/nested-ID read/write/delete and cross-owner-link negative tests pass. | 4–6 engineering days |
 | M02-F03 — Candidate profile and facts | Manage approved profile facts and evidence references; depends on approved F01/F02 and approved profile/evidence/retention policy. | Owner-only profile/fact/evidence-reference CRUD with provenance and explicit verification state; no evidence file upload until its storage/security policy is approved. Typed OpenAPI and generated-client checks pass. | 7–11 engineering days |
-| M02-F04 — Security, integration, and handover | Release gate; depends on F01–F03. | Identity/security and two-user regression suites, isolated migrations, fresh-clone/Compose checks, dependency/secret scans, complete traceability and handover. Independent review and owner approval remain required for closure. | 3–5 engineering days |
+| M02-F04 — Security, integration, and handover | Release gate; depends on F01–F03. | Gate A and isolated tmpfs PostgreSQL Gate B passed; remaining production/browser and historical-volume exceptions are documented and owner-waived or deferred for Local MVP. | 3–5 engineering days |
 
-Core estimate: 22–34 engineering person-days; this remains a planning range and is not a schedule commitment. It excludes production provider operations, paid services, production deployment, real email delivery, data export/deletion, evidence-file storage, legal/privacy review, and production availability/backup work pending separate approval. F02 and F03A were merged; F03B is local and F04 remains gated.
+Core estimate: 22–34 engineering person-days; this remains a planning range and is not a schedule commitment. It excludes production provider operations, paid services, production deployment, real email delivery, data export/deletion, evidence-file storage, legal/privacy review, and production availability/backup work pending separate approval. F02 and F03A are merged; F03B merged via PR #15. M02 is closed for Local MVP with the residual items above explicitly deferred.
 
 ### M02-F01 delivery status
 

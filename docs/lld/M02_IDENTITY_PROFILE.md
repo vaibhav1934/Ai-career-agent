@@ -1,11 +1,11 @@
 # M02 — Identity and Candidate Profile Low-Level Design
 
-**Status:** M02-F01, F02 and F03A merged; F03B UI implemented locally and awaiting independent review and owner approval
+**Status:** F01–F03B merged; M02 closed for Local MVP with documented owner-approved residuals. Production readiness and R01–R14/R06C completion are not implied.
 **Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`, with approved M02 planning baseline `79ed1cb2b52fad5c1394a349aa51288cabba1f7b`
 **Decision reference:** [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md)
 **Scope boundary:** F01 and F02 were separately approved. The owner authorized F03A backend/contracts, metadata-only references and local-MVP hard deletion on 2026-12-30, and separately authorized the F03B UI. Production deployment, paid services, file uploads, backend URL fetching and later features remain outside these authorizations.
 
-Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). The owner approved F01's merge at `24dc83472d74d39ca608426d9d58d08b4baacca0`; its code review was AI-assisted and did not rerun the suite, not a human independent review. Criteria without complete evidence remain Partial or Pending.
+Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). The owner approved F01's merge at `24dc83472d74d39ca608426d9d58d08b4baacca0`; its code review was AI-assisted and did not rerun the suite, not a human independent review. M02 Local MVP closure preserves Partial/Pending status for criteria with incomplete evidence and records accepted waivers separately.
 
 ## 1. Requirements and scope
 
@@ -28,7 +28,7 @@ M02 includes identity, authorization, candidate profiles, facts, and evidence re
 3. Keep private-resource authorization server-side; no profile/business resource is added in F01.
 4. Publish explicit FastAPI schemas through OpenAPI and the generated TypeScript client.
 
-F03A separately implemented the approved profile/fact/evidence-reference subset and was merged at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. The separately authorized F03B UI is implemented locally; production policy remains open. F01 added no password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, CAPTCHA bypass, or automated applications.
+F03A separately implemented the approved profile/fact/evidence-reference subset and was merged at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. F03B merged via PR #15 at `30bab4489d5b2a88022c30af9365f2775baea0d7`; production policy remains open as documented below. F01 added no password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, CAPTCHA bypass, or automated applications.
 
 ## 2. Component and trust boundaries
 
@@ -315,13 +315,13 @@ Effort estimates are engineering person-days, not calendar commitments; they ass
 | M02-F01 — Identity and sessions | Implement the owner-approved local Keycloak/OIDC identity boundary and server-side sessions; depends on M01 and ADR-11. | Backend Authlib adapter, validated config, identity/session/transaction/rate-limit schema and migration, Keycloak/Mailpit Compose configuration, OpenAPI/generated client, login/register/me/logout UI. No profile endpoints/tables. | Real local registration, email verification, login, mapping/concurrency, session expiry/rotation/revocation/logout, CSRF/Origin, rate limits, provider/DB outage and recovery, redaction, generated contract, and M01 regression checks. Mock and real-provider evidence must be reported separately. | 8–12 days |
 | M02-F02 — Authorization and isolation | Enforce ownership across application resources; depends on F01 and approved ownership constraints. | Auth dependency/principal; owner-scoped repositories; constraints; authorization tests; audit/redaction behavior. | Two users cannot read/update/delete/link each other's profile/fact/evidence with direct or nested IDs; absent vs foreign IDs safe; unauthenticated requests denied; concurrent session revocation honored; DB foreign keys reject cross-owner link. | 4–6 days |
 | M02-F03 — Candidate profile and facts | Manage approved candidate profile fields and evidence references; depends on F01/F02 and approved field/evidence/retention policy. | Profile/fact/evidence services, schemas, migration, routes, generated TS client, web profile pages. | Valid CRUD; invalid field/type/size rejected; facts preserve provenance and verification state; unverified fact is never presented as verified; evidence belongs to same owner; delete/update semantics follow retention policy; OpenAPI drift and frontend tests. | 7–11 days |
-| M02-F04 — Security, integration, and handover | Release gate across F01-F03; depends on all prior features. | CI tests and reports, dependency/secret scans, operator docs, threat-model/test-evidence updates. | Full backend/frontend suite, isolated migrations, OIDC negative suite, two-user isolation, CSRF/CORS/session abuse checks, runtime secret redaction, fresh-clone startup; complete acceptance matrix; independent review and owner approval before closure. | 3–5 days |
+| M02-F04 — Security, integration, and handover | Release gate across F01-F03; depends on all prior features. | CI tests and reports, dependency/secret scans, operator docs, threat-model/test-evidence updates. | Full backend/frontend suite, isolated migrations, OIDC negative suite, two-user isolation, CSRF/CORS/session abuse checks, runtime secret redaction, fresh-clone startup; complete Local MVP acceptance matrix; owner approval with residuals explicitly recorded. Production readiness remains separately gated. | 3–5 days |
 
 Definition of done for every feature: owner-approved criteria; migration tested on an isolated database and rollback behavior documented; typed FastAPI/OpenAPI contract synchronized; no generated file manually edited; positive and negative tests; security/privacy review for changed boundaries; lockfiles reproducible; docs/traceability updated with actual commands and evidence; no unapproved product behavior.
 
 ## 9. Acceptance/test strategy
 
-The IDs below define acceptance checks. For recorded evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-planning-and-approval-history). F02 and F03A were merged. F03B is implemented locally but awaits independent review and owner approval; F04 remains pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
+The IDs below define acceptance checks. For recorded evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-planning-and-approval-history). F02 and F03A are merged; F03B merged via PR #15. M02 is closed for Local MVP with the owner-approved exceptions below. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
 
 | Test ID | Acceptance |
 |---|---|
@@ -351,8 +351,8 @@ The IDs below define acceptance checks. For recorded evidence and criterion-by-c
 | TC-M02-F02-02 | Unauthenticated, expired, revoked, and CSRF-invalid requests are rejected; changing Origin/CORS and cookie credentials follows exact configured policy. |
 | TC-M02-F02-03 | Database unique/composite foreign keys reject duplicate `(issuer, subject)` and cross-owner evidence/fact relationships. |
 | TC-M02-F03-01 | Profile/fact CRUD accepts only approved fields and preserves owner, provenance, and explicit candidate-confirmation state. |
-| TC-M02-F03-02 | Unconfirmed or insufficiently evidenced facts remain labeled and cannot be returned as confirmed facts to downstream interfaces; attaching evidence never silently marks it verified. |
-| TC-M02-F03-03 | Evidence type/size/storage limits and delete/retention behavior are enforced; foreign-owner evidence is never enumerable or linkable. |
+| TC-M02-F03-02 | For Local MVP, `candidate_confirmed` facts may be used downstream only when clearly labeled as candidate-confirmed and distinct from independent verification; attaching evidence never silently changes confirmation. Formal evidence-sufficiency rules are deferred to M04/M06. |
+| TC-M02-F03-03 | Local hard-delete satisfies M02 MVP; foreign-owner evidence is never enumerable or linkable. Production retention, soft-delete, and object-storage policy are deferred to pre-production hardening. |
 | TC-M02-F04-01 | `pnpm api:check` passes for current generated contracts; stale OpenAPI or TypeScript outputs fail CI without automatic rewriting. |
 | TC-M02-F04-02 | Isolated `alembic upgrade head` twice and documented downgrade/rollback checks pass; startup does not execute migrations. |
 | TC-M02-F04-03 | Fresh isolated Compose and clean-checkout setup use synthetic secrets, preserve existing development volume, and satisfy tested container controls. |
@@ -362,6 +362,15 @@ The IDs below define acceptance checks. For recorded evidence and criterion-by-c
 Avoid tests that use real candidate data or live provider accounts. Prefer a disposable local provider/test realm and synthetic identities; isolate databases and preserve existing Docker volumes.
 
 ## 10. Decision log and explicit exclusions
+
+### M02 Local MVP closure decisions
+
+The owner approved M02 closure for the Local MVP after the final Gate A and isolated PostgreSQL Gate B checks recorded in [TEST_REPORT](../handover/TEST_REPORT.md). This closure does not claim production readiness, complete browser validation, real-Keycloak retesting during F04, or completion of product requirements R01–R14/R06C.
+
+- `TC-M02-F03-02`: `candidate_confirmed` facts are eligible for downstream Local MVP use only when explicitly labeled as candidate-confirmed and distinguished from independent verification. Formal evidence-sufficiency rules are deferred to M04/M06.
+- `TC-M02-F03-03`: local hard-delete satisfies M02 MVP. Production retention, soft-delete, and object-storage policy remain pre-production hardening decisions.
+- `TC-M02-F01-16` and `TC-M02-F01-21`: the owner accepts the historical absence of a pre-start volume snapshot as a documented residual waiver. No protected volume was accessed for this gate; isolated tmpfs/fresh-project verification is the baseline going forward. The historical data state is not asserted as proven.
+- F03B offset pagination with frontend deduplication/drift detection and non-atomic profile PUTs are accepted for single-user Local MVP. Manual live-browser smoke against the merged F03B UI remains deferred and was not performed or claimed by this gate.
 
 Owner-approved for F01: OIDC Authorization Code + PKCE (`S256`); local Keycloak with self-registration and verified-email gating; provider-managed passwords/recovery; opaque server-side PostgreSQL sessions with a hashed random identifier, 30-minute idle and 12-hour absolute lifetime; session rotation/revocation; `(issuer, subject)` identity mapping without email linking; optional standard-user MFA and mandatory MFA before privileged application roles; local-only Mailpit; isolated Keycloak database/role; Docker Compose; no paid/cloud services.
 

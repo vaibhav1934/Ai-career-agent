@@ -1,6 +1,51 @@
 # Test Report
 
-## M02-F03B adversarial-review remediation — local uncommitted changes
+## M02-F04 Local MVP release-gate verification
+
+The owner approved M02 closure for Local MVP. F03B had already merged via PR #15 as `30bab4489d5b2a88022c30af9365f2775baea0d7`; PR CI and CodeQL passed, as did post-merge main [CI run 52816236383](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52816236383) and [CodeQL run 52816236051](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52816236051). F03B includes 44 deterministic Vitest tests. Manual live-browser smoke of the merged UI and a real-Keycloak manual retest were not performed during this gate.
+
+### Gate A
+
+Each command below exited 0:
+
+| Exact command | Actual result |
+|---|---|
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | All checks passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | 32 files already formatted. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | No issues found in 32 source files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | OpenAPI contract and generated TypeScript contract current. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test` | **44 tests passed** in 4 files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Production build passed. It changed `apps/web/next-env.d.ts`; the tracked pre-build content was restored and verified. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | Fixed auth-error mapping and HTTP 200 production auth shell passed. Node emitted the existing module-type warning. |
+
+### Gate B
+
+Used disposable container `m02-f04-gateb-2926de0001cf` from `docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`, published only at `127.0.0.1:55312`, with `--tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=512m`. Before any database operation, inspection showed `.Mounts=[]` and `.HostConfig.Tmpfs={"/var/lib/postgresql/data":"rw,noexec,nosuid,size=512m"}`. Three uniquely named `_pytest` databases were created inside this container. No existing or backup PostgreSQL volume was accessed.
+
+| Exact command/check | Actual result |
+|---|---|
+| `uv run --locked pytest apps/backend/tests -q` | **193 passed, 5 skipped** in 69.96 s. The skips are 3 opt-in Keycloak cases and 2 dedicated migration cases, run separately below. |
+| `uv run --locked python apps/backend/tests/db_safety.py` | Exit 0 against `m02_f04_migration_pytest`. |
+| `uv run --locked alembic -c alembic.ini upgrade head` (from `apps/backend`, twice) | Both runs exited 0. |
+| `uv run --locked alembic -c alembic.ini downgrade base` (from `apps/backend`) | Exit 0; a query found **0 non-Alembic public tables** afterward. |
+| `M02_F03A_MIGRATION_CASES=1 uv run --locked pytest apps/backend/tests/test_profile_migration.py -q` | **2 passed** in 13.33 s against `m02_f03a_migration_cases_pytest`. |
+
+The container was stopped with exit 0 and an ID-specific inspect verified it was absent. All session-only synthetic environment variables were cleared. No Compose startup, fresh-clone run, live-browser smoke, or real-Keycloak retest was performed as part of this gate.
+
+### Owner-approved Local MVP decisions and residuals
+
+- `TC-M02-F03-02`: `candidate_confirmed` facts may be used downstream for Local MVP only when clearly labeled as candidate-confirmed and distinct from independent verification; formal evidence-sufficiency rules are deferred to M04/M06.
+- `TC-M02-F03-03`: local hard-delete satisfies M02 MVP. Production retention, soft-delete, and object-storage policy are deferred to pre-production hardening.
+- `TC-M02-F01-16`/`-21`: the owner accepts the missing historical pre-start volume snapshot as a residual waiver. This does not prove historical data state; the protected volumes were not accessed. Isolated tmpfs/fresh-project validation is the baseline going forward.
+- F03B offset pagination with frontend drift detection/deduplication and non-atomic profile PUTs are accepted for single-user Local MVP. Manual live-browser smoke against merged F03B remains deferred and unclaimed.
+
+M02 is closed for Local MVP only. `TC-M02-F01-14`, `-16`, `-21`, `TC-M02-F04-03`, and `-04` retain Partial status where evidence is incomplete; product requirements R01–R14 and R06C remain Pending. The fresh Compose/clean-checkout gate and dependency audit were not run here. PR #16 hosted CI/CodeQL and its final offline secret scan are separate from this local gate. Production readiness is not implied. The acceptance matrix is in [TRACEABILITY](../../planning/TRACEABILITY.md).
+
+All earlier implementation and validation sections below are historical checkpoints. Their then-current local, pending, or partial statuses were accurate at those checkpoints and are superseded where applicable by PR #15 and the M02-F04 evidence above; their command results remain historical rather than fresh reruns.
+
+## M02-F03B adversarial-review remediation — historical pre-merge checkpoint
 
 The AI-assisted source review of `feature/m02-f03b` at `10da63a84f0095c651ebe99de4a3096ac50abce4` against `main` at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5` returned **FIX BEFORE PUSH** with two high and six medium findings. The owner selected fixes for all findings and chose a frontend-only pagination mitigation. Changes bind profile writes to the displayed session's CSRF token, mask private UI during session revalidation, provide explicit logout retry, separate committed writes from reload failures, guard uncertain outcomes, detect common pagination drift, refresh linked evidence, preserve conflicting profile drafts and show deletion errors inside the dialog.
 
@@ -16,7 +61,7 @@ The AI-assisted source review of `feature/m02-f03b` at `10da63a84f0095c651ebe99d
 
 These are synthetic, browser-free tests; native dialog focus and keyboard behavior, real identity/provider and PostgreSQL integration, Docker, hosted CI and CodeQL were not run for this remediation. No Docker or protected volume was accessed, and no new commit or push was made. `git diff HEAD` plus `git ls-files --others --exclude-standard` identifies the tracked and untracked changes. Offset paging and profile writes still lack atomic backend consistency guarantees; uncertain creates are not idempotent. See [KNOWN_ISSUES](KNOWN_ISSUES.md). Fresh review and owner approval remain outstanding; no acceptance or product-requirement status changed.
 
-## M02-F03B local implementation — Gate A
+## M02-F03B local implementation — Gate A (historical pre-merge checkpoint)
 
 Branch `feature/m02-f03b` starts at `main` merge `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. The owner approved the existing PUT/DELETE evidence-link contract after the requested POST conflicted with F03A. The change adds feature-sliced session and profile UI, safe HTTPS rendering, CSRF/session handling, accessible deletion confirmation, component tests and one frontend CI test step. It changes neither backend APIs nor generated contracts. For the complete file-level diff after the local commit, use `git diff --stat 0977a6046bbe2fc7766fc6e77f5dd3678de14be5..HEAD`.
 
