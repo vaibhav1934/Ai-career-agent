@@ -116,6 +116,8 @@ jobs:
         run: pnpm --filter career-agent-web exec next build
       - name: Typecheck frontend
         run: pnpm --filter career-agent-web typecheck
+      - name: Run frontend component tests
+        run: pnpm --filter career-agent-web test
       - name: Run production readiness integration tests
         run: pnpm --filter career-agent-web test:readiness
       - name: ESLint

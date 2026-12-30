@@ -2,7 +2,7 @@
 
 The repository contains the approved design baseline and staged foundation implementation. The Source of Truth governs product scope; other documents are subordinate. Never upload credentials or real candidate data.
 
-## Local development (M01 foundation and M02-F01)
+## Local development (M01 foundation and M02)
 
 Requirements: Docker Desktop with Docker Compose, uv 0.12.3 with Python 3.13.15, and Node.js 24.19.0. pnpm 12.31.0 is invoked project-locally; do not install it globally.
 
@@ -33,7 +33,7 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm check:f01
 5. Registration, email verification, and password recovery are handled by local Keycloak and Mailpit. The app stores no passwords or OIDC tokens; it uses an opaque, HttpOnly server-side session cookie. With the pinned Keycloak 26.8.4 email-first registration flow, the registration page may omit the password field and log a browser-console `addEventListener` error; this is upstream template behavior, not a local realm override. Complete registration and verify the email from Mailpit, then return to Keycloak and choose **Continue login process** if the verification page says the page has expired. Set the initial password on the provider's `Update password` screen. Do not use password reset to initialize a newly registered account.
 6. Stop containers with `docker compose down`. Without `-v`, this command does not request removal of the named PostgreSQL volume; it does not verify its contents or guarantee data preservation. Do not use `down -v` for normal shutdown. Compose has a fixed default project name (`ai-career-agent`), so a second checkout on the same machine would otherwise reuse that project's named database volume. For a clean-clone or parallel checkout, set a unique project name in the invoking PowerShell session before `docker compose up`, for example `$env:COMPOSE_PROJECT_NAME = "ai-career-agent-clean"`. This separates its project-scoped containers, networks and PostgreSQL volume from the default project; do not use the default project name for an isolated clone.
 
-F01 adds local identity and session support only. Candidate-profile APIs/tables, production identity-provider selection, cloud deployment, and production privacy/retention policies remain out of scope. PostgreSQL data is local development data.
+F01 added local identity and session support only. F02/F03A subsequently added owner-scoped profile APIs and metadata-only evidence; F03B adds their web UI locally. Production identity-provider selection, cloud deployment, and production privacy/retention policies remain out of scope. PostgreSQL data is local development data.
 
 ## Local database migrations (M01-F03)
 
@@ -58,6 +58,7 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm api:generate
 npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check
 npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck
 npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build
+npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test
 npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness
 ```
 
@@ -67,7 +68,7 @@ The generator is a development dependency only; `openapi-fetch` is the API-clien
 
 The default backend image contains no tests. Build the separate test stage with `docker build --target test -f apps/backend/Dockerfile -t career-agent-backend-test .`.
 
-The F03 timing acceptance harness runs from Windows with `powershell.exe -NoProfile -File scripts\f03_acceptance.ps1`. It uses a uniquely named isolated Docker network, a temporary in-memory PostgreSQL data directory and synthetic credentials; it does not use the persistent development volume. It runs five 80-request cold and warm outage cycles from both Windows and the Docker network, measures from batch release, and reports failures and recovery. The instrumented endpoints are test-only and must not be deployed.
+The F03 timing acceptance harness runs from Windows with `powershell.exe -NoProfile -File scripts\f03_acceptance.ps1`. It uses a uniquely named isolated Docker network, a temporary in-memory PostgreSQL data directory and synthetic credentials; it does not mount the persistent development volume, but it does inspect whether that volume exists. Do not run it under a no-volume-access guard. It runs five 80-request cold and warm outage cycles from both Windows and the Docker network, measures from batch release, and reports failures and recovery. The instrumented endpoints are test-only and must not be deployed.
 
 The local Compose services use read-only root filesystems, dropped capabilities and no-new-privileges. PostgreSQL retains only the startup capabilities needed by its official entrypoint; its data volume remains writable. Temporary files and the web `.next` cache use disposable tmpfs mounts, so the web cache is rebuilt after container recreation. Next.js automatic agent-file generation is disabled in this read-only container configuration. Run the isolated security and F03 regression with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\f03_hardening_validation.ps1`. This local development configuration is not a production deployment; any future production deployment must independently verify equivalent controls.
 
@@ -101,7 +102,7 @@ From the repository root, set `$env:PYTHONPATH = "apps/backend/src"` and `$env:D
 
 ## Quality tooling
 
-The quality baseline adds Ruff security rules (test-file `S101` is ignored; three fixed subprocess calls have individually documented `S603` exceptions), pytest-cov 7.1.0 without a coverage threshold, and ESLint 9.39.3 with Next.js 16.5.3 and React Hooks 7.1.0 rules. Ruff is pinned to 0.17.8. A separate CodeQL workflow analyzes Python and JavaScript/TypeScript with job-scoped permissions; weekly Dependabot updates group minor and patch releases. To keep `main`'s auth shell unchanged, `react-hooks/set-state-in-effect` is temporarily disabled only for `apps/web/app/page.tsx`; its Next.js navigation warning remains visible. This branch does not include the Playwright dependency, custom browser harness, or changes to `apps/web/app/page.tsx`; Gate D remains disabled pending explicit approval and live-browser validation. See [KNOWN_ISSUES](docs/handover/KNOWN_ISSUES.md).
+The quality baseline adds Ruff security rules (test-file `S101` is ignored; three fixed subprocess calls have individually documented `S603` exceptions), pytest-cov 7.1.0 without a coverage threshold, and ESLint 9.39.3 with Next.js 16.5.3 and React Hooks 7.1.0 rules. Ruff is pinned to 0.17.8. A separate CodeQL workflow analyzes Python and JavaScript/TypeScript with job-scoped permissions; weekly Dependabot updates group minor and patch releases. F03B removes the former page-specific `react-hooks/set-state-in-effect` exception and adds deterministic component tests. Gate D and live-browser validation remain deferred to M02-F04; see [KNOWN_ISSUES](docs/handover/KNOWN_ISSUES.md).
 
 Run frontend lint with `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint`.
 
@@ -109,7 +110,11 @@ The browser harness and Playwright files remain on the separate preserved work b
 
 ## M02-F01 identity and sessions
 
-The app uses Authlib for OIDC Authorization Code + PKCE (`S256`) with local Keycloak. PostgreSQL stores the immutable `(issuer, subject)` mapping and opaque application sessions; only session and CSRF digests are persisted. Sessions have a 30-minute idle timeout and 12-hour absolute lifetime. `POST /api/v1/auth/logout` revokes the app session; it does not promise to end Keycloak SSO. The app exposes no profile CRUD or password/recovery endpoint.
+The app uses Authlib for OIDC Authorization Code + PKCE (`S256`) with local Keycloak. PostgreSQL stores the immutable `(issuer, subject)` mapping and opaque application sessions; only session and CSRF digests are persisted. Sessions have a 30-minute idle timeout and 12-hour absolute lifetime. `POST /api/v1/auth/logout` revokes the app session; it does not promise to end Keycloak SSO. Password and recovery endpoints are provider-managed. Profile CRUD was added separately in F03A.
+
+## M02-F03 candidate profile
+
+F03A was merged as `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. F03B is implemented locally on `feature/m02-f03b`, pending independent review and owner approval. Its profile page provides profile/fact/evidence CRUD, explicit candidate-confirmation transitions and metadata links; evidence is not uploaded or fetched. Profile deletion permanently removes associated facts, evidence and links. Candidate confirmation is not independent verification. Production retention, evidence sufficiency and live-browser validation remain open.
 
 OIDC browser failures redirect to the configured web origin with only `auth_error=invalid`, `unavailable`, or `rate_limited`. The page displays a fixed message and sign-in retry; it never displays provider-supplied error text. Invalid or expired session cookies are cleared on the generic 401 response.
 

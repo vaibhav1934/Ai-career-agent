@@ -30,6 +30,8 @@ Browser-error redirects target only the configured web origin with `?auth_error=
 
 ### M02-F03A profile APIs
 
-The local F03A backend adds `/api/v1/profile`: `GET`, `PUT`, `DELETE`; `/facts` and `/evidence`: `GET`, `POST`; and `/facts/{fact_id}` and `/evidence/{evidence_id}`: `GET`, `PATCH`, `DELETE`. Fact evidence is listed by `GET /facts/{fact_id}/evidence` and linked/unlinked with `PUT`/`DELETE /facts/{fact_id}/evidence/{evidence_id}`. GET requires a verified session; writes additionally require session-bound CSRF and exact Origin. Lists are bounded. Missing and foreign-owned identifiers return the same no-store 404.
+The F03A backend, merged at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`, adds `/api/v1/profile`: `GET`, `PUT`, `DELETE`; `/facts` and `/evidence`: `GET`, `POST`; and `/facts/{fact_id}` and `/evidence/{evidence_id}`: `GET`, `PATCH`, `DELETE`. Fact evidence is listed by `GET /facts/{fact_id}/evidence` and linked/unlinked with `PUT`/`DELETE /facts/{fact_id}/evidence/{evidence_id}`. GET requires a verified session; writes additionally require session-bound CSRF and exact Origin. Lists are bounded. Missing and foreign-owned identifiers return the same no-store 404.
 
 Inputs contain only the approved bounded profile/fact/evidence fields; evidence references are HTTPS metadata, never fetched or uploaded by the backend. Candidate confirmation is not independent evidence verification. Changes to fact content demote confirmation unless explicitly confirmed in that request; link changes never silently confirm. Local MVP deletion is hard delete; profile deletion removes its links, facts and evidence in one transaction. Production retention and deletion policy remain undecided.
+
+F03B implements the local web UI against these existing typed contracts, including the owner-confirmed PUT link method. It adds no API or generated-contract changes and awaits independent review and owner approval.

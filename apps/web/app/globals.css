@@ -9,3 +9,28 @@ body {
   background: #f6f8fb;
   font-family: Arial, sans-serif;
 }
+
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+}
+
+label {
+  display: block;
+  margin: 0.75rem 0;
+}
+
+label input:not([type="checkbox"]), label textarea, label select {
+  display: block;
+  max-width: 100%;
+}
+
+article {
+  border: 1px solid #bac5d3;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+
+button {
+  margin: 0.25rem 0;
+}

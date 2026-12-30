@@ -2,7 +2,7 @@
 | Epic | Depends on | Acceptance |
 |---|---|---|
 | M01 foundation | none | See M01 LLD |
-| M02 identity/profile | M01; F01 owner-approved ADR-11; later features require separate approval | F01 identity/session scope only now; future profile/authorization work remains gated; see feature roadmap below |
+| M02 identity/profile | M01; separately authorized F01–F03 slices | F01/F02 and F03A merged; F03B implemented locally, pending review and approval; F04 remains separately gated |
 | M03 collection/normalization | M01, source permission | One source, provenance, idempotent dedup |
 | M04 eligibility/matching/gaps | M02,M03 | Explained match, unknown eligibility, gap categories |
 | M05 resume/approval | M04 | No unsupported claims, autosave, edit revokes approval |
@@ -11,9 +11,9 @@
 | M08 later features | MVP review | Separate approved LLDs for RAG/email/learning/interview/analytics/admin |
 Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No calendar dates are committed. The M02 person-day ranges below are planning estimates, not schedule or approval.
 
-## M02 identity/profile — F01 approved; F02 separately authorized; later features pending
+## M02 identity/profile — F03B local, F04 pending
 
-The owner approved ADR-11 identity decisions for M02-F01 only. F01 may add the local Keycloak/OIDC identity boundary, server-side sessions, required identity/session migrations, generated auth contracts, and minimal login/registration/session UI. M02-F02 received separate implementation approval on 2026-12-29. Neither approval authorizes F03/F04, profile content fields, evidence storage, production deployment, or unresolved production/privacy decisions. Product requirements remain pending in the product traceability matrix. See `docs/lld/M02_IDENTITY_PROFILE.md` and [ADR-11](../docs/architecture_decisions/ADR-11-IDENTITY.md).
+The owner approved ADR-11 identity decisions for M02-F01, separately approved F02 and F03A, and authorized F03B local implementation. F03A was merged as `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`; F03B awaits independent review and owner approval. These decisions do not authorize F04, binary evidence storage, production deployment, or unresolved production/privacy decisions. Product requirements remain pending. See `docs/lld/M02_IDENTITY_PROFILE.md` and [ADR-11](../docs/architecture_decisions/ADR-11-IDENTITY.md).
 
 | Feature | Objective and dependencies | Proposed scope and acceptance gate | Estimate |
 |---|---|---|---|
@@ -22,7 +22,7 @@ The owner approved ADR-11 identity decisions for M02-F01 only. F01 may add the l
 | M02-F03 — Candidate profile and facts | Manage approved profile facts and evidence references; depends on approved F01/F02 and approved profile/evidence/retention policy. | Owner-only profile/fact/evidence-reference CRUD with provenance and explicit verification state; no evidence file upload until its storage/security policy is approved. Typed OpenAPI and generated-client checks pass. | 7–11 engineering days |
 | M02-F04 — Security, integration, and handover | Release gate; depends on F01–F03. | Identity/security and two-user regression suites, isolated migrations, fresh-clone/Compose checks, dependency/secret scans, complete traceability and handover. Independent review and owner approval remain required for closure. | 3–5 engineering days |
 
-Core estimate: 22–34 engineering person-days. F01 architecture is approved, but this estimate remains a planning range and is not a schedule commitment. Excludes production provider operations, paid services, production deployment, real email delivery, data export/deletion, evidence-file storage, legal/privacy review, and production availability/backup work pending separate approval. M02-F02 was authorized for implementation on 29 December 2026; its local implementation awaits independent review and owner approval. M02-F03/F04 remain gated on their separate approvals and unresolved product/privacy decisions.
+Core estimate: 22–34 engineering person-days; this remains a planning range and is not a schedule commitment. It excludes production provider operations, paid services, production deployment, real email delivery, data export/deletion, evidence-file storage, legal/privacy review, and production availability/backup work pending separate approval. F02 and F03A were merged; F03B is local and F04 remains gated.
 
 ### M02-F01 delivery status
 
