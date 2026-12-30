@@ -32,3 +32,9 @@ Revision `a60f2f13d7c9` (`apps/backend/migrations/versions/a60f2f13d7c9_m02_f02_
 | `fact_evidence` | Composite primary key `(fact_id, evidence_id)`; `owner_user_id`, `created_at`; composite restricted FKs to fact and evidence with the same owner. |
 
 The migration leaves the F01 `(issuer, subject)` unique constraint intact and downgrades only these four tables. Gate B applied the migration twice to an isolated tmpfs PostgreSQL database; the migrated-schema PostgreSQL tests verified duplicate identity/profile-owner rejection and cross-owner composite-FK rejection before a successful downgrade. The existing and backup volumes were not accessed.
+
+## M02-F03A profile extension
+
+Revision `f03a24c1b895` follows `a60f2f13d7c9`. It adds bounded, nullable profile fields and timestamps; required allowlisted fact type, label and provenance, nullable detail, explicit confirmation state/timestamp; and required allowlisted evidence type/title with nullable summary/HTTPS metadata reference. The F02 owner and composite-key constraints remain in place. `requires_visa_sponsorship = NULL` means unknown. Candidate confirmation does not assert independent evidence sufficiency.
+
+Before adding required fields, the migration locks the profile, fact and evidence tables and aborts if either fact or evidence has structural rows; it does not invent data. Existing empty structural profiles remain valid. Downgrade to `a60f2f13d7c9` removes the F03A columns and their contents, checks and indexes, preserving the F02 tables. Migrations remain explicit and require a separately authorized, isolated database.

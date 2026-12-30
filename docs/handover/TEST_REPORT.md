@@ -1,5 +1,86 @@
 # Test Report
 
+## M02-F03A hosted CI diagnosis and local follow-up
+
+The synthetic userinfo URL is now constructed at runtime; separate username-only and username-plus-password cases still assert rejection. The readiness pool test accepts only the expected PostgreSQL resolution-deadline `OperationalError` in addition to its existing pool timeout. A deterministic SQLAlchemy pre-ping invalidation/reconnect test checks the generic readiness 503 and the expected exception; a negative test ensures other operational errors are not hidden. Production `/health/ready` already catches `SQLAlchemyError`, so no production change was needed.
+
+| Command or check | Actual result |
+|---|---|
+| `uv run --locked ruff check` | **Failed**, exit 1: three existing findings in `scripts/f03_acceptance_server.py` and `scripts/f03_tls_probe.py`; both files are unchanged from `main`. |
+| `uv run --locked ruff format --check` | **Failed**, exit 1: one historical Python code block in this report would be reformatted; the block is unchanged from `main`. |
+| `uv run --locked ruff check apps\backend\src apps\backend\tests` | Passed. |
+| `uv run --locked ruff format --check apps\backend\src apps\backend\tests` | Passed: 32 files already formatted. |
+| `uv run --locked mypy apps\backend\src apps\backend\tests` | Passed: 32 source files checked. An initial invocation using only the two test files failed to resolve project imports; the repository-scoped invocation passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint` | Passed with one pre-existing Next.js navigation warning. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Passed; the generated `apps/web/next-env.d.ts` was restored if changed. |
+| Pinned TruffleHog, offline, read-only, `--no-verification --json`, `main..HEAD` | Squashed code snapshot before this handover update: exit 0, zero metadata records. Final commit must be rescanned. |
+| `uv run --locked pytest apps\backend\tests -q` | Final isolated rerun: **193 passed, 5 skipped** in 66.29 s. Three skips require opt-in Keycloak outage/recovery tests; two migration-guard cases were run separately. |
+| `uv run --locked python apps\backend\tests\db_safety.py` | Passed against `m02_f03a_migration_pytest`. |
+| `uv run --locked alembic upgrade head` twice, from `apps\backend` | Both passed. |
+| `M02_F03A_TEST_MIGRATED_SCHEMA=1 uv run --locked pytest apps\backend\tests\test_profile_constraints.py -q` | **1 passed** against the migrated schema. |
+| `uv run --locked alembic downgrade a60f2f13d7c9`, from `apps\backend` | Passed; revision and all four F02 profile tables verified. |
+| `M02_F02_TEST_MIGRATED_SCHEMA=1 uv run --locked pytest apps\backend\tests\test_ownership_constraints.py -q` | **1 passed** against the downgraded schema. |
+| `uv run --locked alembic downgrade base`, from `apps\backend` | Passed; zero non-Alembic public tables remain. |
+| `M02_F03A_MIGRATION_CASES=1 uv run --locked pytest apps\backend\tests\test_profile_migration.py -q` | **2 passed** against the dedicated migration-cases database. |
+
+Both database runs used disposable pinned PostgreSQL 17.12 containers, verified `.Mounts=[]` and the data directory as tmpfs, and were removed. The first run's tests and migrations passed (193 passed, 5 skipped), but its wrapper exited 1 because PowerShell treated the expected post-removal `docker inspect` error as terminating; a separate ID-filtered check confirmed removal. The second complete run and its cleanup verification exited 0. No existing or backup PostgreSQL volume was accessed.
+
+The unscoped Ruff failures mean the requested repository-wide Gate A is **not fully passing**, despite the backend-scoped checks passing. Hosted CI and CodeQL were not yet rerun for the final commit at the time of this record. `TC-M02-F01-14`, `-16`, `-21`, `TC-M02-F03-02` and `-03` remain Partial; R01-R14 and R06C remain Pending. No owner approval or merge is implied.
+
+## M02-F03A adversarial-review fixes
+
+The local follow-up aligns the five optional non-null PATCH fields with OpenAPI and generated TypeScript, gives unhandled private API failures a generic no-store 500 with exact-origin CORS, and extracts the confirmation transition into a pure domain function. The prior review also noted that candidate confirmation is not evidence sufficiency and production retention is unresolved; those limitations remain.
+
+Gate A exited 0 for each requested command: `uv lock --check`; `uv run --locked ruff check apps\backend\src apps\backend\tests`; `uv run --locked ruff format --check apps\backend\src apps\backend\tests`; `uv run --locked mypy apps\backend\src apps\backend\tests`; and, using `npm exec --yes --package=pnpm@12.31.0 -- pnpm`, `api:generate`, `api:check`, `--filter career-agent-web lint`, `--filter career-agent-web typecheck`, `--filter career-agent-web exec next build`, and `--filter career-agent-web test:readiness`. The build-generated `apps/web/next-env.d.ts` was restored. The existing Next.js navigation and Node module-type warnings remained.
+
+Gate B ran `uv run --locked pytest apps\backend\tests -q` on disposable PostgreSQL 17.12 at the pinned digest, bound only to loopback, with `.Mounts=[]` and `/var/lib/postgresql/data` on verified tmpfs. The result was **190 passed, 5 skipped** in 86.42 seconds; the three opt-in Keycloak cases and two dedicated migration cases were skipped. Synthetic session keys were cleared and the uniquely named container was removed and checked absent. The protected existing and backup volumes were not accessed. This follow-up did not rerun the separate migration tests recorded below.
+
+The earlier independent review and its two findings were addressed locally; that does not constitute a new independent review or owner approval. `TC-M02-F01-14`, `-16`, `-21`, `TC-M02-F03-02`, and `-03` remain Partial; R01-R14 and R06C remain Pending.
+
+## M02-F03A local implementation and validation
+
+The owner authorized the backend/contracts slice on `feature/m02-f03a` from `main` at `b0b4a78`, including local hard deletion, metadata-only references, the migration guard, exact-origin CORS methods and the `candidate_profile` package name. Independent review and owner approval of F03A are pending. F03B, binary uploads, backend URL fetching and F04 were not implemented.
+
+### Gate A
+
+The following commands ran from the repository root and each exited 0:
+
+| Command | Result |
+|---|---|
+| `uv lock --check` | Passed. |
+| `uv run --locked ruff check apps\backend\src apps\backend\tests` | Passed. |
+| `uv run --locked ruff format --check apps\backend\src apps\backend\tests` | Passed; 32 files already formatted. |
+| `uv run --locked mypy apps\backend\src apps\backend\tests` | Passed; 32 source files checked. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:generate` | Passed; regenerated OpenAPI and TypeScript from source. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; generated contracts current. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint` | Passed with one pre-existing Next.js navigation warning. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Passed; generated `apps/web/next-env.d.ts` was restored. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | Passed; Node emitted a module-type warning. |
+
+### Gate B
+
+The final wrapper exited 0 using a uniquely named disposable PostgreSQL 17.12 container with image `docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`, loopback ephemeral port and `--tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=512m`. Before database operations, container inspection showed `.Mounts=[]` and the specified tmpfs. The wrapper created three `_pytest` databases and synthetic session-only keys, set `PYTHONPATH` to `apps\backend\src`, and removed the captured container and cleared session variables in `finally`; an ID-filtered check found no remaining container.
+
+| Command / check | Actual final result |
+|---|---|
+| `uv run --locked pytest apps\backend\tests -q` | **171 passed, 5 skipped** in 69.81 s. Three skips require opt-in Keycloak outage/recovery tests; two require the dedicated migration-cases database and were run separately below. |
+| `uv run --locked python apps\backend\tests\db_safety.py` | Exit 0 against `m02_f03a_migration_pytest`. |
+| `uv run --locked alembic upgrade head` twice, from `apps\backend` | Both exit 0. |
+| `M02_F03A_TEST_MIGRATED_SCHEMA=1 uv run --locked pytest apps\backend\tests\test_profile_constraints.py -q` | **1 passed** on the Alembic-migrated schema. |
+| `uv run --locked alembic downgrade a60f2f13d7c9`, from `apps\backend` | Exit 0; revision `a60f2f13d7c9` and all four F02 profile tables verified. |
+| `M02_F02_TEST_MIGRATED_SCHEMA=1 uv run --locked pytest apps\backend\tests\test_ownership_constraints.py -q` | **1 passed** on the downgraded F02 schema. |
+| `uv run --locked alembic downgrade base`, from `apps\backend` | Exit 0; non-Alembic public table count 0. |
+| `M02_F03A_MIGRATION_CASES=1 uv run --locked pytest apps\backend\tests\test_profile_migration.py -q` | **2 passed** on `m02_f03a_migration_cases_pytest`; nonempty fact/evidence guard and rollback cases. |
+
+The inline `NAME=1` notation above describes process environment variables; on Windows PowerShell they were set with `$env:NAME='1'`. The named existing application and backup volumes were not read or mounted.
+
+An earlier Gate B run before the last changes reported 168 passed and 5 skipped, with individual migration checks passing, but its wrapper exited 1 despite confirming cleanup. A subsequent attempt exited 4 before tests because the backend Python path was omitted; its disposable container was removed. The next full run reported **170 passed, 5 skipped, 1 failed**: `test_application_pool_exhaustion_recovery_is_repeatable` raised a readiness-resolution deadline exception during recovery; its disposable container was removed. The final rerun above passed without changing that existing readiness test. This intermittent result remains a limitation, not proof of a root cause.
+
+`TC-M02-F03-01` is Passed for the observed backend scope; `TC-M02-F03-02` remains Partial pending evidence sufficiency and `TC-M02-F03-03` remains Partial pending production storage/retention policy. The local test pass does not establish hosted CI, real-provider behavior, production deletion policy or independent review. `TC-M02-F01-14`, `-16`, `-21` remain Partial and R01-R14/R06C remain Pending. See [TRACEABILITY](../../planning/TRACEABILITY.md) and [IMPLEMENTATION_STATUS](./IMPLEMENTATION_STATUS.md) for status.
+
 ## Previous lifecycle documentation correction
 
 The authoritative Quality E2E Lifecycle Milestone 1 acceptance matrix, superseded retry decision and scheduler assumptions are in [planning/TRACEABILITY.md](../../planning/TRACEABILITY.md#quality-e2e-lifecycle-milestone-1-acceptance). The previously authorized mock-only result was **88 passed, 0 failed, 0 skipped, 0 cancelled**. The documentation audit did not independently inspect the raw output; neither the audit nor this correction reran tests or independently verified the result. Owner approval remains pending.

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.sql import Executable
 
 _M02_F02_REVISION = "a60f2f13d7c9"
+_M02_F03A_REVISION = "f03a24c1b895"
 
 
 @pytest.fixture
@@ -42,10 +43,9 @@ def ownership_sessions() -> Iterator[tuple[Engine, sessionmaker[Session]]]:
                     "evidence_record",
                     "fact_evidence",
                 } <= tables
-                assert (
-                    connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                    == _M02_F02_REVISION
-                )
+                assert connection.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one() in {_M02_F02_REVISION, _M02_F03A_REVISION}
         if not migrated_schema:
             Base.metadata.create_all(engine)
         yield engine, session_factory(engine)
@@ -73,7 +73,21 @@ def _assert_constraint_violation(
 def test_postgres_rejects_duplicate_identity_and_cross_owner_relationships(
     ownership_sessions: tuple[Engine, sessionmaker[Session]],
 ) -> None:
-    _, sessions = ownership_sessions
+    engine, sessions = ownership_sessions
+    # A schema migrated only to F02 has no content columns, so inserts must omit them.
+    has_content = "fact_type" in {
+        column["name"] for column in inspect(engine).get_columns("candidate_fact")
+    }
+    fact_content = (
+        {"fact_type": "skill", "label": "Synthetic skill", "provenance": "candidate_entered"}
+        if has_content
+        else {}
+    )
+    evidence_content = (
+        {"evidence_type": "project_ref", "title": "Synthetic project reference"}
+        if has_content
+        else {}
+    )
     now = datetime.now(UTC)
     owner_a = uuid.uuid4()
     owner_b = uuid.uuid4()
@@ -125,13 +139,9 @@ def test_postgres_rejects_duplicate_identity_and_cross_owner_relationships(
             constraint_name="uq_external_identity_issuer_subject",
         )
 
-        session.add_all(
-            [
-                CandidateProfile(id=profile_a, owner_user_id=owner_a),
-                CandidateProfile(id=profile_b, owner_user_id=owner_b),
-            ]
-        )
-        session.flush()
+        # Core inserts avoid ORM RETURNING of columns that an F02 schema does not have.
+        session.execute(insert(CandidateProfile).values(id=profile_a, owner_user_id=owner_a))
+        session.execute(insert(CandidateProfile).values(id=profile_b, owner_user_id=owner_b))
         _assert_constraint_violation(
             session,
             insert(CandidateProfile).values(
@@ -142,20 +152,28 @@ def test_postgres_rejects_duplicate_identity_and_cross_owner_relationships(
             constraint_name="uq_candidate_profile_owner_user_id",
         )
 
-        session.add_all(
-            [
-                CandidateFact(id=fact_a, profile_id=profile_a, owner_user_id=owner_a),
-                CandidateFact(id=fact_b, profile_id=profile_b, owner_user_id=owner_b),
-                EvidenceRecord(id=evidence_a, profile_id=profile_a, owner_user_id=owner_a),
-                EvidenceRecord(id=evidence_b, profile_id=profile_b, owner_user_id=owner_b),
-                FactEvidence(
-                    fact_id=fact_a,
-                    evidence_id=evidence_a,
-                    owner_user_id=owner_a,
-                ),
-            ]
+        for fact_id, evidence_id, profile_id, owner_id in (
+            (fact_a, evidence_a, profile_a, owner_a),
+            (fact_b, evidence_b, profile_b, owner_b),
+        ):
+            session.execute(
+                insert(CandidateFact).values(
+                    id=fact_id, profile_id=profile_id, owner_user_id=owner_id, **fact_content
+                )
+            )
+            session.execute(
+                insert(EvidenceRecord).values(
+                    id=evidence_id,
+                    profile_id=profile_id,
+                    owner_user_id=owner_id,
+                    **evidence_content,
+                )
+            )
+        session.execute(
+            insert(FactEvidence).values(
+                fact_id=fact_a, evidence_id=evidence_a, owner_user_id=owner_a
+            )
         )
-        session.flush()
 
         _assert_constraint_violation(
             session,
@@ -163,6 +181,7 @@ def test_postgres_rejects_duplicate_identity_and_cross_owner_relationships(
                 id=uuid.uuid4(),
                 profile_id=profile_a,
                 owner_user_id=owner_b,
+                **fact_content,
             ),
             sqlstate="23503",
             constraint_name="fk_candidate_fact_profile_owner",
@@ -173,6 +192,7 @@ def test_postgres_rejects_duplicate_identity_and_cross_owner_relationships(
                 id=uuid.uuid4(),
                 profile_id=profile_a,
                 owner_user_id=owner_b,
+                **evidence_content,
             ),
             sqlstate="23503",
             constraint_name="fk_evidence_record_profile_owner",

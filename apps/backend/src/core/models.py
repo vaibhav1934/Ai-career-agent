@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -15,8 +16,12 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# Colons are escaped so SQLAlchemy does not read POSIX classes as bind parameters.
+_NONBLANK = r"~ '[^[\:space\:]]'"
 
 
 class Base(DeclarativeBase):
@@ -54,9 +59,26 @@ class CandidateProfile(OwnedEntity, Base):
     __table_args__ = (
         UniqueConstraint("owner_user_id", name="uq_candidate_profile_owner_user_id"),
         UniqueConstraint("id", "owner_user_id", name="uq_candidate_profile_id_owner"),
+        CheckConstraint(f"full_name {_NONBLANK}", name="ck_candidate_profile_full_name_nonblank"),
+        CheckConstraint(f"headline {_NONBLANK}", name="ck_candidate_profile_headline_nonblank"),
+        CheckConstraint(
+            f"location_country {_NONBLANK}",
+            name="ck_candidate_profile_location_country_nonblank",
+        ),
+        CheckConstraint(
+            f"location_city {_NONBLANK}", name="ck_candidate_profile_location_city_nonblank"
+        ),
     )
 
+    full_name: Mapped[str | None] = mapped_column(String(160))
+    headline: Mapped[str | None] = mapped_column(String(200))
+    location_country: Mapped[str | None] = mapped_column(String(120))
+    location_city: Mapped[str | None] = mapped_column(String(120))
+    requires_visa_sponsorship: Mapped[bool | None] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
@@ -72,10 +94,41 @@ class CandidateFact(OwnedEntity, Base):
             ondelete="RESTRICT",
         ),
         Index("ix_candidate_fact_owner_profile", "owner_user_id", "profile_id"),
+        Index("ix_candidate_fact_owner_profile_type", "owner_user_id", "profile_id", "fact_type"),
+        CheckConstraint(
+            "fact_type IN ('skill', 'experience', 'education', 'certification', 'project', "
+            "'work_authorization', 'language')",
+            name="ck_candidate_fact_fact_type",
+        ),
+        CheckConstraint(f"label {_NONBLANK}", name="ck_candidate_fact_label_nonblank"),
+        CheckConstraint(f"detail {_NONBLANK}", name="ck_candidate_fact_detail_nonblank"),
+        CheckConstraint(
+            "provenance IN ('candidate_entered', 'resume_import', 'profile_import')",
+            name="ck_candidate_fact_provenance",
+        ),
+        CheckConstraint(
+            "confirmation_state IN ('unconfirmed', 'candidate_confirmed')",
+            name="ck_candidate_fact_confirmation_state",
+        ),
+        CheckConstraint(
+            "(confirmation_state = 'candidate_confirmed') = (confirmed_at IS NOT NULL)",
+            name="ck_candidate_fact_confirmed_at_matches_state",
+        ),
     )
 
     profile_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    fact_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    detail: Mapped[str | None] = mapped_column(String(4000))
+    provenance: Mapped[str] = mapped_column(String(32), nullable=False)
+    confirmation_state: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default=text("'unconfirmed'")
+    )
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
@@ -91,10 +144,34 @@ class EvidenceRecord(OwnedEntity, Base):
             ondelete="RESTRICT",
         ),
         Index("ix_evidence_record_owner_profile", "owner_user_id", "profile_id"),
+        Index(
+            "ix_evidence_record_owner_profile_created",
+            "owner_user_id",
+            "profile_id",
+            "created_at",
+        ),
+        CheckConstraint(
+            "evidence_type IN ('resume_excerpt', 'certificate_ref', 'portfolio_url', "
+            "'employment_record', 'project_ref', 'education_record')",
+            name="ck_evidence_record_evidence_type",
+        ),
+        CheckConstraint(f"title {_NONBLANK}", name="ck_evidence_record_title_nonblank"),
+        CheckConstraint(f"summary {_NONBLANK}", name="ck_evidence_record_summary_nonblank"),
+        CheckConstraint(
+            r"reference_url ~ '^https://[^[\:space\:][\:cntrl\:]]+$'",
+            name="ck_evidence_record_reference_url",
+        ),
     )
 
     profile_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    evidence_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    summary: Mapped[str | None] = mapped_column(String(4000))
+    reference_url: Mapped[str | None] = mapped_column(String(2048))
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
