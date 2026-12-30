@@ -1448,4 +1448,50 @@ The lock was refreshed with pinned pnpm 12.31.0. `@playwright/test` is absent fr
 | `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | 0 | Fixed auth-error mappings passed; production homepage returned HTTP 200 with auth shell present. Node emitted a non-fatal module-type warning for `auth-error.ts`. |
 | `git diff --check` | 0 | No whitespace errors. |
 
-The initial ESLint run exited 1 on the unchanged `main` page; after the owner-approved, single-rule file-scoped override, the exact lint command above exited 0. No browser tests, Docker, database, migrations, or existing/backup volumes were accessed during this Gate A run. Product/acceptance statuses are unchanged: `TC-M02-F01-14`, `TC-M02-F01-16`, and `TC-M02-F01-21` remain Partial; R01-R14 and R06C remain Pending; M02-F02 has not started.
+The initial ESLint run exited 1 on the unchanged `main` page; after the owner-approved, single-rule file-scoped override, the exact lint command above exited 0. No browser tests, Docker, database, migrations, or existing/backup volumes were accessed during this Gate A run. At that time, product/acceptance statuses were unchanged: `TC-M02-F01-14`, `TC-M02-F01-16`, and `TC-M02-F01-21` remained Partial; R01-R14 and R06C remained Pending; M02-F02 had not started.
+
+## M02-F02 — Authorization and Two-User Isolation (2026-12-29)
+
+Implemented locally on branch `feature/m02-f02`, created from `main` at `7d3a83f`. No push was made. No existing/backup PostgreSQL volume was read, mounted, inspected, hashed, copied, or deleted. The only PostgreSQL service used for Gate B was the disposable tmpfs-only container below.
+
+### Gate A
+
+| Exact command | Exit | Result |
+|---|---:|---|
+| `uv lock --check` | 0 | Resolved 54 packages; lockfile current. |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | 0 | All checks passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | 0 | 23 files already formatted. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | 0 | No issues in 23 source files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | 0 | OpenAPI and generated TypeScript contract current; no F01 contract drift. |
+
+`uv.lock`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`, frontend files, and generated API contracts were not modified.
+
+### Gate B — isolated PostgreSQL 17.12
+
+Container: `m02-f02-gateb-376793e1`, image `docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`, published at `127.0.0.1:59556`. The `docker run` command used `--detach --rm --publish 127.0.0.1::5432 --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=512m` and synthetic database credentials.
+
+| Exact check/command | Exit | Result |
+|---|---:|---|
+| `docker inspect --format '{{json .Mounts}}' m02-f02-gateb-376793e1` | 0 | `[]` |
+| `docker inspect --format '{{json .HostConfig.Tmpfs}}' m02-f02-gateb-376793e1` | 0 | `{"/var/lib/postgresql/data":"rw,noexec,nosuid,size=512m"}` |
+| `docker port m02-f02-gateb-376793e1 5432/tcp` | 0 | `127.0.0.1:59556` |
+| `docker exec m02-f02-gateb-376793e1 pg_isready -q -U <synthetic-user> -d m02_f02_pytest` | 0 | PostgreSQL ready. |
+| Fernet/HMAC generation using `uv run --locked python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` and `uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"` | 0 | Captured only in process environment; no key values printed. HMAC key length: 43 UTF-8 bytes. |
+| `uv run --locked pytest apps/backend/tests -q` (`DATABASE_NAME=m02_f02_pytest`) | 0 | `118 passed, 3 skipped in 109.58s`. |
+| `uv run --project ../.. --locked python tests/db_safety.py` from `apps/backend` (`DATABASE_NAME=m02_f02_migration_pytest`) | 0 | Migration test database name accepted. |
+| `uv run --project ../.. --locked alembic -c alembic.ini upgrade head` from `apps/backend` (first run) | 0 | Upgrade completed. |
+| Same `alembic ... upgrade head` command (second run) | 0 | Upgrade completed idempotently. |
+| `uv run --locked pytest apps/backend/tests/test_ownership_constraints.py -q` with `M02_F02_TEST_MIGRATED_SCHEMA=1` | 0 | `1 passed in 0.37s`; ran against the Alembic-migrated schema without `create_all`. |
+| `uv run --project ../.. --locked alembic -c alembic.ini downgrade base` from `apps/backend` | 0 | Downgrade completed. |
+| `docker exec m02-f02-gateb-376793e1 psql -U <synthetic-user> -d m02_f02_migration_pytest -v ON_ERROR_STOP=1 -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version';"` | 0 | Non-Alembic public table count: `0`. |
+| Container cleanup and `docker ps -a --filter name=m02-f02-gateb- --format {{.Names}}` | 0 | `LEFTOVER_GATEB_CONTAINERS=0`; cleanup confirmed. |
+
+The three skipped tests were `test_token_exchange_fails_generically_while_local_keycloak_is_down` and `test_jwks_fetch_fails_generically_while_local_keycloak_is_down` (require isolated Keycloak to be stopped), plus `test_keycloak_discovery_recovers_after_restart` (requires Keycloak after restart). The opt-in flags `F01_KEYCLOAK_OUTAGE_TESTS` and `F01_KEYCLOAK_RECOVERY_TESTS` were unset; no live Keycloak outage/recovery test was run.
+
+### Implementation and acceptance status
+
+`VerifiedPrincipal` contains only the session-derived user UUID. Existing `/me`, `/csrf`, and `/logout` behavior and the F01 OpenAPI contract remain unchanged; logout remains available to an authenticated unverified user. Owner-scoped repository primitives require `owner_user_id` for create/read/list/update/delete/link; updates and deletes include owner and resource ID in their SQL predicates. The exception boundary returns the same `404 {"detail":"Not found"}` with `Cache-Control: no-store` for absent and foreign-owned resources.
+
+Alembic revision `a60f2f13d7c9` adds only structural ownership columns and composite constraints for `candidate_profile`, `candidate_fact`, `evidence_record`, and `fact_evidence`. No F03 CRUD routes, profile/fact/evidence content vocabulary, uploads, frontend, CI, lockfile, or generated contract changes were introduced.
+
+`TC-M02-F02-01`, `TC-M02-F02-02`, and `TC-M02-F02-03` are recorded as Passed in TRACEABILITY based on the test results above. `TC-M02-F01-14`, `TC-M02-F01-16`, and `TC-M02-F01-21` remain Partial; R01-R14 and R06C remain Pending. F02 awaits independent review and owner approval; nothing was pushed.

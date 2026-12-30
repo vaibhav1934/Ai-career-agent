@@ -11,7 +11,7 @@ from authlib.integrations.base_client import OAuthError
 from authlib.integrations.starlette_client import OAuth
 from core.config import Settings
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import AnyHttpUrl, BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.responses import RedirectResponse
@@ -25,6 +25,7 @@ from identity.service import (
     InvalidOidcTransaction,
     RateLimitExceeded,
     SessionContext,
+    VerifiedPrincipal,
     safe_return_path,
 )
 
@@ -387,7 +388,7 @@ class IdentityRoutes:
             },
         )
         def csrf(
-            context: Annotated[SessionContext, Depends(require_verified_principal)],
+            context: Annotated[SessionContext, Depends(require_verified_session)],
         ) -> CsrfResponse:
             return CsrfResponse(token=context.csrf_token)
 
@@ -404,12 +405,7 @@ class IdentityRoutes:
             request: Request,
             context: Annotated[SessionContext, Depends(require_session)],
         ) -> Response:
-            origin = request.headers.get("origin")
-            csrf_value = request.headers.get("x-csrf-token", "")
-            if origin != str(self.settings.web_origin).rstrip("/") or not hmac.compare_digest(
-                csrf_value, context.csrf_token
-            ):
-                raise HTTPException(status_code=403, detail="Invalid request")
+            require_csrf_and_origin_for_session(request, context, self.settings.web_origin)
             try:
                 self.store.revoke_session(context.session_token)
             except SQLAlchemyError as error:
@@ -429,7 +425,7 @@ def require_session(request: Request, response: Response) -> SessionContext:
     return routes._session_context(request, response)
 
 
-def require_verified_principal(
+def require_verified_session(
     context: Annotated[SessionContext, Depends(require_session)],
 ) -> SessionContext:
     if not context.user.email_verified:
@@ -439,6 +435,35 @@ def require_verified_principal(
             headers={"Cache-Control": "no-store"},
         )
     return context
+
+
+def require_verified_principal(
+    context: Annotated[SessionContext, Depends(require_verified_session)],
+) -> VerifiedPrincipal:
+    return VerifiedPrincipal(user_id=context.user.id)
+
+
+def require_csrf_and_origin(
+    request: Request,
+    context: Annotated[SessionContext, Depends(require_verified_session)],
+) -> VerifiedPrincipal:
+    routes: IdentityRoutes = request.app.state.identity_routes
+    require_csrf_and_origin_for_session(request, context, routes.settings.web_origin)
+    return VerifiedPrincipal(user_id=context.user.id)
+
+
+def require_csrf_and_origin_for_session(
+    request: Request,
+    context: SessionContext,
+    web_origin: AnyHttpUrl,
+) -> None:
+    origin = request.headers.get("origin")
+    csrf_value = request.headers.get("x-csrf-token", "")
+    expected_origin = str(web_origin).rstrip("/")
+    if origin != expected_origin or not hmac.compare_digest(
+        csrf_value.encode("utf-8"), context.csrf_token.encode("utf-8")
+    ):
+        raise HTTPException(status_code=403, detail="Invalid request")
 
 
 def create_identity_router(settings: Settings, sessions: sessionmaker[Session]) -> APIRouter:

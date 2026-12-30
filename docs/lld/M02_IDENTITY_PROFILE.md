@@ -1,9 +1,9 @@
 # M02 — Identity and Candidate Profile Low-Level Design
 
-**Status:** M02-F01 owner-approved and merged to `main`; partial criteria remain open
+**Status:** M02-F01 owner-approved and merged; M02-F02 implementation is local on `feature/m02-f02` and awaits independent review and owner approval
 **Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`, with approved M02 planning baseline `79ed1cb2b52fad5c1394a349aa51288cabba1f7b`
 **Decision reference:** [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md)
-**Scope boundary:** Owner approval authorizes M02-F01 only. It does not authorize M02-F02 or later, production deployment, paid services, profile CRUD, or changes to M01 behavior.
+**Scope boundary:** The F01 approval authorized M02-F01 only. M02-F02 was separately authorized for implementation on 2026-12-29. This does not authorize F03 or later, production deployment, paid services, profile CRUD, or changes to M01 behavior.
 
 Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). The owner approved F01's merge at `24dc83472d74d39ca608426d9d58d08b4baacca0`; its code review was AI-assisted and did not rerun the suite, not a human independent review. Criteria without complete evidence remain Partial or Pending.
 
@@ -154,7 +154,7 @@ Keycloak enforces email verification and owns recovery/password changes. Use Mai
 
 ## 4. Database model
 
-The F01 identity/session tables below are approved for implementation. Keep application and Keycloak data in separate databases/roles on the local PostgreSQL service. Migrations remain explicit; application startup must never run them. Candidate-profile tables are future proposals and are not part of F01.
+The F01 identity/session tables below are approved for implementation. Keep application and Keycloak data in separate databases/roles on the local PostgreSQL service. Migrations remain explicit; application startup must never run them. Candidate-profile tables are not part of F01.
 
 | Table | Key fields and constraints | Purpose |
 |---|---|---|
@@ -167,6 +167,8 @@ The F01 identity/session tables below are approved for implementation. Keep appl
 | `candidate_fact` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `fact_type`; typed value or constrained JSON; `confirmation_state` (proposed `unconfirmed`/`candidate_confirmed`); timestamps; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)` to profile; index on `(owner_user_id,profile_id,fact_type)` | Candidate claims with provenance/state. Candidate confirmation is not independent evidence verification. Define `fact_type` and value validation before schema implementation. |
 | `evidence_record` | `id UUID PK`; `profile_id UUID`; `owner_user_id UUID`; `evidence_type`; `storage_reference` nullable; `created_at`; `UNIQUE(id,owner_user_id)`; composite FK `(profile_id,owner_user_id)`; index on `(owner_user_id,profile_id,created_at)` | Evidence metadata/reference, not necessarily file bytes. Data location, encryption, allowed formats, size limits, retention, and malware scanning are open. |
 | `fact_evidence` | `(fact_id, evidence_id) PK`; `owner_user_id`; composite FKs to fact and evidence with the same owner | Many-to-many support links; prevents linking another user's evidence to a fact. |
+
+M02-F02 adds a structural-only migration for `candidate_profile`, `candidate_fact`, `evidence_record`, and `fact_evidence`. These tables contain IDs, owner/profile/relationship keys, and `created_at` only, plus the ownership constraints and indexes; no profile fields, fact vocabulary/values, confirmation state, evidence metadata, or storage references are introduced. The existing F01 `UNIQUE(issuer, subject)` remains unchanged. F03 must add approved content fields and APIs separately.
 
 Use restrictive deletes for application users/sessions. Expired OIDC transactions, sessions, and rate-limit windows are removed through bounded cleanup; expiration is enforced at lookup even if cleanup has not yet run. Do not add a generic JSON profile or arbitrary evidence upload surface without separately approved field, size, content, and retention controls.
 
@@ -315,7 +317,7 @@ Definition of done for every feature: owner-approved criteria; migration tested 
 
 ## 9. Acceptance/test strategy
 
-The IDs below define acceptance checks. For recorded M02-F01 evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-f01-identity-and-sessions). M02-F02 through F04 remain pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
+The IDs below define acceptance checks. For recorded F01/F02 evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-planning-and-approval-history). M02-F02 has local implementation and isolated Gate A/B evidence but awaits independent review and owner approval; F03/F04 remain pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
 
 | Test ID | Acceptance |
 |---|---|
