@@ -28,7 +28,7 @@ Not implemented at M01-F02:
 - Review-bundle generator
 - Business modules
 
-F05 subsequently added a CI workflow. Its configuration includes backend, frontend/contracts, security and browser jobs; configuration alone does not establish execution or success. Historical hosted F05 results are recorded below. The current browser job invokes a harness whose startup guard unconditionally rejects execution; current hosted CI status was not checked during this documentation correction.
+F05 subsequently added a CI workflow. The current workflow has backend, frontend/contracts and security jobs, but no browser job. Historical hosted F05 results are recorded below. The separate preserved browser harness has a rejecting startup guard and is not current CI evidence.
 
 F03 health endpoints, DB session wiring and the empty baseline migration are implemented.
 
@@ -70,6 +70,10 @@ M02-F02 was implemented on `feature/m02-f02` from `main` baseline `7d3a83f`. Gat
 
 ## M02-F03A implementation
 
-The owner authorized the backend/contracts slice on local branch `feature/m02-f03a` from `b0b4a78`, including a migration guard, exact-origin CORS methods and local-MVP hard deletion. F03A uses the `candidate_profile` Python package rather than `profile` with explicit owner approval, avoiding a collision with the standard-library `profile` module. Evidence is metadata only; candidate confirmation is not independent verification. Evidence sufficiency, production retention and soft-delete policy remain open. No F03B UI, uploads, URL fetching, M03-M08 functionality or production deployment is authorized by this slice.
+The owner authorized the backend/contracts slice on `feature/m02-f03a` from `b0b4a78`, including a migration guard, exact-origin CORS methods and local-MVP hard deletion. F03A uses the `candidate_profile` Python package rather than `profile` with explicit owner approval, avoiding a collision with the standard-library `profile` module. Evidence is metadata only; candidate confirmation is not independent verification. Evidence sufficiency, production retention and soft-delete policy remain open. F03B was separately authorized; uploads, URL fetching, M03-M08 functionality and production deployment remain outside these slices.
 
-The implementation adds the profile domain, service and routes, extends owner-scoped repository operations and schema, adds explicit revision `f03a24c1b895`, regenerates OpenAPI and TypeScript contracts, and adds API/domain/ownership/migration tests. Local Gate A passed; the final isolated Gate B passed with 171 tests and 5 skips, with migration tests separately exercised. An earlier full run had an intermittent readiness-pool test failure; see [TEST_REPORT](./TEST_REPORT.md). F03A awaits independent review and owner approval; its local validation is not a production or milestone closure decision. See `git diff --stat main..HEAD` for the committed file-level diff.
+F03A added the profile domain, service and routes, owner-scoped schema, revision `f03a24c1b895`, generated contracts and tests. The final isolated PostgreSQL rerun passed 193 tests with 5 skips and separate migration cases; see [TEST_REPORT](./TEST_REPORT.md). The owner authorized its merge as `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`; post-merge [CI](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52802969735) and [CodeQL](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52802969110) passed. This is not a production or M02 closure decision.
+
+## M02-F03B local implementation
+
+The owner separately authorized `feature/m02-f03b` from `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. The local web slice adds session handling, profile/fact/evidence forms, confirmation and metadata-link controls, safe URL rendering, and deterministic component tests. It uses existing PUT/DELETE link APIs as confirmed by the owner; generated contracts are unchanged. Gate A evidence is recorded in TEST_REPORT. Independent review, owner approval, live-browser validation and F04 remain pending; nothing is pushed or merged by this task.

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { authErrorMessage } from "../apps/web/app/auth-error.ts";
+import { authErrorMessage } from "../apps/web/src/features/auth/auth-error.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const webDirectory = resolve(root, "apps/web");

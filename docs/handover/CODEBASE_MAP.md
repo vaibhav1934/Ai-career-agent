@@ -14,6 +14,8 @@ Key additions:
 - `apps/backend/migrations/versions/bc68508495e5_m02_f01_identity_sessions.py` and `apps/backend/src/core/models.py` (F01 identity, session, OIDC transaction and rate-limit schema)
 - `apps/backend/migrations/versions/a60f2f13d7c9_m02_f02_ownership_constraints.py` (owner-scoped profile structure) and `apps/backend/migrations/versions/f03a24c1b895_m02_f03a_profile.py` (bounded profile, fact and evidence fields)
 - `apps/web/Dockerfile`, `apps/web/app/`, `apps/web/package.json`
+- `apps/web/src/features/auth/` (session lifecycle and auth controls), `apps/web/src/features/profile/` (profile, facts, evidence and links), `apps/web/src/lib/` (typed API, URL validation and `pagination.ts` boundary checks), `apps/web/src/components/` (shared accessible UI)
+- `apps/web/tests/` and `apps/web/vitest.config.mts` (deterministic component tests); `scripts/test_web_readiness.mjs` remains the production-server smoke
 - `config/keycloak/` and `scripts/provision_keycloak_db.sql` (pinned local Keycloak image, realm/client import and separate DB role)
 - Compose `keycloak` and `mailpit` services; provider/email ports bind to loopback
 - `packages/contracts/openapi.json` (generated from `apps/backend/src/main.py`)
@@ -23,10 +25,11 @@ Key additions:
 - `scripts/check-f01.mjs`
 - `scripts/export_openapi.py`, `scripts/generate_api_types.mjs`
 - `.github/workflows/ci.yml` (M01-F05 backend/frontend-contract/security automation; corrected run 2, owner-approved head run 3, post-merge run 5, verified-main run 6, F06 runs 7-10 and post-merge run 11 passed; see TEST_REPORT)
+- `.github/workflows/codeql.yml`, `.github/dependabot.yml`, `planning/`, `prompts/`, `docs/lld/`, `docs/architecture_decisions/` and `docs/security/`
 - F05 workflow uses existing `uv.lock` and `pnpm-lock.yaml`; it introduces no runtime or project dependencies
 - `scripts/f03_acceptance.ps1`, `scripts/f03_hardening_validation.ps1`, `scripts/f03_tls_validation.ps1` and their test-only probes
 - `docs/handover/REQUIREMENTS_TRACEABILITY.md` (complete M01 F01-F06 acceptance matrix)
 - `docs/handover/M01_FINAL_HANDOVER.md` (F06 final report; created by F06)
 - `docs/handover/` (test evidence, known issues and implementation context)
 
-M02-F01 was owner-approved and merged as `24dc83472d74d39ca608426d9d58d08b4baacca0`; Authlib is the OIDC client and `cryptography` provides authenticated encryption for short-lived OIDC transaction state. The F01 migration adds identity/session tables only. F02 adds owner-scoped profile structure, and F03A adds profile/fact CRUD and metadata-only evidence references. Binary uploads, production retention decisions and the F03B UI remain outside F03A. Local and hosted evidence and remaining gaps are in `planning/TRACEABILITY.md`; F03A owner approval remains pending.
+M02-F01 was owner-approved and merged as `24dc83472d74d39ca608426d9d58d08b4baacca0`; Authlib is the OIDC client and `cryptography` provides authenticated encryption for short-lived OIDC transaction state. F02 adds owner-scoped profile structure; F03A adds profile/fact CRUD and metadata-only evidence references and was merged as `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. F03B adds the local UI; an AI-assisted adversarial review identified findings and the owner authorized local fixes. The fixes await fresh review and owner approval. Binary uploads and production retention remain outside these slices. Evidence and gaps are in `planning/TRACEABILITY.md`.

@@ -1,9 +1,9 @@
 # M02 — Identity and Candidate Profile Low-Level Design
 
-**Status:** M02-F01 and M02-F02 owner-approved and merged; M02-F03A backend/contracts implementation is local and awaits review and owner approval
+**Status:** M02-F01, F02 and F03A merged; F03B UI implemented locally and awaiting independent review and owner approval
 **Baseline:** M01 approved merge `22c48ec4d60e87a321c7986331f78b994b951199`, with approved M02 planning baseline `79ed1cb2b52fad5c1394a349aa51288cabba1f7b`
 **Decision reference:** [ADR-11](../architecture_decisions/ADR-11-IDENTITY.md)
-**Scope boundary:** F01 and F02 were separately approved. The owner authorized F03A backend/contracts, metadata-only references and local-MVP hard deletion on 2026-12-30. F03B UI, production deployment, paid services, file uploads, URL fetching and later features remain outside this authorization.
+**Scope boundary:** F01 and F02 were separately approved. The owner authorized F03A backend/contracts, metadata-only references and local-MVP hard deletion on 2026-12-30, and separately authorized the F03B UI. Production deployment, paid services, file uploads, backend URL fetching and later features remain outside these authorizations.
 
 Implementation evidence is recorded in [`planning/TRACEABILITY.md`](../../planning/TRACEABILITY.md) and [`docs/handover/TEST_REPORT.md`](../handover/TEST_REPORT.md). The owner approved F01's merge at `24dc83472d74d39ca608426d9d58d08b4baacca0`; its code review was AI-assisted and did not rerun the suite, not a human independent review. Criteria without complete evidence remain Partial or Pending.
 
@@ -21,14 +21,14 @@ The owner has approved the identity decisions recorded in [ADR-11](../architectu
 
 ### M02 planned scope and approved F01 boundary
 
-M02 may later include identity, authorization, candidate profiles, facts, and evidence references. Only identity and session work in M02-F01 is approved now:
+M02 includes identity, authorization, candidate profiles, facts, and evidence references. The original approved M02-F01 boundary was identity and session work:
 
 1. Authenticate through the replaceable OIDC adapter and map `(issuer, subject)` to a local user.
 2. Provide provider registration/login entry points, verified-email gating, a current-user summary, CSRF support, session expiry/revocation, and local logout.
 3. Keep private-resource authorization server-side; no profile/business resource is added in F01.
 4. Publish explicit FastAPI schemas through OpenAPI and the generated TypeScript client.
 
-F03A separately implements the approved profile/fact/evidence-reference subset; F03B UI and production policy remain later work. F01 adds no password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, CAPTCHA bypass, or automated applications.
+F03A separately implemented the approved profile/fact/evidence-reference subset and was merged at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. The separately authorized F03B UI is implemented locally; production policy remains open. F01 added no password storage, matching, resume editing, job collection, RAG, email access, desktop/browser operations, outbound sends, CAPTCHA bypass, or automated applications.
 
 ## 2. Component and trust boundaries
 
@@ -321,7 +321,7 @@ Definition of done for every feature: owner-approved criteria; migration tested 
 
 ## 9. Acceptance/test strategy
 
-The IDs below define acceptance checks. For recorded evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-planning-and-approval-history). F02 was owner-approved and merged. F03A has local implementation and isolated validation but awaits independent review and owner approval; F03B and F04 remain pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
+The IDs below define acceptance checks. For recorded evidence and criterion-by-criterion statuses, including partial criteria, see [TRACEABILITY](../../planning/TRACEABILITY.md#m02-planning-and-approval-history). F02 and F03A were merged. F03B is implemented locally but awaits independent review and owner approval; F04 remains pending. CI evidence must distinguish mocked/unit, isolated PostgreSQL, real local Keycloak end-to-end, fresh-clone, Docker, performance, and hosted results.
 
 | Test ID | Acceptance |
 |---|---|

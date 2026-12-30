@@ -1,11 +1,16 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M02-F03A merge and F03B local implementation
+F03A was merged with owner authorization at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`; post-merge [CI](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52802969735) and [CodeQL](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52802969110) passed. The separately authorized F03B UI is implemented locally on `feature/m02-f03b`; Gate A is recorded in TEST_REPORT. Fresh independent review, owner approval, live-browser validation and F04 remain pending. No push or merge is authorized in this task.
+
+An AI-assisted adversarial review of local commit `10da63a84f0095c651ebe99de4a3096ac50abce4` found two high and six medium issues. The owner selected remediation and a frontend-only pagination mitigation; those changes remain uncommitted. Synthetic frontend tests and checks are recorded in TEST_REPORT; concurrent pagination/profile-write limitations are in KNOWN_ISSUES. Fresh review and F03B owner approval remain pending.
+
 ## Quality-tooling branch
 Owner authorized tooling only, with no application behavior changes or merge. Historical backend coverage and isolated real-Keycloak browser evidence belong to the preserved work branch, not the clean quality baseline below. On implementation commit `9b25c56acce05219970aa1ca2384d634940a2e06`, [CI run 31](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105286) failed the newly enabled Ruff and ESLint checks, while the other jobs passed; [CodeQL run 1](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52475105362) passed with zero open branch alerts. The clean baseline has a temporary, file-scoped exception for one existing auth-shell lint error; its separate Next.js navigation warning remains visible. See `docs/handover/KNOWN_ISSUES.md` and `docs/handover/TEST_REPORT.md`. Existing F01 partial criteria and production decisions remain open.
 
 ## M02-F01R clean quality baseline
-The local branch `chore/m02-f01r-quality-baseline` was created from `main` at `f559bd2`. It carries only the approved tooling/backend fixes, CI/security automation without a browser job, and M02-F01R handover evidence. It excludes the preserved Gate D harness and Playwright dependency and keeps `apps/web/app/page.tsx` unchanged from `main`. Gate A passed on this branch; exact commands and outcomes are in TEST_REPORT. Gate B is historical evidence from the separate preserved branch and was not rerun here. F01 partial criteria and product requirements remain unchanged; M02-F02 has not started.
+The local branch `chore/m02-f01r-quality-baseline` was created from `main` at `f559bd2`. It carries only the approved tooling/backend fixes, CI/security automation without a browser job, and M02-F01R handover evidence. It excludes the preserved Gate D harness and Playwright dependency and keeps `apps/web/app/page.tsx` unchanged from `main`. Gate A passed on this branch; exact commands and outcomes are in TEST_REPORT. Gate B is historical evidence from the separate preserved branch and was not rerun here. At that time, F01 partial criteria and product requirements remained unchanged and M02-F02 had not started.
 
 ## M01-F03 closure
 Status: closed with owner approval on 28 December 2026; ready for M01-F04.
@@ -142,4 +147,4 @@ On 29 December 2026 the owner approved merging `feature/m02-f01` at `71886c3532d
 
 Post-merge [run 27](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52468079151) failed the secret scan: the unchanged full merge range included the previously confirmed credential-free JDBC false positive in `7a57466fe8da40cf4d33b92b372505328a2ed362`. The owner approved a no-exclusion range correction: fix commit `75c515679d742db6644d56a4872f6160010df1d0` passed manual branch [run 28](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471404754), then was merged as `0bf30580f87d3293a5eb083b7164d242ea068363`; main [run 29](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52471689908) passed all jobs. A full-history scan will still report that historical finding.
 
-F01 acceptance statuses are unchanged. Browser session-expiry coverage, the unknown pre-clone development-volume state, Keycloak's registration quirk and all production decisions remain open. F02 has not started and requires separate authorization.
+F01 acceptance statuses are unchanged. Browser session-expiry coverage, the unknown pre-clone development-volume state, Keycloak's registration quirk and all production decisions remain open. At the time of this F01 record, F02 had not started and required separate authorization.

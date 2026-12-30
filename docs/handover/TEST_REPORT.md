@@ -1,5 +1,37 @@
 # Test Report
 
+## M02-F03B adversarial-review remediation — local uncommitted changes
+
+The AI-assisted source review of `feature/m02-f03b` at `10da63a84f0095c651ebe99de4a3096ac50abce4` against `main` at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5` returned **FIX BEFORE PUSH** with two high and six medium findings. The owner selected fixes for all findings and chose a frontend-only pagination mitigation. Changes bind profile writes to the displayed session's CSRF token, mask private UI during session revalidation, provide explicit logout retry, separate committed writes from reload failures, guard uncertain outcomes, detect common pagination drift, refresh linked evidence, preserve conflicting profile drafts and show deletion errors inside the dialog.
+
+| Command | Actual result |
+|---|---|
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; generated OpenAPI and TypeScript contracts remain current. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint` | Passed without warnings. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test` | Passed: **44 tests in 4 files**, none skipped. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Passed; build-generated changes to `apps/web/next-env.d.ts` were reverted to their pre-build content. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | Passed: fixed auth-error mapping and HTTP 200 production auth shell. Node emitted the existing module-type warning. |
+| `git diff --check` | Passed. |
+
+These are synthetic, browser-free tests; native dialog focus and keyboard behavior, real identity/provider and PostgreSQL integration, Docker, hosted CI and CodeQL were not run for this remediation. No Docker or protected volume was accessed, and no new commit or push was made. `git diff HEAD` plus `git ls-files --others --exclude-standard` identifies the tracked and untracked changes. Offset paging and profile writes still lack atomic backend consistency guarantees; uncertain creates are not idempotent. See [KNOWN_ISSUES](KNOWN_ISSUES.md). Fresh review and owner approval remain outstanding; no acceptance or product-requirement status changed.
+
+## M02-F03B local implementation — Gate A
+
+Branch `feature/m02-f03b` starts at `main` merge `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`. The owner approved the existing PUT/DELETE evidence-link contract after the requested POST conflicted with F03A. The change adds feature-sliced session and profile UI, safe HTTPS rendering, CSRF/session handling, accessible deletion confirmation, component tests and one frontend CI test step. It changes neither backend APIs nor generated contracts. For the complete file-level diff after the local commit, use `git diff --stat 0977a6046bbe2fc7766fc6e77f5dd3678de14be5..HEAD`.
+
+| Command | Actual result |
+|---|---|
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; OpenAPI and TypeScript contracts current. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web lint` | Passed. An earlier run reported two effect-related lint errors; both were corrected without a rule override. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web exec next build` | Passed; generated `apps/web/next-env.d.ts` was restored. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test` | Passed: **26 tests in 4 files**, none skipped. An initial run had 14 failures caused by the test setup returning a mock as a cleanup callback; that setup was corrected and the suite rerun. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test:readiness` | Passed: fixed auth-error mapping and HTTP 200 production auth shell. Node emitted a module-type warning. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm audit --recursive --audit-level=low` | Passed; no known vulnerabilities found. |
+
+These are synthetic, browser-free tests; no live-browser, backend PostgreSQL, migration, Docker Compose, hosted CI or CodeQL run was performed for F03B. The pinned offline secret scan is to be performed on the final local commit and reported separately. The existing and backup PostgreSQL volumes were not accessed. Independent review, owner approval, F04, production retention and evidence-sufficiency policies remain open. `TC-M02-F03-02` and `TC-M02-F03-03` remain Partial; R01–R14 and R06C remain Pending.
+
 ## M02-F03A hosted CI diagnosis and local follow-up
 
 The synthetic userinfo URL is now constructed at runtime; separate username-only and username-plus-password cases still assert rejection. The readiness pool test accepts only the expected PostgreSQL resolution-deadline `OperationalError` in addition to its existing pool timeout. A deterministic SQLAlchemy pre-ping invalidation/reconnect test checks the generic readiness 503 and the expected exception; a negative test ensures other operational errors are not hidden. Production `/health/ready` already catches `SQLAlchemyError`, so no production change was needed.
