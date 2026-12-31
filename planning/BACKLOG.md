@@ -4,7 +4,7 @@
 | M01 foundation | none | See M01 LLD |
 | M02 identity/profile | M01; separately authorized F01–F03 slices | F01–F03B merged; M02 closed for Local MVP through F04 documentation/release-gate evidence, with browser, production-policy and historical-volume residuals explicitly retained |
 | M03 collection/normalization | M01, source permission before live use | F01/F02/F03A/F03B merged; Local MVP is fixture-only with the explicit F04 deferrals below. Live board use requires permission evidence. |
-| M04 eligibility/matching/gaps | M02,M03 | Owner-approved design in [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md); explainable deterministic rank, tri-state eligibility, honest gap categories; resume comparison remains Pending until M05 |
+| M04 eligibility/matching/gaps | M02,M03 | Closed for Local MVP on the F04 branch with explicit deferrals; resume comparison remains Pending until M05 |
 | M05 resume/approval | M04 | No unsupported claims, autosave, edit revokes approval |
 | M06 handoff/tracking | M05 | Official link, manual outcome, no false submitted state |
 | M07 desktop prototype | M01, OS decision | Mock form, isolated session, manual MFA, recovery |
@@ -25,9 +25,9 @@ The owner selected Greenhouse's public JSON Job Board API, an explicit allowlist
 
 The complete `TC-M03-*` acceptance matrix and outstanding evidence are in [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning). Redis/Celery, arbitrary URLs, scraping, private saved-job state, cross-source fuzzy merging and production deployment are out of scope.
 
-## M04 eligibility, matching, and gap analysis — implementation in progress
+## M04 eligibility, matching, and gap analysis — Closed for Local MVP
 
-The owner-approved [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) defines the module/API boundary and all three locked decisions: private `job_match_run` / `job_match_item` derived snapshots with composite owner FKs, no copied raw text, a 500-job maximum and 24-hour expiry; pure Python deterministic rubric v1 with bounded extraction vocabulary, tri-state eligibility and honest gap categories; and profile-vs-job analysis only, with resume omission analysis Pending until M05. F01 is merged; F02 is implemented on the local feature branch and awaits independent review. F03 UI and F04 closure remain future slices.
+The owner-approved [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) defines the module/API boundary and all three locked decisions: private `job_match_run` / `job_match_item` derived snapshots with composite owner FKs, no copied raw text, a 500-job maximum and 24-hour expiry; pure Python deterministic rubric v1 with bounded extraction vocabulary, tri-state eligibility and honest gap categories; and profile-vs-job analysis only, with resume omission analysis Pending until M05. F01-F03 are merged. F04 records fresh Local MVP evidence and the owner's explicit deferrals on the closure branch; M05 is next, subject to its own approval.
 
 | Slice | Objective and acceptance |
 |---|---|
@@ -36,7 +36,7 @@ The owner-approved [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) defines th
 | M04-F03 | Verified-session-gated matches entry from `/jobs` and fit/gaps panel on `/jobs/[jobId]`; rank explanations, honest uncertainty, stable per-run pagination, safe untrusted-text/link handling and query-cache isolation. |
 | M04-F04 | Gate A, isolated Gate B and migrated-schema/sentinel evidence; security/privacy review and complete handover/traceability. Do not mark unexecuted tests Passed; resume-vs-job analysis remains outside M04. |
 
-All `TC-M04-*` rows are Pending in [TRACEABILITY](./TRACEABILITY.md#m04-eligibility-matching-and-gap-analysis). M04 does not authorize live source use or production deployment.
+`TC-M04-F04-02` and full R06C remain Pending in [TRACEABILITY](./TRACEABILITY.md#m04-eligibility-matching-and-gap-analysis). Live-browser and cross-origin header sign-off, five opt-in backend cases and concurrent revocation/expiry read boundaries remain deferred or untested. M04 does not authorize live source use or production deployment.
 
 ## M02 identity/profile — Local MVP closed; production gates deferred
 

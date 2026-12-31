@@ -1,10 +1,10 @@
 # Database Schema
 
-## M04-F02 private match snapshots — implementation under review
+## M04-F02 private match snapshots — merged
 
 Explicit revision `3a1cbe40f264` follows `c13d7b092efa`; application startup does not run it. `job_match_run` references the owner's profile through `(profile_id, owner_user_id)` and records rubric v1, filters, a profile fingerprint, count, creation time and a database-checked 24-hour expiry. `job_match_item` references `(run_id, owner_user_id)` and the canonical job with restricted foreign keys; run/job and run/rank are unique. Rank, status, eligibility, count, fingerprint and JSONB object/size bounds are checked in PostgreSQL. The application additionally validates structured summaries against an allowlist of requirement codes, categories, counts and UUIDs before storage; no raw profile or job text is stored in summaries.
 
-Profile mutations invalidate that owner's snapshots within the same transaction. Reads enforce expiry, and an operator can call `job_matches.service.cleanup_expired(session, batch_size=...)` in a committed transaction for batches of 1–500; cleanup is not automatic. Match transactions set a three-second per-statement database timeout while preserving a stricter existing timeout. Downgrade drops only the two snapshot tables. M04 acceptance and independent review remain pending; consult [TEST_REPORT](TEST_REPORT.md) for verified evidence.
+Profile mutations invalidate that owner's snapshots within the same transaction. Reads enforce expiry, and an operator can call `job_matches.service.cleanup_expired(session, batch_size=...)` in a committed transaction for batches of 1–500; cleanup is not automatic. Match transactions set a three-second per-statement database timeout while preserving a stricter existing timeout. Downgrade to `c13d7b092efa` drops only the two snapshot tables. Consult [TEST_REPORT](TEST_REPORT.md) for isolated migration and sentinel evidence.
 
 ## M03-F02 ingestion state — merged
 

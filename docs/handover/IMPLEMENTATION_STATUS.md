@@ -1,5 +1,7 @@
 # Implementation Status
 
+M04 is **Closed for Local MVP** on `feature/m04-f04` under the owner's explicit deferrals. F01-F03 are merged; F04 adds focused privacy/display tests and an owner-approved narrow v1 negation bug fix. Resume-vs-job omission comparison and `TC-M04-F04-02` / full R06C remain Pending for M05. Live-browser and cross-origin header sign-off, five opt-in backend cases, and concurrent revocation/expiry read boundaries remain deferred or untested. See [TEST_REPORT](./TEST_REPORT.md), [REVIEW_REPORT](./REVIEW_REPORT.md) and [KNOWN_ISSUES](./KNOWN_ISSUES.md). No production readiness or product-level requirement closure is claimed. M05 is next, subject to separate approval.
+
 M03 is **Closed for Local MVP** on the F04 branch under the owner's explicit fixture-only, HTTP-trigger, live-browser and boundary/opt-in-test deferrals. F01/F02/F03A/F03B are merged; F04 branch hosted checks and independent handover review remain pending. The CLI is technically capable of network egress and must not be used for live boards without the required permission record. See [TRACEABILITY](../../planning/TRACEABILITY.md#m03-job-discovery-planning) and [TEST_REPORT](./TEST_REPORT.md); product requirements and production readiness remain open.
 
 M01-F01 and M01-F02 are implemented and verified. M01-F02 has owner approval.

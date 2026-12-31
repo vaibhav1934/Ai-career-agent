@@ -10,3 +10,5 @@
 - M08 later features require separate approved designs.
 
 M03 public ingestion must not depend on private candidate repositories.
+
+M04's pure `job_matching` domain imports neither frameworks nor M02/M03 modules. `job_matches` consumes typed profile and catalog read ports; the profile module invokes a narrow transactional match-invalidation port. M05 resume-vs-job comparison remains a separately approved future boundary.

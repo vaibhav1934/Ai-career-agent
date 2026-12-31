@@ -1,9 +1,13 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M04-F04 — Closed for Local MVP on the closure branch
+
+F01-F03 are merged. The owner directed Local MVP closure with resume-vs-job omission analysis (`TC-M04-F04-02` / full R06C) Pending for M05; live-browser visual/keyboard/accessibility and cross-origin `Retry-After` sign-off deferred; five opt-in backend cases unrun; and concurrent reads racing revocation/expiry untested. The owner also approved a narrow v1 negation bug-fix exception. Fresh gates and the direct bounded review are recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md) and [REVIEW_REPORT](../docs/handover/REVIEW_REPORT.md). M05 is next, subject to separate approval; production readiness and product-level requirements are not closed.
+
 ## M04-F02 — implementation branch
 
-F01 is merged. The local F02 branch implements snapshots, explicit migration, profile invalidation, typed read integration and private API contracts; see [TEST_REPORT](../docs/handover/TEST_REPORT.md) for verified commands and results. Independent review, F03, F04 and owner acceptance remain pending; all `TC-M04-*` rows remain Pending.
+Historical checkpoint: F01 had merged and F02 was then local. F02 and F03 have since merged; see the F04 record above.
 
 ## M04 LLD and slice plan — historical documentation branch
 

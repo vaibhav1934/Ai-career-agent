@@ -1,5 +1,5 @@
 import type { components } from "@ai-career-agent/api-client";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryProvider } from "@/src/components/query-provider";
@@ -119,6 +119,38 @@ describe("M04-F03 matches", () => {
     expect(new URL(requests[1].url).searchParams.get("limit")).toBe("50");
     expect(screen.getByRole("link", { name: "Synthetic job" })).toHaveAttribute("href", `/jobs/${jobId}?runId=${runId}`);
     expect(screen.getByText(/snapshot count: 1/)).toBeInTheDocument();
+  });
+
+  it("shows rank, rubric, expiry and provenance on list and detail", async () => {
+    const run = created();
+    const ranked = { ...item(), rank: 7 };
+    const updated = "2026-01-02T00:00:00Z";
+    ranked.current_job = { ...ranked.current_job!, source_updated_at: updated };
+    setupMatches((request) => {
+      if (request.method === "POST") return response(run, 201);
+      if (new URL(request.url).pathname.endsWith("/jobs")) return response(page([ranked]));
+      return response({ run_id: runId, rubric_version: "v1", expires_at: run.expires_at, item: ranked });
+    });
+    const user = userEvent.setup();
+    const view = renderSession(<MatchesPage />);
+    await user.click(await screen.findByRole("button", { name: "Find matching jobs" }));
+    await screen.findByRole("link", { name: "Synthetic job" });
+
+    const assertMetadata = (section: HTMLElement) => {
+      expect(within(section).getByText(/Rubric: v1/)).toHaveTextContent(run.expires_at);
+      expect(within(section).getByText(/Rank: 7/)).toBeInTheDocument();
+      expect(within(section).getByText("Provider").nextElementSibling).toHaveTextContent("greenhouse");
+      expect(within(section).getByText("Source ID").nextElementSibling).toHaveTextContent(sourceId);
+      expect(within(section).getByText("External ID").nextElementSibling).toHaveTextContent("job-1");
+      expect(within(section).getByText("First seen").nextElementSibling).toHaveTextContent(date);
+      expect(within(section).getByText("Last seen").nextElementSibling).toHaveTextContent(date);
+      expect(within(section).getByText("Source updated").nextElementSibling).toHaveTextContent(updated);
+      expect(section.querySelector(`time[datetime="${run.expires_at}"]`)).not.toBeNull();
+    };
+    assertMetadata(screen.getByRole("heading", { name: "Ranked matches" }).closest("section")!);
+    view.rerender(<SessionProvider><QueryProvider><JobDetailPage jobId={jobId} runId={runId} /></QueryProvider></SessionProvider>);
+    const heading = await screen.findByRole("heading", { name: "Match explanation" });
+    assertMetadata(heading.closest("section")!);
   });
 
   it.each([

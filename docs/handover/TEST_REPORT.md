@@ -1,5 +1,24 @@
 # Test Report
 
+## M04-F04 Local MVP release gate
+
+Baseline: `main` at `ca0c9ad27dc57df8ef96f5141d922cc26a3e4c00`, clean, before creating `feature/m04-f04`. The owner approved a narrow rubric-v1 exception after a direct check reproduced `Python is not needed` as a mandatory profile gap. The correction marks recognized negation uncertain and adds targeted regression fixtures. F04 also adds match-request/error log-redaction and list/detail metadata assertions.
+
+| Exact command | Actual result |
+|---|---|
+| `& '.\scripts\verify.ps1' -Mode baseline -ExpectedBranch main -ExpectedHead ca0c9ad27dc57df8ef96f5141d922cc26a3e4c00; if (-not $?) { exit 1 }` | Passed; branch, HEAD, clean worktree and protected ref verified. |
+| `$env:PYTHONPATH = Join-Path (Get-Location) 'apps\backend\src'; $env:UV_OFFLINE = '1'; $env:UV_NO_SYNC = '1'; $env:DATABASE_NAME = 'm04_f04_offline_pytest'; uv run --locked --no-sync pytest apps\backend\tests\test_job_matching_domain.py -q` | Passed: 48 tests, including negation and zero-denominator regressions. |
+| `& '.\scripts\verify.ps1' -Mode gate-a` | Passed after the v1 fix: 103 offline backend tests passed, one deselected; 131 web tests passed in eight files; uv lock, Ruff, mypy, API drift, web lint/typecheck/build and readiness HTTP 200 passed. The existing Node module-type warning appeared. |
+| `& '.\scripts\verify.ps1' -Mode audit` | Passed: 55 Python packages audited with no known vulnerabilities or adverse statuses; pnpm audit found no known vulnerabilities. No dependencies changed after this audit. |
+| `& '.\scripts\verify.ps1' -Mode gate-b -DowngradeTarget c13d7b092efa` | Passed after the v1 fix and log-test control: 340 backend tests passed, five skipped; isolated PostgreSQL upgrade twice, downgrade and re-upgrade passed. Disposable container `2f342fcb08f640ca5b65a340d42e33523e6f206856bd1414bac500d6aa519fee` was removed and absence verified. |
+| `& "$env:USERPROFILE\.copilot\session-state\1199c10e-40c6-4573-8f55-53713c32c38b\files\m04_f02_migration_check.ps1"` | Passed after the v1 fix: one migrated-schema constraint test passed; empty mounts, tmpfs data and loopback binding verified; M02/M03 synthetic sentinels survived downgrade to `c13d7b092efa` and re-upgrade. Container `e33ab3ae56feb33adfa5b5c52b7f5c09adcf3d7e7c856243cd538918b66730fd` was removed in `finally` and absence verified. The script guarded the disposable database, upgraded to `c13d7b092efa`, inserted sentinels, upgraded head twice, set `M04_F02_TEST_MIGRATED_SCHEMA=1`, ran `uv run --locked --no-sync pytest apps\backend\tests\test_job_match_constraints.py -q`, downgraded and re-upgraded. |
+| `$pnpm = '.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe'; for ($i = 1; $i -le 3; $i++) { Write-Host "WEB_SUITE_RUN=$i"; & $pnpm --filter career-agent-web test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }` | Three consecutive full web suites passed after the v1 fix: 131 tests in eight files on each run. Finite repetitions do not prove absence of all races. |
+| `& '.\scripts\verify.tests.ps1'; if (-not $?) { exit 1 }` | Passed six mocked Gate B scenarios; expected cleanup warnings were from simulated failures. |
+
+Gate B's five skips are three opt-in Keycloak outage/recovery tests and two dedicated M02 migration-database cases; none is claimed passed. Live-browser visual/keyboard/accessibility and cross-origin `Retry-After` sign-off were not performed. Concurrent reads racing revocation, expiry or cleanup remain untested, and the earlier F02 Gate B failure remains unexplained. Full R06C and `TC-M04-F04-02` remain Pending for M05. No protected volume was accessed.
+
+The direct bounded review and owner-approved v1 exception are described in [REVIEW_REPORT](REVIEW_REPORT.md). The final post-commit secrets scan is performed separately and its result is not claimed here before execution. Use `git log -1 --format=%H` and `git diff --stat main...HEAD` for the committed head and complete diff.
+
 ## M04-F03 automated adversarial review
 
 The review of `main..227d01a1c80890448644ad6c7da3ca8e3fe786ba` used a security-review agent despite the owner's request for a direct, non-delegated review. It inspected the diff and reported no confirmed security findings, but did not run tests itself; it is not a substitute for the requested direct review or owner approval. It did not independently verify browser behavior or live backend integration. Session revision changes on identity changes, not same-user revalidation; no exploitable impact was established for responses arriving after that revalidation.

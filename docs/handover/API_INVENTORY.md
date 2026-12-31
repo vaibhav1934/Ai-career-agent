@@ -1,5 +1,11 @@
 # API Inventory
 
+### M04 match APIs — merged
+
+- `POST /api/v1/job-matches` requires a verified session, CSRF token and exact Origin. It creates a bounded snapshot and returns its creation time, expiry and rubric.
+- `GET /api/v1/job-matches/{run_id}/jobs` and `GET /api/v1/job-matches/{run_id}/jobs/{job_id}` require a verified owner. Reads enforce expiry and exclude revoked sources; absent, foreign and expired resources return a generic 404. Detail includes expiry but not creation time.
+- Private responses are no-store. Snapshot findings and current catalog data are separate; candidate assertions and evidence references are not independently verified. Cross-origin `Retry-After` browser exposure remains unverified; see [KNOWN_ISSUES](KNOWN_ISSUES.md).
+
 ### M03-F01 catalog APIs — local implementation, review pending
 
 - `GET /api/v1/jobs`: verified session; `limit` 1–100 (default 50), optional UUID `after` and `source_id`, and `status` (`active` by default, `stale`, or `removed`). Returns `{items, next_after}` in UUID order. Cursor pagination is not a snapshot under concurrent changes.
