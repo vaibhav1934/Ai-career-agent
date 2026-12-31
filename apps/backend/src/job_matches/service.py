@@ -78,6 +78,17 @@ def _bound_statements(session: Session) -> None:
     )
 
 
+def _lock_owner(session: Session, owner_user_id: UUID) -> None:
+    # FOR NO KEY UPDATE (key_share=True) still serializes match runs per owner. Unlike FOR UPDATE,
+    # it does not conflict with the FOR KEY SHARE that owned-row inserts take on app_user while
+    # holding the profile lock, which deadlocked against match creation.
+    owner = session.scalar(
+        select(AppUser.id).where(AppUser.id == owner_user_id).with_for_update(key_share=True)
+    )
+    if owner is None:
+        raise MatchNotFound
+
+
 class MatchService:
     def __init__(
         self,
@@ -95,11 +106,7 @@ class MatchService:
     def _claim_rate(self, owner_user_id: UUID) -> None:
         with self.sessions.begin() as session:
             _bound_statements(session)
-            owner = session.scalar(
-                select(AppUser.id).where(AppUser.id == owner_user_id).with_for_update()
-            )
-            if owner is None:
-                raise MatchNotFound
+            _lock_owner(session, owner_user_id)
             now = _now(session)
             rate_key = hmac.new(
                 self.key, b"job-match-rate-v1:" + owner_user_id.bytes, hashlib.sha256
@@ -128,11 +135,7 @@ class MatchService:
         self._claim_rate(owner_user_id)
         with self.sessions.begin() as session:
             _bound_statements(session)
-            owner = session.scalar(
-                select(AppUser.id).where(AppUser.id == owner_user_id).with_for_update()
-            )
-            if owner is None:
-                raise MatchNotFound
+            _lock_owner(session, owner_user_id)
             now = _now(session)
             active = session.scalars(
                 select(JobMatchRun.expires_at)

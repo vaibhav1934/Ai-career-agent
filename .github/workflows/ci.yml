@@ -123,6 +123,47 @@ jobs:
       - name: ESLint
         run: pnpm --filter career-agent-web lint
 
+  web-container:
+    name: Web container startup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: ci-web-container
+      POSTGRES_DB: ci_unused
+      POSTGRES_USER: ci_unused
+      POSTGRES_PASSWORD: synthetic-ci-only
+      KEYCLOAK_DB_PASSWORD: synthetic-ci-only
+      KEYCLOAK_ADMIN: ci_unused
+      KEYCLOAK_ADMIN_PASSWORD: synthetic-ci-only
+      OIDC_TRANSACTION_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      AUTH_RATE_LIMIT_HMAC_KEY: synthetic-ci-only-rate-limit-key-value
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and start the hardened web container
+        run: docker compose up --build --no-deps --detach web
+      - name: Verify hardening and HTTP 200
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker compose ps --quiet web)"
+          settings="$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}}' "$id")"
+          test "$settings" = "true [ALL] [no-new-privileges:true]"
+          for path in / /profile /jobs /matches; do
+            code="$(curl --silent --show-error --fail --retry 30 --retry-delay 2 --retry-all-errors \
+              --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:3000$path")"
+            echo "$code $path"
+            test "$code" = 200
+          done
+      - name: Show web container logs
+        if: failure()
+        run: docker compose logs --no-color web
+      - name: Remove web container
+        if: always()
+        run: docker compose down --remove-orphans --rmi local
+
   security:
     name: Dependency and secret scans
     runs-on: ubuntu-24.04

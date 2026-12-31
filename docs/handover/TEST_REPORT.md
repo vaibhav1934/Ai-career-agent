@@ -1,5 +1,21 @@
 # Test Report
 
+## Web container startup and match-creation deadlock fixes
+
+Branch `fix/web-container-and-deadlock` from `main` at `0287455516bf417be321f73c485db8fa17029f6c`. Baseline passed on clean `main` before branching.
+
+| Check | Actual result |
+|---|---|
+| Web image built and started through `compose.yaml` under a throwaway project (`docker compose -p fix-web-<id> up --build --no-deps web`) on random ports | `/`, `/profile`, `/jobs`, `/matches` and `/jobs/[jobId]?runId=` returned HTTP 200; 10 static assets returned 200; configured API URL present in the bundle; no panic lines; `ReadonlyRootfs=true`, `CapDrop=ALL`, `no-new-privileges`, user `node`, no mounts; root filesystem write refused. Containers, networks, volume and image removed. |
+| New `web-container` CI job `run:` scripts parsed from `ci.yml` and executed locally with Git Bash | Passed: HTTP 200 on all four pages with hardening assertion. Hosted CI has not run. |
+| `test_match_creation_does_not_deadlock_with_fact_insert` before the fix (disposable tmpfs PostgreSQL 17.12) | Failed with `psycopg.errors.DeadlockDetected` on the `candidate_fact` insert. |
+| `apps/backend/tests/test_job_matches.py` after the fix (same disposable setup) | 30 passed, including the deadlock and owner-lock serialization tests; concurrency tests also passed on reruns. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: 139 backend tests (1 deselected), 132 web tests, Ruff, format, Mypy, contract check, lint, typecheck, build, readiness. |
+| `.\scripts\verify.ps1 -Mode gate-b -DowngradeTarget c13d7b092efa` | Passed: 378 passed, 5 skipped; upgrade twice, downgrade and re-upgrade; disposable container removed. |
+| `.\scripts\verify.ps1 -Mode audit` | Passed: no known vulnerabilities (uv and pnpm). |
+
+The five skips are the opt-in Keycloak outage/recovery and dedicated M02 migration tests. No live login or browser journey was run against the rebuilt stack.
+
 ## Enterprise UI/UX polish — local implementation
 
 The local `feat/enterprise-ui-polish` slice is implementation commit `8fb5a8fee2fdd69a95215b2eed705e4ab3e652c0`. It adds a session-aware shared shell with verified-user navigation, an account/sign-out control, a skip link, and responsive navigation wrapping. It refreshes home/profile/jobs/matches hierarchy and loading, empty, source-metadata, and coverage presentation without changing APIs, contracts, dependencies, or session handling. The app-shell regression checks verified-user navigation and privacy during session revalidation. These are jsdom/component and build checks, not a real-browser E2E, screenshot, visual-regression, or manual accessibility sign-off.
