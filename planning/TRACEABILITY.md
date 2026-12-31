@@ -1,4 +1,8 @@
 # Requirements traceability
+## Enterprise UI/UX polish slice
+
+This local frontend slice adds a shared responsive app shell and presentation refinements for the existing home, profile, jobs, and matches routes. It adds no product acceptance IDs, backend behavior, API contracts, generated contracts, or dependencies; existing product requirement and `TC-*` statuses are unchanged. Implementation and test evidence are recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md); real-browser E2E, screenshot, and manual accessibility validation remain outstanding.
+
 M03 is **Closed for Local MVP** on the F04 branch under the owner's explicit scoped decisions, with the Pending criteria and residuals below. F04 branch hosted checks and independent handover review remain pending; this is not production readiness or completed product requirements. Fresh evidence and historical checkpoints are distinguished in [TEST_REPORT](../docs/handover/TEST_REPORT.md).
 The verification-script tooling evidence is recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md#verification-script-tooling). Mocked container operations do not establish real Docker isolation, and this tooling change does not alter product acceptance statuses.
 Quality-tooling evidence is recorded separately in `docs/handover/TEST_REPORT.md`; adding tests does not by itself change any F01 acceptance status. The remediation resolves the reported lint diagnostics locally, but browser-runtime and container-isolation validation remain pending in `docs/handover/KNOWN_ISSUES.md`.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/src/components/ui/button";
 import { api, requireData } from "@/src/lib/api";
 import { nextPage, PAGE_SIZE } from "@/src/lib/pagination";
 import type { Evidence, Fact, ProfileActions } from "./use-profile";
@@ -88,15 +89,17 @@ export function FactLinks({ fact, state }: { fact: Fact; state: ProfileActions }
           {state.evidence.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
       </label>
-      <button type="button" disabled={!selected || state.busy || loading} onClick={() => {
+      <div className="form-actions">
+      <Button type="button" disabled={!selected || state.busy || loading} onClick={() => {
         void state.setLink(fact.id, selected, true).then((success) => {
           if (success && mounted.current) { setOpen(true); void load(0); }
         });
-      }}>Link evidence</button>{" "}
-      <button type="button" disabled={state.busy || loading} onClick={() => {
+      }}>Link evidence</Button>{" "}
+      <Button type="button" variant="outline" disabled={state.busy || loading} onClick={() => {
         if (open) void load(0);
         else setOpen(true);
-      }}>Show linked evidence</button>
+      }}>Show linked evidence</Button>
+      </div>
       {open && loading && <p role="status">Loading linked evidence…</p>}
       {open && !loading && !visible && <p role="status">Linked evidence is not loaded.</p>}
       {notice && <p role="status">{notice}</p>}
@@ -105,16 +108,16 @@ export function FactLinks({ fact, state }: { fact: Fact; state: ProfileActions }
           {visible.items.map((item) => (
             <li key={item.id}>
               {item.title}{" "}
-              <button type="button" disabled={state.busy || loading} onClick={() => {
+              <Button type="button" variant="ghost" size="sm" disabled={state.busy || loading} onClick={() => {
                 void state.setLink(fact.id, item.id, false).then((success) => {
                   if (success && mounted.current) void load(0);
                 });
-              }} aria-label={`Unlink ${item.title} from ${fact.label}`}>Unlink</button>
+              }} aria-label={`Unlink ${item.title} from ${fact.label}`}>Unlink</Button>
             </li>
           ))}
         </ul>
       )}
-      {visible?.more && <button type="button" disabled={state.busy || loading} onClick={() => void load(visible.items.length)}>Load more linked evidence</button>}
+      {visible?.more && <Button variant="outline" disabled={state.busy || loading} onClick={() => void load(visible.items.length)}>Load more linked evidence</Button>}
     </section>
   );
 }

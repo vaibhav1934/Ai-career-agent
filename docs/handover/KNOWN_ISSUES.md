@@ -1,5 +1,6 @@
 # Known Issues
 
+- Enterprise UI/UX polish: jsdom, lint/typecheck/build and readiness checks passed, but no real-browser E2E harness is configured or run. Desktop/mobile screenshots, browser console/network checks, keyboard/focus/contrast checks in an actual browser, and visual inspection remain outstanding; do not treat component tests as those results.
 - M04 Local MVP boundaries: live-browser visual, keyboard and accessibility sign-off and cross-origin `Retry-After` CORS exposure are deferred; the UI falls back to generic wait text when the header is unavailable. The five opt-in backend cases (three Keycloak outage/recovery and two dedicated M02 migration-database cases) were not run in the ordinary Gate B suite.
 - M04 in-flight reads racing source revocation, snapshot expiry or cleanup have not been tested concurrently. A read begun before the change can finish afterward; do not treat this as proof of strict post-change cancellation. The earlier failed F02 Gate B run remains unexplained despite later passes.
 - M04's owner-approved v1 negation correction covers recognized negative wording conservatively; the bounded vocabulary is not a general natural-language parser. Full R06C resume-vs-job omission comparison remains Pending for M05.

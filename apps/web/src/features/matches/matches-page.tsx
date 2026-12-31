@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert } from "@/src/components/ui/alert";
 import { Button } from "@/src/components/ui/button";
+import { Card } from "@/src/components/ui/card";
 import { Input } from "@/src/components/ui/input";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { useSession } from "@/src/features/auth/session";
@@ -28,9 +29,20 @@ function MatchResults({ run }: { run: MatchCreated }) {
   const retry = () => { if (canRequest()) { allowRetry(); void query.refetch(); } };
   return (
     <section>
-      <h2>Ranked matches</h2>
-      <p>Rubric: {run.rubric_version}; created: <time dateTime={run.created_at}>{run.created_at}</time>; expires: <time dateTime={run.expires_at}>{run.expires_at}</time>; snapshot count: {run.count}</p>
-      {(query.isPending || (query.isRefetching && !query.isFetchingNextPage)) && <><p role="status">Loading matches…</p><Skeleton /></>}
+      <div className="mb-4">
+        <h2 className="text-xl font-semibold">Ranked matches</h2>
+        <p className="text-sm text-slate-600">
+          Rubric: {run.rubric_version}; created: <time dateTime={run.created_at}>{run.created_at}</time>;
+          {" "}expires: <time dateTime={run.expires_at}>{run.expires_at}</time>; snapshot count: {run.count}
+        </p>
+      </div>
+      {(query.isPending || (query.isRefetching && !query.isFetchingNextPage)) && (
+        <div className="space-y-3">
+          <p role="status">Loading matches…</p>
+          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-56 w-full" />
+        </div>
+      )}
       {query.isError && (!query.data || unavailable || authError || !query.isFetchNextPageError) && (
         <Alert>{unavailable ? "Match analysis is unavailable or expired." : "Matches could not be loaded."}{" "}
           <Button onClick={retry}>Retry loading matches</Button>
@@ -38,7 +50,9 @@ function MatchResults({ run }: { run: MatchCreated }) {
       )}
       {query.data && !unavailable && !authError && !query.isRefetching && (!query.isError || query.isFetchNextPageError) && (
         <>
-          {query.data.pages.every((page) => page.items.length === 0) && <p>No matching jobs available.</p>}
+          {query.data.pages.every((page) => page.items.length === 0) && (
+            <p className="empty-state">No matching jobs are available in this snapshot. Try another permitted status or source.</p>
+          )}
           {query.data.pages.flatMap((page) => page.items).map((item) => <MatchView key={item.job_id} item={item} runId={run.run_id} />)}
           {query.isFetchNextPageError && <Alert>Could not load more matches.</Alert>}
           {query.hasNextPage && (
@@ -110,17 +124,29 @@ function MatchLauncher() {
   if (!ready) return <p role="status">Checking your session…</p>;
   return (
     <>
-      <form onSubmit={(event) => void create(event)} noValidate>
-        <label htmlFor="match-status">Status</label>
-        <select id="match-status" value={status} disabled={!enabled || mutation.isPending} onChange={(event) => {
-          if (event.target.value === "active" || event.target.value === "stale") setStatus(event.target.value);
-        }}><option value="active">Active</option><option value="stale">Stale</option></select>
-        <label htmlFor="match-source">Source ID (optional UUID)</label>
-        <Input id="match-source" value={source} disabled={!enabled || mutation.isPending} onChange={(event) => setSource(event.target.value)}
-          aria-invalid={sourceError} aria-describedby={sourceError ? "match-source-error" : undefined} />
-        {sourceError && <p id="match-source-error" role="alert">Enter a UUID in 8-4-4-4-12 format, or leave this blank.</p>}
-        <Button type="submit" disabled={!enabled || mutation.isPending}>{mutation.isPending ? "Creating matches…" : "Find matching jobs"}</Button>
-      </form>
+      <Card className="mb-6 max-w-4xl">
+        <form onSubmit={(event) => void create(event)} noValidate>
+          <h2 className="m-0 text-base font-semibold">Configure analysis</h2>
+          <p className="text-sm text-slate-600">Compare structured profile facts with the selected permitted job scope.</p>
+          <div className="grid gap-x-5 sm:grid-cols-2">
+            <label htmlFor="match-status">Status
+              <select id="match-status" value={status} disabled={!enabled || mutation.isPending} onChange={(event) => {
+                if (event.target.value === "active" || event.target.value === "stale") setStatus(event.target.value);
+              }}><option value="active">Active</option><option value="stale">Stale</option></select>
+            </label>
+            <label htmlFor="match-source">Source ID (optional UUID)
+              <Input id="match-source" value={source} disabled={!enabled || mutation.isPending} onChange={(event) => setSource(event.target.value)}
+                aria-invalid={sourceError} aria-describedby={sourceError ? "match-source-error" : undefined} />
+            </label>
+          </div>
+          {sourceError && <p id="match-source-error" role="alert">Enter a UUID in 8-4-4-4-12 format, or leave this blank.</p>}
+          <div className="form-actions">
+            <Button type="submit" disabled={!enabled || mutation.isPending}>
+              {mutation.isPending ? "Creating matches…" : "Find matching jobs"}
+            </Button>
+          </div>
+        </form>
+      </Card>
       {message && <Alert>{message}{message.startsWith("No profile") && <> <Link href="/profile">Manage your profile</Link></>}</Alert>}
       {!enabled && <Button onClick={() => { if (canRequest()) { allowRetry(); setMessage(null); } }}>Retry matching</Button>}
       {run && <MatchResults key={run.run_id} run={run} />}
@@ -131,8 +157,11 @@ function MatchLauncher() {
 export function MatchesPage() {
   return (
     <main>
-      <p><Link href="/jobs">Back to jobs</Link></p>
-      <h1>Matching jobs</h1>
+      <header className="page-heading">
+        <p className="eyebrow">Transparent comparison</p>
+        <h1>Matching jobs</h1>
+        <p>Review explainable requirement coverage. Candidate-confirmed facts are assertions, and evidence references are not independently validated.</p>
+      </header>
       <JobsAccess><MatchLauncher /></JobsAccess>
     </main>
   );
