@@ -1,6 +1,12 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M03 planning - documentation only
+
+The owner authorized an M03 LLD and planning PR from `main` at `9c55b73fa78141dad7d58c30a270bcf9cf8d1dab`, selecting the Greenhouse public Job Board JSON API with explicitly allowlisted board tokens, bounded ingestion and the public `job_catalog` boundary. The owner also selected the F01/F02/F03A/F03B/F04 slice breakdown and an incremental Tailwind v4/shadcn-Radix UI foundation. [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md) records detailed architecture, security and acceptance cases; [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning) tracks each case as Pending.
+
+No M03 implementation, migration, contract, CI change, live employer-board request, database-container operation or local application test is performed by this planning task. The planned offline secret scan uses a network-isolated scanner container and is not an application test. No specific source token or permission evidence is approved yet. Operator authorization, numerical resource/rate/freshness limits and retention remain open implementation gates. R01-R14 and R06C remain Pending. This planning authorization does not authorize feature work or imply production readiness. The complete documentation diff and commit are identifiable with `git diff --stat main...HEAD` and `git log main..HEAD`.
+
 ## M02-F03A/F03B merged; M02 Local MVP release gate
 F03A was merged with owner authorization at `0977a6046bbe2fc7766fc6e77f5dd3678de14be5`; post-merge [CI](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52802969735) and [CodeQL](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52802969110) passed. F03B was merged via PR #15 as `30bab4489d5b2a88022c30af9365f2775baea0d7`; its PR CI and CodeQL passed, as did post-merge main [CI](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52816236383) and [CodeQL](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52816236051). F03B added the feature-sliced profile/facts/metadata-evidence UI and 44 deterministic Vitest tests. Its adversarial-review remediations were included in the merged change.
 

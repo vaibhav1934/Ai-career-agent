@@ -89,6 +89,32 @@ No product or M02-F01 acceptance status is upgraded by this remediation.
 | R13 | M08 | TC-R13-01 | grounded interview prep | TBD | Pending |
 | R14 | All | TC-R14-01 | boundary and regression tests | TBD | Pending |
 
+## M03 job discovery planning
+
+The owner approved the Greenhouse public Job Board API, `job_catalog` architecture and F01/F02/F03A/F03B/F04 slice plan in [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). This is documentation only: no implementation or feature acceptance is claimed. Existing product test IDs `TC-R03-01` and `TC-R04-01` remain Pending above, as do R01-R14 and R06C. An employer board token and its permission evidence, operational authorization and numerical limits remain open gates.
+
+| Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
+|---|---|---|---|---|
+| TC-M03-F01-01 | R03, R14 | M03-F01 | Registry rejects unknown, disabled, malformed and unapproved sources; accepts approved synthetic source | Pending |
+| TC-M03-F01-02 | R04, R14 | M03-F01 | Repeated and concurrent fixture ingestion yields one job/observation per source ID, with preserved provenance and first-seen | Pending |
+| TC-M03-F01-03 | R04 | M03-F01 | Distinct source identities stay distinct despite matching titles; source URL/time preserved | Pending |
+| TC-M03-F01-04 | R01, R14 | M03-F01 | Verified-session access and two-user shared-catalog/private-data isolation tests | Pending |
+| TC-M03-F01-05 | R14 | M03-F01 | Isolated explicit migration upgrade twice, constraint checks, downgrade/re-upgrade and M02 sentinel preservation | Pending |
+| TC-M03-F01-06 | R03, R04, R14 | M03-F01 | Bounded deterministic typed read API, generic errors, OpenAPI/client generation and drift check | Pending |
+| TC-M03-F02-01 | R03 | M03-F02 | Exact `content=true` endpoint accepts only registered approved tokens; injected targets rejected before networking | Pending |
+| TC-M03-F02-02 | R03, R14 | M03-F02 | CLI and separately approved local-operator trigger enforce auth, CSRF/Origin, limits and no startup run | Pending |
+| TC-M03-F02-03 | R03, R14 | M03-F02 | Synthetic connection-time SSRF, DNS rebinding, mapped IPv6, redirect, TLS and proxy-bypass tests | Pending |
+| TC-M03-F02-04 | R03, R14 | M03-F02 | Exact approved time/size/count/rate/concurrency boundaries enforced; no partial snapshot reconciliation | Pending |
+| TC-M03-F02-05 | R03, R04 | M03-F02 | 403/429/outage/malformed/partial responses fail safely without auto-retry or stale/removed updates | Pending |
+| TC-M03-F02-06 | R04 | M03-F02 | Complete-snapshot active/stale/removed/reappearance transitions, timestamps and concurrent-run safeguards | Pending |
+| TC-M03-F02-07 | R03, R04, R14 | M03-F02 | Encoded provider markup becomes bounded plain text; no page fetch, script, external entity or unsafe-link execution | Pending |
+| TC-M03-F03A-01 | R14 | M03-F03A | ESLint, typecheck, Next build, existing 44 Vitest tests and M02 UI regression assessment | Pending |
+| TC-M03-F03B-01 | R03, R04, R14 | M03-F03B | Typed list/filter/detail UI covers paging, provenance/freshness, loading/errors and safe URL fallback | Pending |
+| TC-M03-F03B-02 | R01, R14 | M03-F03B | Hostile text remains text; session changes protect private state; no match/resume/verification claims | Pending |
+| TC-M03-F04-01 | R03, R04, R01, R14 | M03-F04 | Recorded offline tests, isolated migrations, security, permission evidence, scans, hosted checks and independent handover review | Pending |
+
+Acceptance details and pre-implementation decisions are in the LLD. Automated cases must not depend on a live board. Public API documentation does not itself prove permission to retain or redistribute an individual board.
+
 ## M01-F01 proposed tests
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|
