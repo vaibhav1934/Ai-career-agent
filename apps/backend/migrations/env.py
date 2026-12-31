@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from core.config import get_settings
 from core.models import Base
+from job_catalog import models as job_catalog_models
 
 config = context.config
 
@@ -19,6 +20,8 @@ database = get_settings().database
 database_url = database.sqlalchemy_url
 
 target_metadata = Base.metadata
+if job_catalog_models.JobSource.metadata is not target_metadata:
+    raise RuntimeError("Catalog models are not registered with shared metadata")
 
 
 def run_migrations_offline() -> None:

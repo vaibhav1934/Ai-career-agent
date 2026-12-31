@@ -1,5 +1,55 @@
 # Test Report
 
+## M03-F01 OpenAPI review remediation
+
+The read-only adversarial review identified one low-severity contract issue: the job endpoints required verified sessions at runtime but did not declare the cookie requirement in OpenAPI. The owner authorized remediation. FastAPI's `APIKeyCookie` now declares the existing session-cookie name only on the two job routes; `require_verified_principal` remains the runtime enforcement. The generated OpenAPI was regenerated with `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:generate`; the regenerated TypeScript file had no changes.
+
+| Exact command | Result |
+|---|---|
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 42 files. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; 42 source files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; generated contracts current. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test` | Passed; 44 tests in 4 files. |
+| `uv run --locked pytest apps/backend/tests/test_openapi_contract.py apps/backend/tests/test_job_catalog.py::test_catalog_openapi_contract apps/backend/tests/test_job_catalog.py::test_catalog_cookie_declaration_keeps_auth_enforcement -q` | Passed; 8 tests, using synthetic offline database settings and mocked session loading. |
+
+Both job endpoints were tested for missing/invalid-session 401, unverified-session 403, and verified-session access; unrelated health/profile OpenAPI operations remain unchanged. The targeted tests did not connect to a database. An initial Ruff run reported three S106 findings for literal synthetic test tokens; the tests were changed to generate them dynamically, and the final check passed. The full backend suite and migration gates below are prior implementation evidence, not reruns for this remediation. Owner acceptance and merge remain pending; the committed-range offline scan and hosted checks are recorded separately after the commit and push.
+
+## M03-F01 local implementation — review pending
+
+Baseline `main` was clean at `5be0e17be068fcb9140f10d18a785e10e0462e5b`; the preserved branch remained at `d770046e4a98e08d6b216acc4d94d2afcf218ac9`. No existing or backup PostgreSQL volume was accessed. The implementation uses synthetic fixtures only; no live source, UI, CLI or operator trigger was implemented.
+
+### Gate A — final source
+
+| Exact command | Result |
+|---|---|
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 42 files. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; 42 source files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; OpenAPI and generated TypeScript current after `pnpm api:generate`. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web typecheck` | Passed. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test` | Passed: 44 tests, 4 files. |
+
+### Gate B — disposable PostgreSQL
+
+Container `831c290f2c63b6cad15240fa1e2cc553702bf9249544f664a7828a67ae355bbb` used pinned `postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`, loopback port `49673` and `--tmpfs /var/lib/postgresql/data:rw,size=256m`. Before database operations, `.Mounts=[]` and `.HostConfig.Tmpfs` contained that data path. The container was removed by its exact ID and verified absent. Synthetic database settings and `PYTHONPATH=apps/backend/src;apps/backend/tests` were set only in command processes.
+
+After migration-environment lint identified an unnecessary assertion, it was replaced with an explicit registration check. Migration verification was repeated on a second disposable container `79d608465cd75633250dab56f715a14c81d06fd26155e86e750d7786ed540ed2`, with the same pinned image and tmpfs configuration, `.Mounts=[]`, loopback port `58138`, and the same isolated migration database name. That container was also removed and verified absent. Migration-environment and revision Ruff lint/format checks passed afterward; the full backend suite above used the first container and the same application/test source.
+
+| Exact command / check | Result |
+|---|---|
+| `uv run --locked pytest apps/backend/tests -q` | **213 passed, 5 skipped** in 80.50 s. Three skips require real Keycloak; two are opt-in M02 migration cases. |
+| `uv run --locked python apps/backend/tests/db_safety.py` | Exit 0 against the separately created `m03_f01_migration_pytest` database. |
+| `uv run --locked alembic -c alembic.ini upgrade head` (from `apps/backend`, twice) | Both passed. |
+| `M03_F01_TEST_MIGRATED_SCHEMA=1 uv run --locked pytest tests/test_job_catalog_constraints.py -q` (from `apps/backend`) | 1 passed against the migrated schema. |
+| `uv run --locked alembic -c alembic.ini downgrade f03a24c1b895` | Passed; all 9 M02 tables and a synthetic profile sentinel remained. Re-upgrade and repeat downgrade preserved the sentinel. |
+| `uv run --locked alembic -c alembic.ini downgrade base` | Passed; 0 non-Alembic public tables remained. |
+
+An initial targeted test invocation lacked `PYTHONPATH` and failed import; a subsequent targeted run found one test-data sizing error, corrected before the final passes. The 64 KiB description-byte check was tested at its direct boundary and boundary+1; the 16,000-character limit makes 64 KiB unreachable through a valid Unicode description (maximum 64,000 UTF-8 bytes). Fixture-batch bytes are measured as compact UTF-8 JSON, including field names and nulls; the exact 5 MiB boundary and boundary+1 were tested. A source scan found no Alembic or metadata create/drop calls in backend application source.
+
+Independent review, owner acceptance, push and PR remain outstanding. No live-browser, real-Keycloak, live Greenhouse, SSRF transport, production-retention or F02 freshness verification is claimed. The pinned offline committed-range scan is a post-commit action and its result is reported separately.
+
 ## M02-F04 Local MVP release-gate verification
 
 The owner approved M02 closure for Local MVP. F03B had already merged via PR #15 as `30bab4489d5b2a88022c30af9365f2775baea0d7`; PR CI and CodeQL passed, as did post-merge main [CI run 52816236383](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52816236383) and [CodeQL run 52816236051](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52816236051). F03B includes 44 deterministic Vitest tests. Manual live-browser smoke of the merged UI and a real-Keycloak manual retest were not performed during this gate.

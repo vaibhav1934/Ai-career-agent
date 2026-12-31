@@ -20,6 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from identity.routes import IdentityRoutes
+from job_catalog.routes import router as catalog_router
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -102,6 +103,16 @@ app = FastAPI(
 )
 
 
+def is_profile_or_jobs(path: str) -> bool:
+    return any(
+        path == prefix or path.startswith(prefix + "/")
+        for prefix in (
+            "/api/v1/profile",
+            "/api/v1/jobs",
+        )
+    )
+
+
 @app.exception_handler(OwnedResourceNotFound)
 async def owned_resource_not_found(
     _request: Request,
@@ -116,7 +127,7 @@ async def owned_resource_not_found(
 
 @app.exception_handler(RequestValidationError)
 async def profile_validation_error(request: Request, error: RequestValidationError) -> Response:
-    if request.url.path == "/api/v1/profile" or request.url.path.startswith("/api/v1/profile/"):
+    if is_profile_or_jobs(request.url.path):
         return JSONResponse(
             status_code=422,
             content={"detail": "Invalid request"},
@@ -130,13 +141,15 @@ async def profile_database_errors(request: Request, call_next: RequestResponseEn
     is_profile = request.url.path == "/api/v1/profile" or request.url.path.startswith(
         "/api/v1/profile/"
     )
+    is_jobs = request.url.path == "/api/v1/jobs" or request.url.path.startswith("/api/v1/jobs/")
     try:
         return await call_next(request)
     except SQLAlchemyError as error:
-        if not is_profile:
+        if not (is_profile or is_jobs):
             raise
-        logger.warning("Profile database operation failed: %s", type(error).__name__)
-        return JSONResponse(status_code=503, content={"detail": "Profile unavailable"})
+        logger.warning("API database operation failed: %s", type(error).__name__)
+        detail = "Profile unavailable" if is_profile else "Catalog unavailable"
+        return JSONResponse(status_code=503, content={"detail": detail})
 
 
 @app.middleware("http")
@@ -166,15 +179,17 @@ app.add_middleware(
 @app.middleware("http")
 async def profile_privacy_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
     response = await call_next(request)
-    if request.url.path == "/api/v1/profile" or request.url.path.startswith("/api/v1/profile/"):
+    if is_profile_or_jobs(request.url.path):
         response.headers["Cache-Control"] = "no-store"
     return response
 
 
 app.state.identity_routes = identity_routes
 app.state.profile_sessions = sessions
+app.state.catalog_sessions = sessions
 app.include_router(identity_routes.router, prefix="/api/v1/auth")
 app.include_router(profile_router, prefix="/api/v1/profile")
+app.include_router(catalog_router, prefix="/api/v1/jobs")
 
 
 @app.get("/health/live", response_model=HealthOkResponse)

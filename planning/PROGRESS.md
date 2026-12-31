@@ -1,6 +1,10 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M03-F01 local implementation — merge and acceptance pending
+
+The owner authorized `feature/m03-f01` from `5be0e17be068fcb9140f10d18a785e10e0462e5b`. Catalog schema, offline fixture ingestion and verified read APIs are implemented locally; no live egress, operator trigger, UI or later slice was added. The read-only adversarial review found one low-severity OpenAPI cookie-security declaration gap; the owner authorized its remediation, push and PR creation, but not merge. Remediation tests and earlier isolated tmpfs PostgreSQL results are recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md). The remedial change has not itself received independent review; merge and owner acceptance remain pending, as do R01–R14 and R06C. The branch diff and local commit are identifiable by `git diff --stat main...HEAD` and `git log main..HEAD`.
+
 ## M03 planning - documentation only
 
 The owner authorized an M03 LLD and planning PR from `main` at `9c55b73fa78141dad7d58c30a270bcf9cf8d1dab`, selecting the Greenhouse public Job Board JSON API with explicitly allowlisted board tokens, bounded ingestion and the public `job_catalog` boundary. The owner also selected the F01/F02/F03A/F03B/F04 slice breakdown and an incremental Tailwind v4/shadcn-Radix UI foundation. [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md) records detailed architecture, security and acceptance cases; [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning) tracks each case as Pending.

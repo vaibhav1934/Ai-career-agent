@@ -91,7 +91,9 @@ No product or M02-F01 acceptance status is upgraded by this remediation.
 
 ## M03 job discovery planning
 
-The owner approved the Greenhouse public Job Board API, `job_catalog` architecture and F01/F02/F03A/F03B/F04 slice plan in [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). This is documentation only: no implementation or feature acceptance is claimed. Existing product test IDs `TC-R03-01` and `TC-R04-01` remain Pending above, as do R01-R14 and R06C. An employer board token and its permission evidence, operational authorization and numerical limits remain open gates.
+The owner approved the Greenhouse public Job Board API, `job_catalog` architecture and F01/F02/F03A/F03B/F04 slice plan in [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). F01 is implemented and tested locally on `feature/m03-f01`; a read-only review found one low-severity OpenAPI cookie-security declaration gap, and its owner-authorized remediation has not itself been independently reviewed. Merge and acceptance remain pending. [TEST_REPORT](../docs/handover/TEST_REPORT.md) records local commands and actual results. Existing product test IDs `TC-R03-01` and `TC-R04-01` remain Pending above, as do R01-R14 and R06C. An employer board token and its permission evidence, operational authorization, and F02 network/rate/freshness limits remain open gates.
+
+F01 local evidence: `test_job_catalog_domain.py`, `test_job_catalog.py` and `test_job_catalog_constraints.py` cover TC-M03-F01-01 through -04 and -06; migrated-schema constraints, explicit downgrade/re-upgrade and the M02 sentinel exercise support -05. The full backend run passed 213 cases with 5 skips, and the separate migrated-constraints case passed. The acceptance statuses below stay Pending until independent review and the owner gate.
 
 | Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
 |---|---|---|---|---|
