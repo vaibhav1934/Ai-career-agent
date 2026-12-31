@@ -1,5 +1,19 @@
 # Test Report
 
+## Enterprise security CI upgrade — local validation
+
+The owner authorized `chore/enterprise-security-ci` from `main` at `c75d168922b3113ad6f78be50733ee1fc9e678d5`. The workflow keeps the existing audits, secret scanning and quality checks, updates both pnpm setup actions to v6.1.1, and adds a Dockerfile-only Trivy gate. The scanner uses its image's embedded checks with `--skip-check-update`, no network, a read-only filesystem, unprivileged UID, dropped capabilities, and only the three Dockerfiles mounted read-only. Trivy logs an expected cache-missing error before falling back to the embedded checks; these checks are updated only when the pinned image changes. Compose and built images are not scanned.
+
+The first local scan detected one HIGH `DS-0002` in the Keycloak Dockerfile because it did not declare `USER`. This was a static false positive: `docker image inspect quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 --format '{{.Config.User}}'` returned `1000`. The Dockerfile now explicitly retains that same user.
+
+| Check | Result |
+|---|---|
+| Pinned Trivy container, `config --skip-check-update --misconfig-scanners dockerfile --severity HIGH,CRITICAL --exit-code 1 /scan` | Final run exited 0; detected exactly 3 Dockerfiles and reported 0 HIGH/CRITICAL findings. The earlier unmodified Keycloak Dockerfile caused exit 1 and one HIGH finding. |
+| Pinned actionlint image against `.github/workflows/ci.yml` | Exit 0; no diagnostics. |
+| `git diff --check` | Passed before the documentation update; final check required before commit. |
+
+Hosted CI, CodeQL, the committed-range offline secret scan and PR review are pending at this local-validation checkpoint. No protected PostgreSQL volume was accessed. The branch diff and commit can be inspected with `git diff --stat main...HEAD` and `git log main..HEAD`; no product requirement or production-acceptance status changes.
+
 ## M03-F01 OpenAPI review remediation
 
 The read-only adversarial review identified one low-severity contract issue: the job endpoints required verified sessions at runtime but did not declare the cookie requirement in OpenAPI. The owner authorized remediation. FastAPI's `APIKeyCookie` now declares the existing session-cookie name only on the two job routes; `require_verified_principal` remains the runtime enforcement. The generated OpenAPI was regenerated with `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:generate`; the regenerated TypeScript file had no changes.
