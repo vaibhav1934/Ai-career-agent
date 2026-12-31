@@ -16,6 +16,7 @@ Baseline: clean `main` at `9f2e6d78aaf2b22234554e6d2fb7325e983e1531`; preserved 
 | `uv run --locked python apps/backend/tests/db_safety.py` | Exit 0 against `m03f02_pytest`. |
 | `uv run --locked pytest apps/backend/tests -q` | 254 passed, 5 skipped in 86.03 s; the existing opt-in Keycloak and migration cases were not enabled. |
 | `M03_F01_TEST_MIGRATED_SCHEMA=1 uv run --locked pytest apps/backend/tests/test_job_catalog_constraints.py -q` | 1 passed against the migrated schema. |
+| `$env:PYTHONPATH='apps\backend\src'; uv run --locked python -m job_catalog.cli --help` | Exit 0 from the repository root. Without `PYTHONPATH`, the initial root invocation failed with `ModuleNotFoundError`; the project is not installed as a package. |
 
 Gate B used PostgreSQL 17.12 from digest `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325` in disposable container `ec3fec7aa8a416f3803c76eaa82d51435cfbd8af580fb35a6ea2fdc593cbbd16`. Before database operations `.Mounts=[]` and `/var/lib/postgresql/data` appeared in `.HostConfig.Tmpfs`; PostgreSQL was published only on loopback. `uv run --project ../.. --locked alembic -c alembic.ini upgrade 4d7b8e3f012a` (from `apps/backend`) preceded synthetic M02/M03-F01 sentinel inserts. `upgrade head` twice, `downgrade 4d7b8e3f012a`, `upgrade head` and `downgrade base` all passed; sentinel SQL confirmed the approved source disablement, M02 profile and F01 source/observation preservation, and F02 defaults. Zero non-Alembic public tables remained. The exact container was removed and its absence verified.
 
