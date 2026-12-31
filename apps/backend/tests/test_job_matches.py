@@ -1,5 +1,6 @@
 import ast
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
@@ -264,6 +265,77 @@ def test_current_catalog_revocation_and_error_headers(identity_store: IdentitySt
     assert response.status_code == 503
     assert "secret" not in response.text
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_match_requests_and_errors_redact_private_logs(
+    identity_store: IdentityStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = _app(identity_store)
+    token, csrf = _login(identity_store, subject="match-log")
+    _profile(identity_store, "match-log")
+    fact_text = "synthetic-private-fact-marker"
+    job_text = "synthetic-private-job-description-marker"
+    fact = _write(
+        app,
+        "POST",
+        "/api/v1/profile/facts",
+        token,
+        csrf,
+        {
+            "fact_type": "skill",
+            "label": "Python",
+            "detail": fact_text,
+            "provenance": "candidate_entered",
+        },
+    )
+    assert fact.status_code == 201
+    job = _jobs(identity_store, _source(identity_store), 1)[0]
+    with identity_store.sessions.begin() as session:
+        record = session.get(CanonicalJob, job)
+        assert record is not None
+        record.description = f"Requirements:\n- Python\n{job_text}"
+
+    caplog.set_level(logging.INFO)
+    caplog.clear()
+    created = _write(app, "POST", _PATH, token, csrf, {})
+    assert created.status_code == 201
+    run = created.json()["run_id"]
+    listing = f"{_PATH}/{run}/jobs"
+    detail = f"{listing}/{job}"
+    assert _request(app, "GET", listing, token=token).status_code == 200
+    response = _request(app, "GET", detail, token=token)
+    assert response.status_code == 200
+    assert job_text in response.json()["item"]["current_job"]["description"]
+
+    sensitive = (fact_text, job_text, token, csrf)
+    for method, path, service_method in (
+        ("POST", _PATH, "create"),
+        ("GET", listing, "list_items"),
+        ("GET", detail, "detail"),
+    ):
+        for error_type, status in ((SQLAlchemyError, 503), (RuntimeError, 500)):
+            with patch.object(
+                MatchService, service_method, side_effect=error_type(" ".join(sensitive))
+            ):
+                response = _request(
+                    app,
+                    method,
+                    path,
+                    token=token,
+                    csrf=csrf,
+                    origin="http://localhost:3000",
+                    payload={} if method == "POST" else None,
+                )
+            assert response.status_code == status
+            assert all(value not in response.text for value in sensitive)
+
+    access = logging.getLogger("uvicorn.access")
+    access.info('127.0.0.1 - "GET /health/live HTTP/1.1" 200')
+    access.info('127.0.0.1 - "GET %s?after=%s HTTP/1.1" 200', listing, token)
+    assert "/health/live" in caplog.text
+    assert "API database operation failed: SQLAlchemyError" in caplog.text
+    assert "Unhandled private API error: RuntimeError" in caplog.text
+    assert all(value not in caplog.text for value in sensitive)
 
 
 def test_pagination_skips_revoked_source_without_losing_visible_jobs(

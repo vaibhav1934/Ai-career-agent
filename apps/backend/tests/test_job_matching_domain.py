@@ -97,6 +97,14 @@ Paragraph mentions Docker but is not a bullet.
         "Python is not essential",
         "You don't need Python",
         "The role does not require Python",
+        "Python is not needed",
+        "Python isn't needed",
+        "Python isn’t needed",
+        "No Python experience is necessary",
+        "Python experience is unnecessary",
+        "Without Python experience",
+        "Python with no less than 3 years of experience is not needed",
+        "Not only Python but also SQL is not required",
         "Possibly PostgreSQL",
         "Python or JavaScript",
     ],
@@ -105,6 +113,30 @@ def test_ambiguous_or_negated_requirement_is_uncertain(bullet: str) -> None:
     result = extract_requirements(f"Requirements:\n- {bullet}")
     assert result.requirements
     assert all(item.uncertain for item in result.requirements)
+
+
+def test_negated_job_requirement_is_not_a_profile_gap() -> None:
+    result = score_job(profile(), job(3, "Requirements:\n- Python is not needed"))
+    assert result.findings[0].gap_category == "uncertain_requirement"
+    assert result.mandatory_coverage.total == 0
+
+
+@pytest.mark.parametrize(
+    ("bullet", "codes"),
+    [
+        ("Python with no less than 3 years of experience", ("python",)),
+        ("Not only Python but also SQL is required", ("python", "sql")),
+    ],
+)
+def test_affirmative_negation_idioms_remain_mandatory(bullet: str, codes: tuple[str, ...]) -> None:
+    result = extract_requirements(f"Requirements:\n- {bullet}")
+    assert tuple(item.term_code for item in result.requirements) == codes
+    assert all(item.priority == "mandatory" and not item.uncertain for item in result.requirements)
+    evaluation = score_job(
+        profile(fact(1, "Python"), fact(2, "SQL")), job(3, f"Requirements:\n- {bullet}")
+    )
+    assert evaluation.mandatory_coverage.total == len(codes)
+    assert evaluation.mandatory_coverage.candidate_asserted_only == len(codes)
 
 
 @pytest.mark.parametrize(

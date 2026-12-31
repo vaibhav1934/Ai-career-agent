@@ -75,6 +75,18 @@ _AMBIGUITY_MARKERS = (
     "and/or",
     "or",
     "either",
+    "never",
+    "without",
+    "unnecessary",
+    "unneeded",
+    "isn't",
+    "isn’t",
+    "aren't",
+    "aren’t",
+    "doesn't",
+    "doesn’t",
+    "don't",
+    "don’t",
     "not required",
     "isn't required",
     "isn’t required",
@@ -128,6 +140,22 @@ def _contains_phrase(text: str, phrase: str) -> bool:
         if left_boundary and right_boundary:
             return True
         start = text.find(phrase, start + 1)
+    return False
+
+
+def _contains_negation(text: str, word: str, affirmative: str) -> bool:
+    start = text.find(word)
+    while start >= 0:
+        end = start + len(word)
+        if (start == 0 or not _word_character(text[start - 1])) and (
+            end == len(text) or not _word_character(text[end])
+        ):
+            affirmative_end = start + len(affirmative)
+            if not text.startswith(affirmative, start) or (
+                affirmative_end < len(text) and _word_character(text[affirmative_end])
+            ):
+                return True
+        start = text.find(word, start + 1)
     return False
 
 
@@ -204,8 +232,10 @@ def extract_requirements(text: str) -> ExtractionResult:
         if not codes:
             found[("unrecognized", priority)] = ExtractedRequirement("unrecognized", priority, True)
         else:
-            uncertain = any(
-                _contains_phrase(normalized_bullet, marker) for marker in _AMBIGUITY_MARKERS
+            uncertain = (
+                any(_contains_phrase(normalized_bullet, marker) for marker in _AMBIGUITY_MARKERS)
+                or _contains_negation(normalized_bullet, "no", "no less than")
+                or _contains_negation(normalized_bullet, "not", "not only")
             )
             for code in codes:
                 previous = found.get((code, priority))

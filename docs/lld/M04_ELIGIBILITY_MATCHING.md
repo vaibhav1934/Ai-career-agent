@@ -1,6 +1,6 @@
 # M04 - Eligibility, Matching, and Gap Analysis Low-Level Design
 
-**Status:** Owner-approved design baseline; M04-F01 pure-domain implementation is present locally on `feature/m04-f01`. All M04 acceptance rows remain Pending until the F04 release gate and owner acceptance. This document does not approve live job-source use or production deployment.
+**Status:** Owner-approved design baseline; F01-F03 are merged and F04 records the Local MVP release gate. This document does not approve live job-source use or production deployment.
 **Baseline:** `main` at `ed9344db684d54e3531ae8bb41f9041e3579ae21`.
 **Requirements:** R05 eligibility and relevance ranking; R06C profile-vs-job gap analysis; R01 tenant isolation; R03/R04 permitted job data, provenance, and freshness; R06 truthful downstream use; R14 modular boundaries.
 **References:** [Source of Truth](../SOURCE_OF_TRUTH.md), [HLD](../HLD.md), [M02 LLD](./M02_IDENTITY_PROFILE.md), [M03 LLD](./M03_JOB_DISCOVERY.md), [threat model](../security/THREAT_MODEL.md), [ADR register](../architecture_decisions/ADR_REGISTER.md), [traceability](../../planning/TRACEABILITY.md).
@@ -50,6 +50,7 @@ Rubric v1 extraction rules:
 - Keep the initial vocabulary bounded and checked into pure domain code. Its exact contents and every alias must be enumerated and reviewed before F01 implementation; fixtures must include unknown terms, adversarial instructions, control characters, and misleading text.
 - Never infer immigration, work authorization, sponsorship, or legal eligibility from job prose. Eligibility may be `eligible` or `ineligible` only when both sides contain explicit structured values under an approved rule. Missing either side, including the current M03 schema's lack of a structured sponsorship field, yields `unknown`.
 - Duplicate requirements retain uncertainty regardless of order. Positive fact mapping requires the normalized fact label to exactly match a vocabulary alias; other matching text is uncertain, and recognized negation in fact text cannot establish positive support. A missing (`NULL`) job description yields an uncertain finding, distinct from an empty description.
+- During F04 the owner approved a narrow v1 bug-fix exception: recognized negative wording such as “Python is not needed” is uncertain, not a mandatory profile gap. The affirmative idioms “no less than” and “not only” do not alone imply negation; other negative wording in the same bullet still makes it uncertain. Negation detection is conservative and does not claim complete natural-language understanding.
 
 The four gap categories have precise meanings:
 
@@ -92,7 +93,7 @@ No probability or unsupported 0-100 “fit score” is returned. Rank by this de
 5. Active jobs before stale jobs.
 6. Canonical job UUID ascending as the final stable tie-break.
 
-Coverage is reported as exact counts and denominators excluding uncertain findings; zero classified requirements is “no classified requirements,” never 100% coverage. Uncertain findings remain separately counted. `not_documented_in_profile` is reported separately and is not labeled a confirmed deficit. Removed jobs are excluded. Results include rubric version and source freshness so clients can explain why two entries rank differently. The owner authorized these F02 corrections under `v1`; subsequent changes to ordering or parsing rules require a new rubric version and regression fixtures.
+Coverage is reported as exact counts and denominators excluding uncertain findings; zero classified requirements is “no classified requirements,” never 100% coverage. Uncertain findings remain separately counted. `not_documented_in_profile` is reported separately and is not labeled a confirmed deficit. Removed jobs are excluded. Results include rubric version and source freshness so clients can explain why two entries rank differently. The owner authorized the F02 corrections and the narrow F04 negation fix under `v1`; subsequent changes to ordering or parsing rules require a new rubric version and regression fixtures unless separately approved.
 
 ## 6. API contract and HTTP behavior
 
@@ -112,7 +113,7 @@ POST bodies are capped at 4,096 bytes while streaming and oversized requests rec
 
 Use the existing Next.js, Tailwind CSS v4, shadcn/Radix primitives, generated API client, and TanStack Query; add no UI framework. Add a verified-user “Find matching jobs” entry from `/jobs`; retain the existing job list and add a fit/gaps panel to `/jobs/[jobId]`. M04 does not replace the M03 source/provenance UI.
 
-The query-consuming subtree is keyed by `userId`; queries run only for a verified, non-revalidating session. Hide results during session revalidation, clear private query data on logout/session expiry/user switch, and ignore delayed prior-user responses. Do not show personal analysis in shared server caches. Display rubric version, run time/expiry, rank factors, category meanings, profile assertion/evidence caveats, eligibility unknowns, and job freshness. Render all external job text as escaped React text; no `dangerouslySetInnerHTML`. Validate external links using the existing M03 safe-URL policy and use `noopener noreferrer`.
+The query-consuming subtree is keyed by `userId`; queries run only for a verified, non-revalidating session. Hide results during session revalidation, clear private query data on logout/session expiry/user switch, and ignore delayed prior-user responses. Do not show personal analysis in shared server caches. Display rubric version, expiry, rank factors, category meanings, profile assertion/evidence caveats, eligibility unknowns, and job freshness. The POST response includes creation time and the list displays it while the run metadata remains in memory; the detail response includes expiry but not creation time, which must not be invented after refresh. Render all external job text as escaped React text; no `dangerouslySetInnerHTML`. Validate external links using the existing M03 safe-URL policy and use `noopener noreferrer`.
 
 ## 8. Failure, privacy, and security controls
 
@@ -134,7 +135,7 @@ The query-consuming subtree is keyed by `userId`; queries run only for a verifie
 | **M04-F03 — Web UX** | Add `/jobs` match entry and `/jobs/[jobId]` explanation panel, session-gated queries, private cache isolation, pagination, safe text and link rendering. | `TC-M04-F03-*` and M02/M03 regression tests pass. |
 | **M04-F04 — Release gate** | Run Gate A, isolated Gate B and migration/sentinel checks; perform security/privacy review, record actual evidence, update handover and traceability. | `TC-M04-F04-*` evidence recorded; all waivers explicit. No criteria are passed by this planning LLD. |
 
-All acceptance IDs are currently Pending in [TRACEABILITY](../../planning/TRACEABILITY.md). M04 completion does not close R05/R06C product requirements without the stated evidence; full R06C remains Pending until M05 resume comparison is implemented and accepted.
+Acceptance evidence and Local MVP deferrals are recorded in [TRACEABILITY](../../planning/TRACEABILITY.md). M04 Local MVP closure does not close product requirements; full R06C remains Pending until M05 resume comparison is implemented and accepted.
 
 ## 10. Explicit non-goals and remaining implementation details
 

@@ -1,4 +1,22 @@
-# M01-F01 Review Report
+# Review Report
+
+## M04-F04 Stage 2 adversarial diff review
+
+The direct review reproduced a medium-severity ranking regression introduced by F04: affirmative mandatory bullets such as “Python with no less than 3 years of experience” and “Not only Python but also SQL is required” were marked uncertain. This removed valid requirements from coverage denominators and could change ranking. The correction exempts those two affirmative idioms while still treating independent negations in the same bullet as uncertain; focused parser and scoring tests cover both outcomes. The bounded literal scan uses no regex.
+
+The new log test exercises successful match routes, sanitized database/unhandled errors and synthetic access-log filtering with a positive control; it is not a live-server logging certification. The UI test asserts list and detail rank, rubric, expiry, provider, source ID, external ID and freshness. M04 deferrals and the prior direct-review limitations remain as stated below. Gate results are recorded in [TEST_REPORT](TEST_REPORT.md).
+
+## M04-F04 Local MVP release-gate review
+
+The F04 review directly inspected the match service, owner-scoped read ports, expiry/cleanup and invalidation, private response/logging controls, bounded extraction/scoring, and the session-gated UI and safe-link rendering. This is a bounded AI-assisted review, not an independent human security certification. It does not retroactively convert the earlier delegated F02/F03 reviews into the direct reviews originally requested.
+
+One truthfulness bug was reproduced: `Requirements:\n- Python is not needed` was classified as mandatory `not_documented_in_profile`. The owner approved a narrow exception to the LLD's later-rubric-version rule. The v1 extractor now conservatively marks recognized negative wording uncertain; regression tests cover the original case and variants. No other confirmed vulnerability was identified in this bounded inspection.
+
+The owner directed Local MVP closure with resume-vs-job omission comparison / full R06C Pending for M05; live-browser visual/keyboard/accessibility and cross-origin `Retry-After` sign-off deferred; five opt-in backend tests unrun; and concurrent reads racing revocation/expiry recorded as untested. The historical unexplained Gate B failure remains documented. See [TEST_REPORT](TEST_REPORT.md) for actual commands and results and [KNOWN_ISSUES](KNOWN_ISSUES.md) for residuals. F04 does not establish production readiness, live-source permission, or independent human review.
+
+The exact local commit and diff are obtainable with `git log -1 --format=%H` and `git diff --stat main...HEAD`; the final post-commit secret scan is reported separately after execution.
+
+## M01-F01 Review Report
 
 Task / requirement IDs: M01-F01; R14 foundation/extensibility
 Branch / base / head commit: `main`; no pre-existing base commit; baseline commit `0d29f0b0630e6577b4cf5d2fe61df5f9a756fc68`; evidence commit `ad4f3bd91e57b1e014a9cf9320a5ce9d355c3c70`; latest commit before this verification `60635113cc01daf0c7e9ea624d8a66a22f3bfd37`
