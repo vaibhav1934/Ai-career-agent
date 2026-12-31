@@ -1,5 +1,18 @@
 # Test Report
 
+## M05-F01 local pure-domain implementation
+
+The branch started from clean `main` at `b2606e1726873b8b2a0089326396379a30b026ef`. Synthetic tests cover deterministic snapshots and selection order, span tampering, identity opt-in, bounds, unsafe controls, v1 omission analysis and import boundaries. Snapshot ownership and job-source permission must be enforced by future integration; no authentication, database, PDF or browser behavior is claimed.
+
+| Exact command | Actual result |
+|---|---|
+| `& '.\scripts\verify.ps1' -Mode baseline -ExpectedBranch main -ExpectedHead b2606e1726873b8b2a0089326396379a30b026ef; if (-not $?) { exit 1 }` | Passed before branch creation; clean branch, HEAD and protected ref verified. |
+| `$env:PYTHONPATH = Join-Path (Get-Location) 'apps\backend\src'; $env:UV_OFFLINE = '1'; $env:UV_NO_SYNC = '1'; $env:DATABASE_NAME = 'm05_f01_pytest'; uv run --locked --no-sync pytest apps\backend\tests\test_resume_generation_domain.py -q` | Passed: 31 tests after the final snapshot provenance change. An initial invocation without `DATABASE_NAME` stopped at the existing test safety guard; no tests ran in that invocation. |
+| `& '.\scripts\verify.ps1' -Mode gate-a; if (-not $?) { exit 1 }` | Passed after final code changes: 138 backend tests passed and one deselected, including 31 F01 tests; 131 web tests passed in eight files. Lock, Ruff, mypy (74 files), contract drift, web lint/typecheck/build and readiness HTTP 200 passed. The existing Node module-type warning appeared. |
+| `& '.\scripts\verify.tests.ps1'; if (-not $?) { exit 1 }` | Passed six mocked Gate B scenarios. The cleanup warnings are expected simulated failures, not real container cleanup events. |
+
+No Gate B, hosted CI, integration security review or independent owner review was performed for F01. A post-commit secrets scan is recorded separately after execution; no result is asserted here before it runs. Obtain the actual commit and diff using `git log -1 --format=%H` and `git diff --stat main...HEAD`; all `TC-M05-*` rows remain Pending.
+
 ## M05 LLD planning branch
 
 Docs-only design and Pending criteria were authored on `docs/m05-lld` from `main` at `ef1691baffc0884270abbdd9886c54943f9a3beb`; no M05 implementation, migration, dependency or generated contract was added. The LLD and planning diff require review and do not establish product acceptance.

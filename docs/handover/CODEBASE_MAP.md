@@ -1,6 +1,8 @@
 # Codebase Map
 
-M05 planning is documented in [M05_RESUME_GENERATION.md](../lld/M05_RESUME_GENERATION.md); this docs-only branch adds no runtime modules, dependencies, migrations or generated contracts. See [TRACEABILITY](../../planning/TRACEABILITY.md#m05-truthful-resume-generation-planning) for Pending criteria. Compare the committed change with `git diff --stat main...HEAD`; implementation and review remain pending.
+M05 planning is documented in [M05_RESUME_GENERATION.md](../lld/M05_RESUME_GENERATION.md); its earlier docs-only branch added no runtime modules, dependencies, migrations or generated contracts. See [TRACEABILITY](../../planning/TRACEABILITY.md#m05-truthful-resume-generation-planning) for Pending criteria.
+
+M05-F01 adds `apps/backend/src/resume_generation/`: typed frozen snapshots/selections, canonical content and provenance, deterministic assembler, independent verifier, typed ports and rubric-v1 omission analyzer. `job_matching` now exports its existing extractor. The pure F01 module does not authenticate users or enforce catalog permissions: later adapters must provide consistent owner-scoped snapshots and permitted jobs. It adds no storage, PDF, API, frontend or dependencies. `apps/backend/tests/test_resume_generation_domain.py` is included in Gate A; all M05 acceptance statuses remain Pending.
 
 F01 established repository/toolchain metadata. F02 added container configuration and minimal backend/web startup scaffolds. F03 adds database settings, one shared engine, readiness and an explicit migration baseline. F04 adds FastAPI-generated OpenAPI and a generated typed TypeScript client used by the Next.js app. F05 adds locked CI/security validation under `.github/workflows/ci.yml`. F06 is the foundation verification/handover record. M02-F01 adds Keycloak OIDC identity, PostgreSQL-backed opaque sessions, local email testing and the minimal auth shell.
 
