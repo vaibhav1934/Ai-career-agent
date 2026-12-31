@@ -1,5 +1,18 @@
 # Test Report
 
+## M04-F03 matches UI — local implementation
+
+The local branch adds a verified-user match launcher and ranked list, optional match explanation on job detail, user-scoped in-memory run metadata, and synthetic UI tests. Snapshot findings remain distinct from current catalog data. Cross-origin `Retry-After` is not exposed by the current CORS configuration, so the UI uses a generic wait message when the browser cannot read that header. The synthetic tests do not verify browser CORS behavior. No backend, contract, or dependency change is included; all `TC-M04-*` rows remain Pending until F04 closure and owner acceptance.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch main -ExpectedHead e1c432af0106432f8c71f4f35f21212119051ea9` | Passed before branch creation; clean baseline and protected ref verified. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests/matches.test.tsx tests/jobs.test.tsx tests/session.test.tsx --environment jsdom` | Passed: 78 tests in three files. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: lock check, Ruff, mypy (67 source files), 96 backend tests passed and one deselected, generated-contract check, web lint/typecheck/build, 130 Vitest tests in eight files, and production readiness HTTP 200. The existing Node module-type warning appeared. |
+
+Inspect the final commit and changed files with `git log --oneline main..HEAD` and `git diff --stat main...HEAD`. Independent review and F04 closure remain outstanding.
+The first secrets scan exited 183 on a synthetic credential-shaped test URL, not a real credential. The fixture was reformulated and the owner explicitly approved amending the unpushed commit; the unsafe-URL test remains in place.
+
 ## M04-F02 automated adversarial review
 
 The review of `main..8ce9ebf77960f43df5bfedd54aa9061e37374323` used a security-review agent despite the owner's request for a direct, non-delegated review. It found no confirmed exploitable vulnerability; it did not itself run tests. This is not a substitute for the requested direct review or owner approval. The review identified that existing tests compared 404 bodies but not all headers; the tests now compare status, body and headers for foreign, absent and expired runs and nested jobs, as well as invalid and foreign cursors.

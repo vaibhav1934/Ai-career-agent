@@ -66,6 +66,7 @@ export function AuthHome({ authError }: { authError: string | null }) {
           {!session.user.email_verified && <p role="status">Verify your email address to access the application.</p>}
           {session.user.email_verified && <p><Link href="/profile">Manage your profile</Link></p>}
           {session.user.email_verified && <p><Link href="/jobs">Browse jobs</Link></p>}
+          {session.user.email_verified && <p><Link href="/matches">Find matching jobs</Link></p>}
           <button type="button" disabled={logoutBusy} onClick={() => void signOut()}>Sign out</button>
         </section>
       )}

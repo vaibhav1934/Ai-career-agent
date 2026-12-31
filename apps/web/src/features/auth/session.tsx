@@ -15,6 +15,7 @@ type SessionContextValue = {
   expire: () => void;
   logout: () => Promise<void>;
   isCurrentVerifiedUser: (userId: string) => boolean;
+  getSessionRevision: () => number;
 };
 
 function sessionIdentity(session: Session): string {
@@ -32,15 +33,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const active = useRef<AbortController | null>(null);
   const pendingLogoutToken = useRef<string | null>(null);
   const cacheIdentity = useRef("loading");
+  const sessionRevision = useRef(0);
   const authenticated = useRef(false);
   const revalidatingNow = useRef(false);
 
   const isCurrentVerifiedUser = useCallback((userId: string) =>
     !revalidatingNow.current && cacheIdentity.current === `verified:${userId}`, []);
+  const getSessionRevision = useCallback(() => sessionRevision.current, []);
 
   const updateSession = useCallback((next: Session) => {
     const identity = sessionIdentity(next);
     if (identity !== cacheIdentity.current) {
+      sessionRevision.current += 1;
       clearQueryClient(getQueryClient());
       cacheIdentity.current = identity;
     }
@@ -142,7 +146,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [expire, session]);
 
   return (
-    <SessionContext.Provider value={{ session, revalidating, refresh, expire, logout, isCurrentVerifiedUser }}>
+    <SessionContext.Provider value={{ session, revalidating, refresh, expire, logout, isCurrentVerifiedUser, getSessionRevision }}>
       {children}
     </SessionContext.Provider>
   );
