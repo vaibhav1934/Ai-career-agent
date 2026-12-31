@@ -1,12 +1,13 @@
 import json
 import os
-import subprocess
 import sys
 from ipaddress import ip_address
 from pathlib import Path
 from time import monotonic
 
 from psycopg import OperationalError
+
+from core.subprocess_deadline import run_with_deadline
 
 _CHILD = Path(__file__).with_name("_resolver_child.py")
 _RESOLVER_ENVIRONMENT = {
@@ -69,32 +70,18 @@ def _resolve_in_child(names: list[str], port: int, deadline: float) -> list[list
         if key.upper() in _RESOLVER_ENVIRONMENT or key.upper().startswith(("LC_", "RESOLV_"))
     }
     try:
-        process = subprocess.Popen(  # noqa: S603 - fixed Python child; DNS inputs use stdin
+        output, returncode = run_with_deadline(
             [sys.executable, "-I", str(_CHILD)],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            env=environment,
-            close_fds=True,
+            json.dumps({"queries": [[name, str(port)] for name in names]}),
+            deadline,
+            environment,
         )
-        try:
-            output, _ = process.communicate(
-                json.dumps({"queries": [[name, str(port)] for name in names]}),
-                timeout=max(0.0, deadline - monotonic()),
-            )
-        except subprocess.TimeoutExpired as error:
-            process.kill()
-            process.communicate()
-            raise OperationalError("readiness resolution deadline exceeded") from error
-        finally:
-            if process.poll() is None:
-                process.kill()
-                process.communicate()
+    except TimeoutError as error:
+        raise OperationalError("readiness resolution deadline exceeded") from error
     except OSError as error:
         raise OperationalError("readiness resolver process failed") from error
 
-    if process.returncode:
+    if returncode:
         raise OperationalError("readiness resolution failed")
     try:
         results = json.loads(output)["results"]

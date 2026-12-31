@@ -91,7 +91,11 @@ No product or M02-F01 acceptance status is upgraded by this remediation.
 
 ## M03 job discovery planning
 
-The owner approved the Greenhouse public Job Board API, `job_catalog` architecture and F01/F02/F03A/F03B/F04 slice plan in [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). F01 is implemented and tested locally on `feature/m03-f01`; a read-only review found one low-severity OpenAPI cookie-security declaration gap, and its owner-authorized remediation has not itself been independently reviewed. Merge and acceptance remain pending. [TEST_REPORT](../docs/handover/TEST_REPORT.md) records local commands and actual results. Existing product test IDs `TC-R03-01` and `TC-R04-01` remain Pending above, as do R01-R14 and R06C. An employer board token and its permission evidence, operational authorization, and F02 network/rate/freshness limits remain open gates.
+**M03-F02 local checkpoint:** The owner authorized implementation and separately approved disabling existing enabled sources during migration. The bounded adapter, CLI and reconciliation have local synthetic/offline and isolated migration evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md). All F02 cases remain Pending independent review and owner acceptance; in particular TC-M03-F02-02's HTTP trigger is not implemented and remains Pending. Board-specific permission, retention and production egress remain open. R01-R14 and R06C remain Pending.
+
+**Deadline review remediation:** Shared normalizer/DNS subprocess supervision, timeout cleanup and advisory-lock failure handling have local regression and disposable-database evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md). This does not change any acceptance status or approve the deferred HTTP trigger.
+
+The owner approved the Greenhouse public Job Board API, `job_catalog` architecture and F01/F02/F03A/F03B/F04 slice plan in [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). F01 and its OpenAPI remediation were merged; F02 is local and awaits independent review and acceptance. [TEST_REPORT](../docs/handover/TEST_REPORT.md) records local commands and actual results. Existing product test IDs `TC-R03-01` and `TC-R04-01` remain Pending above, as do R01-R14 and R06C. An employer board token and its permission evidence, operational-trigger authorization and retention remain open gates.
 
 F01 local evidence: `test_job_catalog_domain.py`, `test_job_catalog.py` and `test_job_catalog_constraints.py` cover TC-M03-F01-01 through -04 and -06; migrated-schema constraints, explicit downgrade/re-upgrade and the M02 sentinel exercise support -05. The full backend run passed 213 cases with 5 skips, and the separate migrated-constraints case passed. The acceptance statuses below stay Pending until independent review and the owner gate.
 
@@ -103,13 +107,13 @@ F01 local evidence: `test_job_catalog_domain.py`, `test_job_catalog.py` and `tes
 | TC-M03-F01-04 | R01, R14 | M03-F01 | Verified-session access and two-user shared-catalog/private-data isolation tests | Pending |
 | TC-M03-F01-05 | R14 | M03-F01 | Isolated explicit migration upgrade twice, constraint checks, downgrade/re-upgrade and M02 sentinel preservation | Pending |
 | TC-M03-F01-06 | R03, R04, R14 | M03-F01 | Bounded deterministic typed read API, generic errors, OpenAPI/client generation and drift check | Pending |
-| TC-M03-F02-01 | R03 | M03-F02 | Exact `content=true` endpoint accepts only registered approved tokens; injected targets rejected before networking | Pending |
-| TC-M03-F02-02 | R03, R14 | M03-F02 | CLI and separately approved local-operator trigger enforce auth, CSRF/Origin, limits and no startup run | Pending |
-| TC-M03-F02-03 | R03, R14 | M03-F02 | Synthetic connection-time SSRF, DNS rebinding, mapped IPv6, redirect, TLS and proxy-bypass tests | Pending |
-| TC-M03-F02-04 | R03, R14 | M03-F02 | Exact approved time/size/count/rate/concurrency boundaries enforced; no partial snapshot reconciliation | Pending |
-| TC-M03-F02-05 | R03, R04 | M03-F02 | 403/429/outage/malformed/partial responses fail safely without auto-retry or stale/removed updates | Pending |
-| TC-M03-F02-06 | R04 | M03-F02 | Complete-snapshot active/stale/removed/reappearance transitions, timestamps and concurrent-run safeguards | Pending |
-| TC-M03-F02-07 | R03, R04, R14 | M03-F02 | Encoded provider markup becomes bounded plain text; no page fetch, script, external entity or unsafe-link execution | Pending |
+| TC-M03-F02-01 | R03 | M03-F02 | Local `test_greenhouse.py` and `test_greenhouse_ingestion.py`: fixed endpoint, bad targets and unpermitted sources | Pending |
+| TC-M03-F02-02 | R03, R14 | M03-F02 | Local CLI failure/redaction, rate and concurrency tests; HTTP operator trigger, CSRF/Origin and remote-caller portions unimplemented | Pending |
+| TC-M03-F02-03 | R03, R14 | M03-F02 | `test_greenhouse.py`: mocked backend, unsafe DNS/rebinding, TLS, redirects and proxy environment | Pending |
+| TC-M03-F02-04 | R03, R14 | M03-F02 | `test_greenhouse.py`, `test_greenhouse_ingestion.py` and `test_job_catalog_domain.py`: time, bytes, count, field, rate and concurrency bounds | Pending |
+| TC-M03-F02-05 | R03, R04 | M03-F02 | Offline denial/status and malformed/incomplete response tests; failed-run reconciliation test | Pending |
+| TC-M03-F02-06 | R04 | M03-F02 | Isolated PostgreSQL freshness, reactivation, timestamps, lock loss/contention and rollback tests | Pending |
+| TC-M03-F02-07 | R03, R04, R14 | M03-F02 | Offline encoded markup, hostile subtrees, plain-text/list structure and unsafe URL tests | Pending |
 | TC-M03-F03A-01 | R14 | M03-F03A | ESLint, typecheck, Next build, existing 44 Vitest tests and M02 UI regression assessment | Pending |
 | TC-M03-F03B-01 | R03, R04, R14 | M03-F03B | Typed list/filter/detail UI covers paging, provenance/freshness, loading/errors and safe URL fallback | Pending |
 | TC-M03-F03B-02 | R01, R14 | M03-F03B | Hostile text remains text; session changes protect private state; no match/resume/verification claims | Pending |

@@ -1,6 +1,6 @@
 # M03 - Public Job Discovery and Normalization Low-Level Design
 
-**Status:** Owner-approved architecture decisions recorded. M03-F01 was subsequently authorized and implemented locally; independent review and merge are pending. F02 through F04 and all acceptance cases remain Pending; this document alone does not authorize a slice.
+**Status:** M03-F01 merged. M03-F02 implementation is local and awaits independent review and owner acceptance; F03/F04 and acceptance cases remain Pending. This document alone does not authorize another slice.
 **Baseline:** `main` merge `9c55b73fa78141dad7d58c30a270bcf9cf8d1dab`, following M02 Local MVP closure.
 **Requirements:** R03 permitted shared discovery; R04 normalization, provenance and freshness; R01 private-data isolation; R14 modularity and extensibility. R06 truthfulness constrains downstream use but matching and resume generation are outside M03.
 **References:** [Source of Truth](../SOURCE_OF_TRUTH.md), [HLD](../HLD.md), [threat model](../security/THREAT_MODEL.md), [ADR register](../architecture_decisions/ADR_REGISTER.md), [traceability](../../planning/TRACEABILITY.md).
@@ -31,7 +31,7 @@ flowchart LR
   Profile[Private candidate profile] -. no ingestion dependency .- Service
 ```
 
-`apps/backend/src/job_catalog/` is implemented locally for F01. Domain types and normalization are framework-independent; service orchestrates a source run; repository owns SQL; routes are thin; source adapters map provider responses to bounded domain inputs. `core` retains the shared declarative `Base` and existing ownership mechanisms. `main.py` wires the router; no direct access to private profile repositories is allowed. FastAPI is the OpenAPI source; generated TypeScript files are generated, never hand-edited.
+`apps/backend/src/job_catalog/` contains the F01 catalog and local F02 adapter. Domain types and normalization are framework-independent; service orchestrates a source run; repository owns SQL; routes are thin; source adapters map provider responses to bounded domain inputs. `core` retains the shared declarative `Base` and existing ownership mechanisms. `main.py` wires the router; no direct access to private profile repositories is allowed. FastAPI is the OpenAPI source; generated TypeScript files are generated, never hand-edited.
 
 The catalog's public records are distinct from private user data even though stored in PostgreSQL. Read API access follows the existing verified-session boundary in this MVP. No catalog table contains candidate identifiers, profiles, facts, resumes, session material or personalized searches. The authenticated trigger is an operational action, not an ordinary user's right merely because their email is verified.
 
@@ -82,7 +82,17 @@ sequenceDiagram
 
 `first_seen_at` is set once at first successful observation, `last_seen_at` is refreshed only for observed posts on a complete successful run, and `source_updated_at` is the provider's parsed timestamp or null, never a substitute for fetch time. A successful complete snapshot activates observed posts, including reappearing `stale`/`removed` posts. A previously observed post absent from a complete snapshot becomes `stale`; after a separately approved number of complete missing observations it becomes `removed`. `removed` is a local observation, not proof the employer filled a role. Failures, timeouts, 403/429, malformed records, incomplete responses, size-limit failures, or uncertain concurrent runs **must not** mark unseen jobs stale/removed. Stale/removed records retain provenance; retention and physical deletion policy require approval.
 
-F02 must choose and document enforceable limits for per-request connect/read/total elapsed time, compressed and decompressed bytes, job count, per-field lengths, per-source request rate, global concurrency and complete-missing count before implementation. These values and retention policy are **open owner decisions**, not existing provider guarantees. An oversized board fails safely rather than ingesting a partial snapshot as complete; do not assume undocumented pagination exists. Bound memory, decompression expansion and parser work. Use short transactions; errors roll back the entire snapshot update. Prevent overlapping runs for one source across processes, and release locks on failure/crash; do not hold a database transaction open over network I/O.
+F02's owner-approved limits are recorded below; they are not provider guarantees. Retention remains an open decision. An oversized board fails safely rather than ingesting a partial snapshot as complete; do not assume undocumented pagination exists. Bound memory, decompression expansion and parser work. Use short transactions; errors before commit roll back the entire snapshot update. Prevent overlapping runs for one source across processes, and release locks on failure/crash; do not hold a database transaction open over network I/O.
+
+### F02 owner-locked implementation bounds
+
+- One attempt; fixed HTTPS host and port; DNS plus connection/TLS budget 3 seconds, per-read timeout 5 seconds and run deadline 20 seconds. No proxy environment or redirects. Every new connection validates all DNS answers and connects to a validated public IP with the original TLS hostname.
+- At most 2 MiB raw response and 5 MiB decompressed response; gzip decoding is incremental and bounded. At most 1,000 jobs, with the F01 domain field, UTF-8 byte and control-character limits. BeautifulSoup's `html.parser` converts the single entity-decoded layer to plain text, discarding script/style/noscript; unsafe URLs are null and counted.
+- At most one active live run across sources and one request per source per 60 seconds. Session advisory locks coordinate live runs with fixture writers; the rate reservation is durable. A complete snapshot alone reconciles missing observations: one miss is stale, three or more removed; reappearance resets misses and reactivates.
+- Revision `c13d7b092efa` disables pre-existing enabled sources without inventing organizations, as separately approved by the owner. Operators must supply the approved organization and explicitly re-enable each source. Downgrade drops the F02 fields and does not restore prior enabled states.
+- The only F02 invocation is `python -m job_catalog.cli <source_id>` using project database settings; failures produce a redacted JSON manual-fallback outcome. From the repository root in PowerShell, set `$env:PYTHONPATH = 'apps\backend\src'` and run `uv run --locked python -m job_catalog.cli $sourceId`, where `$sourceId` is the registered UUID. Supply the project-specific settings through the environment or the root `.env`; do not commit secrets. No HTTP trigger is implemented or authorized. Individual board permission, retention and production deployment remain open.
+
+The database deadline reuses the existing Psycopg connection wait hook; the HTTP transport uses the pinned libraries' custom connection pool and `HTTPTransport._pool` integration. Both integration points require regression checks on dependency upgrades. OS scheduling and a lost database connection during commit can leave an unknown commit outcome; operators must inspect state before retrying rather than assuming a failed response proves rollback. Snapshot totals do not prove provider-side consistency.
 
 Require a valid top-level response, unique post IDs and agreement between the returned list and `meta.total` before treating a snapshot as complete; missing or inconsistent metadata is a failure, not an empty board. This check is necessary but does not prove a provider snapshot is consistent during concurrent provider-side changes. Reconciliation thresholds and any stronger confirmation are subject to the source-specific policy; never infer filled status.
 
@@ -115,8 +125,8 @@ F03A introduces only the minimum primitives used by M03, alongside existing M02 
 
 | Slice | Scope and dependency | Status |
 |---|---|---|
-| M03-F01 | Public catalog foundation, registry, schema and explicit migration, offline fixture ingestion, read/list/detail API, generated contracts and negative/migration tests. No live egress or operational trigger. | Locally implemented; review and merge pending |
-| M03-F02 | Depends on F01 and source/operational decisions: Greenhouse JSON adapter, `httpx2` bounded connection-time SSRF controls, explicit CLI and separately approved authenticated local trigger, freshness and denial handling, offline fixtures and network-negative tests. | Pending |
+| M03-F01 | Public catalog foundation, registry, schema and explicit migration, offline fixture ingestion, read/list/detail API, generated contracts and negative/migration tests. | Merged |
+| M03-F02 | Greenhouse JSON adapter, bounded connection-time SSRF controls, explicit CLI, freshness and denial handling, offline fixtures and network-negative tests. HTTP trigger remains separately gated. | Locally implemented; independent review and owner acceptance pending |
 | M03-F03A | Tailwind v4 and narrowly selected shadcn/Radix UI foundation; preserve M02 UX and existing ESLint, typecheck, `next build` and 44 Vitest tests. May proceed independently of F02 after approval. | Pending |
 | M03-F03B | Depends on F01 and F03A: typed jobs list/filter/detail UI, provenance, freshness and safe rendering. Adapter evidence depends on F02. | Pending |
 | M03-F04 | Depends on F01-F03B: source compliance, security/SSRF, integration, migration, accessibility, regressions, handover, independent review and owner gate. | Pending |
@@ -151,7 +161,7 @@ All cases below are **Pending**, use synthetic fixtures for automated tests, and
 
 1. Select and document at least one approved employer `board_token` and permission/terms evidence before live requests; no token has been selected in this task.
 2. Owner/security approval of operator identity, local-only enforcement and credential handling before the authenticated trigger is implemented or exposed.
-3. Approve numeric network/size/rate/freshness limits, per-source retention and reconciliation behavior; test exact chosen limits. Confirm `httpx2` connection-time enforcement without weakening TLS or network isolation.
+3. Numeric F02 network/size/rate/freshness limits and three-miss reconciliation are owner-approved and implemented; independent review, per-source retention and production egress controls remain open.
 4. Approve API pagination/filter/field schema and UI foundation/component choices per slice; review dependency licenses, lockfiles, accessibility and existing M02 visual regressions.
 
-No product requirement, source compliance, browser smoke, production readiness, test pass, merge or owner implementation approval is implied by this planning document.
+This document does not imply product acceptance, source compliance, browser smoke, production readiness, merge or owner acceptance of F02.

@@ -9,7 +9,7 @@ from core.database import create_database_engine, session_factory
 from core.models import Base
 from db_safety import require_test_database_name
 from job_catalog.models import CanonicalJob, JobSource, JobSourceObservation
-from sqlalchemy import insert, text
+from sqlalchemy import insert, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -28,7 +28,7 @@ def catalog_constraint_sessions() -> Iterator[sessionmaker[Session]]:
             if migrated:
                 assert (
                     connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                    == "4d7b8e3f012a"
+                    == "c13d7b092efa"
                 )
         if not migrated:
             Base.metadata.create_all(engine)
@@ -50,6 +50,7 @@ def test_catalog_migrated_constraints(catalog_constraint_sessions: sessionmaker[
         "permission_status": "approved",
         "enabled": True,
         "policy_reference": "synthetic",
+        "organization": "Synthetic",
     }
     job = {"id": job_id, "title": "Synthetic", "organization": "Synthetic"}
     observation = {
@@ -82,6 +83,12 @@ def test_catalog_migrated_constraints(catalog_constraint_sessions: sessionmaker[
             insert(JobSource).values(
                 **{**source, "id": uuid.uuid4(), "board_token": "bad4", "requests_per_minute": 0}
             ),
+            insert(JobSource).values(
+                **{**source, "id": uuid.uuid4(), "board_token": "bad5", "organization": None}
+            ),
+            insert(JobSource).values(
+                **{**source, "id": uuid.uuid4(), "board_token": "bad6", "organization": " "}
+            ),
             insert(CanonicalJob).values(**{**job, "id": uuid.uuid4(), "title": " "}),
             insert(CanonicalJob).values(**{**job, "id": uuid.uuid4(), "description": "x" * 16001}),
             insert(JobSourceObservation).values(**{**observation, "id": uuid.uuid4()}),
@@ -111,3 +118,9 @@ def test_catalog_migrated_constraints(catalog_constraint_sessions: sessionmaker[
         for statement in cases:
             with pytest.raises(IntegrityError), session.begin_nested():
                 session.execute(statement)
+        with pytest.raises(IntegrityError), session.begin_nested():
+            session.execute(
+                update(JobSourceObservation)
+                .where(JobSourceObservation.id == observation["id"])
+                .values(consecutive_misses=-1)
+            )

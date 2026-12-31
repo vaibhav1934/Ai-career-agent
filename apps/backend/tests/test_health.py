@@ -545,6 +545,7 @@ def test_slow_readiness_resolver_uses_shared_pool_and_recovers(
         stdout: int,
         stderr: int,
         text: bool,
+        encoding: str,
         env: dict[str, str],
         close_fds: bool,
     ) -> subprocess.Popen[str]:
@@ -567,13 +568,14 @@ def test_slow_readiness_resolver_uses_shared_pool_and_recovers(
             stdout=stdout,
             stderr=stderr,
             text=True,
+            encoding=encoding,
             env={**env, "F03_MARKER": str(marker), "F03_DB_HOST": main.settings.database.host},
             close_fds=close_fds,
         )
 
     with monkeypatch.context() as patch:
         _use_test_dns_hostname(patch)
-        patch.setattr("core.resolver.subprocess.Popen", slow_popen)
+        patch.setattr("core.subprocess_deadline.subprocess.Popen", slow_popen)
         started = time.monotonic()
         (response,) = _get("/health/ready")
         elapsed = time.monotonic() - started
@@ -594,6 +596,7 @@ def test_failed_readiness_resolution_is_generic_and_recovers(
     async def exercise() -> None:
         async with _app_client() as client:
             with monkeypatch.context() as patch:
+                patch.setattr("core.resolver._resolve_in_child", lambda *args: [None])
                 patch.setattr("core.database.resolve_for_readiness", missing_host)
                 assert (await client.get("/health/live")).status_code == 200
                 response = await client.get("/health/ready")
@@ -628,6 +631,7 @@ def test_stalled_readiness_resolver_releases_pool_and_recovers(
         stdout: int,
         stderr: int,
         text: bool,
+        encoding: str,
         env: dict[str, str],
         close_fds: bool,
     ) -> subprocess.Popen[str]:
@@ -649,6 +653,7 @@ def test_stalled_readiness_resolver_releases_pool_and_recovers(
             stdout=stdout,
             stderr=stderr,
             text=True,
+            encoding=encoding,
             env={**env, "F03_MARKER": str(marker)},
             close_fds=close_fds,
         )
@@ -666,7 +671,7 @@ def test_stalled_readiness_resolver_releases_pool_and_recovers(
                     marker.unlink(missing_ok=True)
                     with monkeypatch.context() as patch:
                         _use_test_dns_hostname(patch)
-                        patch.setattr("core.resolver.subprocess.Popen", stalled_popen)
+                        patch.setattr("core.subprocess_deadline.subprocess.Popen", stalled_popen)
                         started = time.monotonic()
                         requests = [
                             asyncio.create_task(client.get("/health/ready")) for _ in range(80)
@@ -689,7 +694,7 @@ def test_stalled_readiness_resolver_releases_pool_and_recovers(
                         assert check.pending.done()
                         assert marker.read_text() == _TEST_DNS_HOST
                         assert len(processes) == cycle + 1
-                        assert processes[-1].poll() is not None
+                        processes[-1].wait(timeout=2)
                         assert cast(QueuePool, main.engine.pool).checkedout() == 0
                         print(
                             f"stalled_dns cycle={cycle + 1} responses=80 "

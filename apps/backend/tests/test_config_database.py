@@ -202,6 +202,47 @@ def test_readiness_resolver_matches_psycopg_attempt_planning(
 
     for name in ("PGHOSTADDR", "PGTARGETSESSIONATTRS", "PGLOADBALANCEHOSTS"):
         monkeypatch.delenv(name, raising=False)
+    if "nonexistent.invalid" in host:
+        original_lookup = socket.getaddrinfo
+        original_popen = subprocess.Popen
+
+        def offline_lookup(name: str, *args: object, **kwargs: object) -> object:
+            if name == "nonexistent.invalid":
+                raise socket.gaierror(socket.EAI_NONAME, "synthetic missing host")
+            return original_lookup(name, *args, **kwargs)  # type: ignore[arg-type]
+
+        def offline_popen(
+            args: list[str],
+            *,
+            stdin: int,
+            stdout: int,
+            stderr: int,
+            text: bool,
+            encoding: str,
+            env: dict[str, str],
+            close_fds: bool,
+        ) -> subprocess.Popen[str]:
+            script = (
+                "import runpy,socket,sys; original=socket.getaddrinfo; "
+                'exec("def lookup(host,*a,**k):\\n'
+                " if host == 'nonexistent.invalid': raise socket.gaierror(socket.EAI_NONAME)\\n"
+                ' return original(host,*a,**k)"); '
+                "socket.getaddrinfo=lookup; runpy.run_path(sys.argv[1],run_name='__main__')"
+            )
+            assert text
+            return original_popen(
+                [sys.executable, "-I", "-c", script, args[-1]],
+                stdin=stdin,
+                stdout=stdout,
+                stderr=stderr,
+                text=True,
+                encoding=encoding,
+                env=env,
+                close_fds=close_fds,
+            )
+
+        monkeypatch.setattr(socket, "getaddrinfo", offline_lookup)
+        monkeypatch.setattr("core.subprocess_deadline.subprocess.Popen", offline_popen)
     if hostaddr:
         monkeypatch.setenv("PGHOSTADDR", hostaddr)
     expected = [
@@ -238,7 +279,7 @@ def test_readiness_resolver_starts_no_child_without_hostname_lookup(
     monkeypatch.delenv("PGHOSTADDR", raising=False)
     if hostaddr:
         monkeypatch.setenv("PGHOSTADDR", hostaddr)
-    monkeypatch.setattr("core.resolver.subprocess.Popen", unexpected_child)
+    monkeypatch.setattr("core.subprocess_deadline.subprocess.Popen", unexpected_child)
     hosts, addresses = resolve_for_readiness(host, 5432, time.monotonic() + 3)
     assert (hosts, addresses) == (host, hostaddr or ("" if host.startswith("/") else host))
 
@@ -343,10 +384,10 @@ def test_readiness_resolver_kills_timed_out_child(
         processes.append(process)
         return process
 
-    monkeypatch.setattr("core.resolver.subprocess.Popen", stalled_popen)
+    monkeypatch.setattr("core.subprocess_deadline.subprocess.Popen", stalled_popen)
     started = time.monotonic()
     with pytest.raises(OperationalError, match="deadline exceeded"):
         resolve_for_readiness("localhost", 5432, started + 0.5)
     assert time.monotonic() - started < 2
     assert len(processes) == 1
-    assert processes[0].poll() is not None
+    processes[0].wait(timeout=2)

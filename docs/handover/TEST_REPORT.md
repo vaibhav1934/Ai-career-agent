@@ -1,5 +1,51 @@
 # Test Report
 
+## M03-F02 deadline review remediation
+
+The owner authorized shared subprocess supervision for normalization and DNS resolution. Startup and communication run in a daemon worker; a deadline cancellation schedules child termination and pipe cleanup without blocking the caller, with a 0.25-second child wait. The service preserves an existing ingestion error if advisory-lock cleanup fails, invalidating the connection. The rate reservation remains durable; a failed fetch does not reconcile jobs. Daemon workers or pipe closers can remain until a stalled operating-system call returns, and termination failures are logged; this is not a guarantee of an absolute end-to-end deadline or immediate resource reclamation.
+
+| Command | Actual result |
+|---|---|
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 49 files. |
+| `uv run --locked mypy apps/backend/src` | Passed; 27 files. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; 49 files. |
+| `uv lock --check` | Passed; 56 packages resolved. |
+| `uv audit --locked --preview-features audit-command` | Passed; 55 packages, no known vulnerabilities or adverse statuses. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; contracts current. |
+| `uv run --locked pytest apps/backend/tests/test_greenhouse.py -q` | Passed; 35 tests offline, with a synthetic test database name and `PYTHONPATH` set. |
+| `uv run --locked pytest apps/backend/tests` | Passed against disposable PostgreSQL: 262 passed, 5 skipped in 82.02 seconds. |
+| `uv run --locked python apps/backend/tests/db_safety.py` | Exit 0 against the isolated database. |
+| `uv run --locked alembic -c alembic.ini upgrade head`, `downgrade 4d7b8e3f012a`, `upgrade head` | All exited 0 from `apps/backend`. |
+
+PostgreSQL used pinned image `postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`, loopback port 55747, and disposable container `cdd9ad66666f7c1e2c5d1601e40e447351ab94890c9e2fb23b3485590e5607fc`. Before tests, `.Mounts` was `[]` and the data directory was tmpfs. The exact container was removed and its absence verified; no named PostgreSQL volume was accessed.
+
+The first full suite produced 7 failures because existing tests patched the old subprocess location; these were corrected and the suite rerun. That first run included existing `.invalid` hostname-resolution tests which may have queried the configured DNS resolver; subsequent runs simulate those failures without a live DNS lookup. An initial targeted run failed from missing `PYTHONPATH`; static-check iterations also caught formatting, lint and test-type issues, all corrected before the final passes above. Independent review, owner acceptance, the HTTP trigger and production gates remain pending. The committed-range secret scan and PR are post-commit actions; see the task handover for their actual results.
+
+## M03-F02 local implementation — independent review pending
+
+Baseline: clean `main` at `9f2e6d78aaf2b22234554e6d2fb7325e983e1531`; preserved branch was `d770046e4a98e08d6b216acc4d94d2afcf218ac9`. The owner approved disabling pre-existing enabled sources during migration, without inventing organizations. No existing or backup PostgreSQL volume was accessed, no live Greenhouse request was made by automated tests, and no F03/F04 or HTTP trigger was added. Changes and eventual local commit are inspectable using `git diff --stat main...HEAD` and `git log main..HEAD`.
+
+| Exact command | Actual result |
+|---|---|
+| `uv lock --check` | Passed; 56 packages resolved. |
+| `uv audit --locked --preview-features audit-command` | Passed; no known vulnerabilities or adverse statuses in 55 audited packages. |
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 48 files. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; 48 source files. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; OpenAPI and TypeScript contracts current, without regeneration. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm --filter career-agent-web test` | Passed; 44 tests in 4 files. |
+| `uv run --locked python apps/backend/tests/db_safety.py` | Exit 0 against `m03f02_pytest`. |
+| `uv run --locked pytest apps/backend/tests -q` | 254 passed, 5 skipped in 86.03 s; the existing opt-in Keycloak and migration cases were not enabled. |
+| `M03_F01_TEST_MIGRATED_SCHEMA=1 uv run --locked pytest apps/backend/tests/test_job_catalog_constraints.py -q` | 1 passed against the migrated schema. |
+| `$env:PYTHONPATH='apps\backend\src'; uv run --locked python -m job_catalog.cli --help` | Exit 0 from the repository root. Without `PYTHONPATH`, the initial root invocation failed with `ModuleNotFoundError`; the project is not installed as a package. |
+
+Gate B used PostgreSQL 17.12 from digest `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325` in disposable container `ec3fec7aa8a416f3803c76eaa82d51435cfbd8af580fb35a6ea2fdc593cbbd16`. Before database operations `.Mounts=[]` and `/var/lib/postgresql/data` appeared in `.HostConfig.Tmpfs`; PostgreSQL was published only on loopback. `uv run --project ../.. --locked alembic -c alembic.ini upgrade 4d7b8e3f012a` (from `apps/backend`) preceded synthetic M02/M03-F01 sentinel inserts. `upgrade head` twice, `downgrade 4d7b8e3f012a`, `upgrade head` and `downgrade base` all passed; sentinel SQL confirmed the approved source disablement, M02 profile and F01 source/observation preservation, and F02 defaults. Zero non-Alembic public tables remained. The exact container was removed and its absence verified.
+
+An earlier migration exercise also passed through re-upgrade, but its first re-upgrade sentinel query failed because of PowerShell dollar-quote escaping; a corrected query passed. The first container's removal succeeded, although its initial absence check exited 1 because PowerShell treated Docker's expected not-found stderr as an error; a filtered container listing verified absence. Both issues were corrected in the final exercise above.
+
+The offline transport tests use synthetic responses and a mocked `httpcore2.NetworkBackend`; they exercise DNS/validated IP, TLS hostname/configuration, redirects and denial, no proxy, size and gzip limits, bounded normalization and stale/removed/reactivation. PostgreSQL tests exercise rate reservation, concurrent locks, connection loss, rollback, source revocation and no transaction during fetch. Independent review, owner acceptance, individual board permission, production egress and retention remain open; the HTTP portion of TC-M03-F02-02 remains Pending. Dependency integration relies on a private HTTP transport pool field and the existing Psycopg wait hook. A connection loss during commit can leave an unknown outcome, requiring inspection before retry. The requested pinned offline committed-range secret scan is a post-commit check and its result is reported separately.
+
 ## Enterprise security CI upgrade — local validation
 
 The owner authorized `chore/enterprise-security-ci` from `main` at `c75d168922b3113ad6f78be50733ee1fc9e678d5`. The workflow keeps the existing audits, secret scanning and quality checks, updates both pnpm setup actions to v6.1.1, and adds a Dockerfile-only Trivy gate. The scanner uses its image's embedded checks with `--skip-check-update`, no network, a read-only filesystem, unprivileged UID, dropped capabilities, and only the three Dockerfiles mounted read-only. Trivy logs an expected cache-missing error before falling back to the embedded checks; these checks are updated only when the pinned image changes. Compose and built images are not scanned.

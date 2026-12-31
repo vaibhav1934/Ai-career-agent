@@ -1,6 +1,12 @@
 # Database Schema
 
-## M03-F01 catalog — local implementation, review pending
+## M03-F02 ingestion state — local implementation, review pending
+
+Explicit revision `c13d7b092efa` follows `4d7b8e3f012a`. It adds nullable `job_source.organization` and `last_request_at`, requires nonblank organization for enabled sources, and adds nonnegative `job_source_observation.consecutive_misses` with default zero. Existing enabled sources are disabled during upgrade under the owner's explicit direction; rows and other fields are preserved and no organization is invented. Supply an approved organization and re-enable deliberately. Downgrade removes only F02 fields/checks and does not restore enabled states or removed F02 values.
+
+Ingestion uses session advisory locks and short transactions, with a durable 60-second reservation. Reconciliation is atomic only for a complete validated snapshot. The isolated migration round trip retained synthetic M02 and M03-F01 rows; see [TEST_REPORT](TEST_REPORT.md). A lost connection during commit can leave the outcome unknown and must be investigated before retrying.
+
+## M03-F01 catalog — historical implementation checkpoint
 
 Revision `4d7b8e3f012a` follows `f03a24c1b895` and adds shared `job_source`, `canonical_job`, and `job_source_observation` tables. Sources have an approved/enabled permission boundary, a fixed provider/host and unique provider/board token. Observations have restricted FKs, unique `(source_id, external_id)` and canonical-job IDs, bounded freshness/status checks and source/status and freshness indexes. No candidate identifier or private profile is stored in these tables.
 
