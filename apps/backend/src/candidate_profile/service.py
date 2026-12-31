@@ -20,11 +20,15 @@ from core.ownership import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from candidate_profile.domain import CandidateConfirmedFact, confirmation_changes, require_fields
+from candidate_profile.match_invalidation import MatchRunInvalidationPort
 
 
 class ProfileService:
-    def __init__(self, sessions: sessionmaker[Session]) -> None:
+    def __init__(
+        self, sessions: sessionmaker[Session], invalidator: MatchRunInvalidationPort
+    ) -> None:
         self.sessions = sessions
+        self.invalidator = invalidator
 
     def get_profile(self, *, owner_user_id: UUID) -> CandidateProfile:
         with self.sessions() as session:
@@ -47,6 +51,7 @@ class ProfileService:
             )
             profile = get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
             if not created:
+                self.invalidator.invalidate(session, owner_user_id=owner_user_id)
                 profile = update_owned(
                     session,
                     CandidateProfile,
@@ -59,6 +64,7 @@ class ProfileService:
     def delete_profile(self, *, owner_user_id: UUID) -> None:
         with self.sessions.begin() as session:
             profile = get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             delete_all_owned_links(session, owner_user_id=owner_user_id)
             delete_all_owned(session, CandidateFact, owner_user_id=owner_user_id)
             delete_all_owned(session, EvidenceRecord, owner_user_id=owner_user_id)
@@ -119,6 +125,7 @@ class ProfileService:
         )
         with self.sessions.begin() as session:
             profile = get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             return create_owned(
                 session,
                 CandidateFact(profile_id=profile.id, owner_user_id=owner_user_id, **values),
@@ -140,6 +147,7 @@ class ProfileService:
             fact = get_owned(
                 session, CandidateFact, owner_user_id=owner_user_id, resource_id=fact_id
             )
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             changes = dict(values)
             content_changed = any(
                 name in changes and changes[name] != getattr(fact, name)
@@ -167,6 +175,7 @@ class ProfileService:
         with self.sessions.begin() as session:
             get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
             get_owned(session, CandidateFact, owner_user_id=owner_user_id, resource_id=fact_id)
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             delete_owned_fact_evidence(session, owner_user_id=owner_user_id, fact_id=fact_id)
             delete_owned(session, CandidateFact, owner_user_id=owner_user_id, resource_id=fact_id)
 
@@ -194,6 +203,7 @@ class ProfileService:
         )
         with self.sessions.begin() as session:
             profile = get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             return create_owned(
                 session,
                 EvidenceRecord(profile_id=profile.id, owner_user_id=owner_user_id, **values),
@@ -213,6 +223,7 @@ class ProfileService:
         with self.sessions.begin() as session:
             get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
             changes = dict(values)
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             if changes:
                 changes["updated_at"] = datetime.now(UTC)
             return update_owned(
@@ -227,6 +238,7 @@ class ProfileService:
         with self.sessions.begin() as session:
             get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
             get_owned(session, EvidenceRecord, owner_user_id=owner_user_id, resource_id=evidence_id)
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             delete_owned_fact_evidence(
                 session, owner_user_id=owner_user_id, evidence_id=evidence_id
             )
@@ -250,6 +262,7 @@ class ProfileService:
             get_owned_profile(session, owner_user_id=owner_user_id, for_update=True)
             get_owned(session, CandidateFact, owner_user_id=owner_user_id, resource_id=fact_id)
             get_owned(session, EvidenceRecord, owner_user_id=owner_user_id, resource_id=evidence_id)
+            self.invalidator.invalidate(session, owner_user_id=owner_user_id)
             if linked:
                 insert_owned_fact_evidence(
                     session, owner_user_id=owner_user_id, fact_id=fact_id, evidence_id=evidence_id

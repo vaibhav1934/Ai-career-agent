@@ -1,7 +1,11 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
-## M04 LLD and slice plan — documentation branch
+## M04-F02 — implementation branch
+
+F01 is merged. The local F02 branch implements snapshots, explicit migration, profile invalidation, typed read integration and private API contracts; see [TEST_REPORT](../docs/handover/TEST_REPORT.md) for verified commands and results. Independent review, F03, F04 and owner acceptance remain pending; all `TC-M04-*` rows remain Pending.
+
+## M04 LLD and slice plan — historical documentation branch
 
 The owner authorized a docs-only M04 design change from `main` at `ed9344db684d54e3531ae8bb41f9041e3579ae21`. The [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) records the three owner-locked decisions, module/API boundaries, model, threat controls, and F01–F04 plan. `TC-M04-*` rows are all Pending. No application code, schema, generated contract, dependency, test result, or M04 implementation evidence is claimed by this planning branch. The documentation branch and PR are subject to review; M04 implementation requires separate authorization.
 

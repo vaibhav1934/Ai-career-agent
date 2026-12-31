@@ -1,5 +1,11 @@
 # Database Schema
 
+## M04-F02 private match snapshots — implementation under review
+
+Explicit revision `3a1cbe40f264` follows `c13d7b092efa`; application startup does not run it. `job_match_run` references the owner's profile through `(profile_id, owner_user_id)` and records rubric v1, filters, a profile fingerprint, count, creation time and a database-checked 24-hour expiry. `job_match_item` references `(run_id, owner_user_id)` and the canonical job with restricted foreign keys; run/job and run/rank are unique. Rank, status, eligibility, count, fingerprint and JSONB object/size bounds are checked in PostgreSQL. The application additionally validates structured summaries against an allowlist of requirement codes, categories, counts and UUIDs before storage; no raw profile or job text is stored in summaries.
+
+Profile mutations invalidate that owner's snapshots within the same transaction. Reads enforce expiry, and an operator can call `job_matches.service.cleanup_expired(session, batch_size=...)` in a committed transaction for batches of 1–500; cleanup is not automatic. Match transactions set a three-second per-statement database timeout while preserving a stricter existing timeout. Downgrade drops only the two snapshot tables. M04 acceptance and independent review remain pending; consult [TEST_REPORT](TEST_REPORT.md) for verified evidence.
+
 ## M03-F02 ingestion state — merged
 
 Explicit revision `c13d7b092efa` follows `4d7b8e3f012a`. It adds nullable `job_source.organization` and `last_request_at`, requires nonblank organization for enabled sources, and adds nonnegative `job_source_observation.consecutive_misses` with default zero. Existing enabled sources are disabled during upgrade under the owner's explicit direction; rows and other fields are preserved and no organization is invented. Supply an approved organization and re-enable deliberately. Downgrade removes only F02 fields/checks and does not restore enabled states or removed F02 values.

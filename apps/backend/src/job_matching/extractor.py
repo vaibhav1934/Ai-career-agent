@@ -208,7 +208,10 @@ def extract_requirements(text: str) -> ExtractionResult:
                 _contains_phrase(normalized_bullet, marker) for marker in _AMBIGUITY_MARKERS
             )
             for code in codes:
-                found[(code, priority)] = ExtractedRequirement(code, priority, uncertain)
+                previous = found.get((code, priority))
+                found[(code, priority)] = ExtractedRequirement(
+                    code, priority, uncertain or (previous is not None and previous.uncertain)
+                )
         if len(found) > MAX_REQUIREMENTS:
             return _uncertain("requirement_limit")
 

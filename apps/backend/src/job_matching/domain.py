@@ -108,15 +108,15 @@ class EligibilitySignals:
 @dataclass(frozen=True, slots=True)
 class JobInput:
     canonical_job_id: UUID
-    description: str
+    description: str | None
     status: JobStatus = "active"
     eligibility: EligibilitySignals = EligibilitySignals()
 
     def __post_init__(self) -> None:
         if self.status not in ("active", "stale", "removed"):
             raise ValueError("invalid job status")
-        if not isinstance(self.description, str):
-            raise TypeError("job description must be plain text")
+        if self.description is not None and not isinstance(self.description, str):
+            raise TypeError("job description must be plain text or None")
         if not isinstance(self.eligibility, EligibilitySignals):
             raise TypeError("eligibility must be structured EligibilitySignals")
 

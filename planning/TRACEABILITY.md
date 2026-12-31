@@ -121,7 +121,9 @@ Acceptance details and pre-implementation decisions are in the LLD. Automated ca
 
 ## M04 eligibility, matching, and gap analysis
 
-M04-F01's pure domain engine is implemented locally; storage/API integration, web UX, and release closure remain planned. The owner-approved M04 LLD locks private `job_match_run` / `job_match_item` snapshots, a 500-job run bound, 24-hour expiry, deterministic rubric v1 and the profile-vs-job-only R06C boundary. Resume-vs-job omission analysis remains Pending until M05. No M04 schema, API, or UI is implemented. All criteria below remain Pending; this section is not release approval.
+M04-F01's pure domain engine is merged. M04-F02's storage and API integration is implemented on the local feature branch; web UX and release closure remain planned. The owner-approved M04 LLD locks private `job_match_run` / `job_match_item` snapshots, a 500-job run bound, 24-hour expiry, deterministic rubric v1 and the profile-vs-job-only R06C boundary. Resume-vs-job omission analysis remains Pending until M05. See [TEST_REPORT](../docs/handover/TEST_REPORT.md) for implementation evidence. All criteria below remain Pending; this section is not release approval.
+
+A security-review agent found no confirmed exploitable vulnerability, but its delegated review does not satisfy the owner's requested direct review. Status/body/header comparisons for private 404s were added; see [TEST_REPORT](../docs/handover/TEST_REPORT.md) for executed checks and unresolved concurrent-read and historical gate evidence.
 
 | Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
 |---|---|---|---|---|

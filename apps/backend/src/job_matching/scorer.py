@@ -23,6 +23,36 @@ from job_matching.extractor import (
 )
 
 _SUPPORTED_FACT_TYPES = frozenset({"skill", "experience", "certification", "project"})
+_NEGATION_MARKERS = (
+    "no",
+    "not",
+    "never",
+    "without",
+    "lack",
+    "lacks",
+    "lacking",
+    "none",
+    "neither",
+    "zero",
+    "0",
+    "cannot",
+    "unable",
+    "absent",
+    "can't",
+    "can’t",
+    "don't",
+    "doesn't",
+    "haven't",
+    "hasn't",
+    "isn't",
+    "aren't",
+    "don’t",
+    "doesn’t",
+    "haven’t",
+    "hasn’t",
+    "isn’t",
+    "aren’t",
+)
 
 
 def _fact_matches(fact: CandidateFactInput, term_code: str) -> bool:
@@ -47,9 +77,25 @@ def _finding(
             requirement.term_code, requirement.priority, "uncertain_requirement"
         )
     matches = tuple(fact for fact in facts if _fact_matches(fact, requirement.term_code))
-    evidenced = tuple(
+    allowed_labels = frozenset(
+        _normalize(alias)
+        for skill in SKILL_VOCABULARY
+        if skill.code == requirement.term_code
+        for alias in skill.aliases
+    )
+    positive = tuple(
         fact
         for fact in matches
+        if _normalize(fact.label) in allowed_labels
+        and not any(
+            _contains_phrase(_normalize(value), marker)
+            for value in (fact.label, fact.detail or "")
+            for marker in _NEGATION_MARKERS
+        )
+    )
+    evidenced = tuple(
+        fact
+        for fact in positive
         if fact.confirmation_state == "candidate_confirmed" and fact.evidence_ids
     )
     if evidenced:
@@ -60,7 +106,7 @@ def _finding(
             tuple(sorted((fact.fact_id for fact in evidenced), key=str)),
             tuple(sorted({item for fact in evidenced for item in fact.evidence_ids}, key=str)),
         )
-    asserted = tuple(fact for fact in matches if fact.confirmation_state == "candidate_confirmed")
+    asserted = tuple(fact for fact in positive if fact.confirmation_state == "candidate_confirmed")
     if asserted:
         return RequirementFinding(
             requirement.term_code,
@@ -80,7 +126,7 @@ def _finding(
 def _coverage(findings: tuple[RequirementFinding, ...], priority: RequirementPriority) -> Coverage:
     selected = tuple(finding for finding in findings if finding.priority == priority)
     return Coverage(
-        total=len(selected),
+        total=sum(finding.gap_category != "uncertain_requirement" for finding in selected),
         supported_with_evidence=sum(
             finding.gap_category == "supported_with_evidence" for finding in selected
         ),
@@ -97,10 +143,14 @@ def _coverage(findings: tuple[RequirementFinding, ...], priority: RequirementPri
 
 
 def score_job(profile: ProfileInput, job: JobInput) -> JobEvaluation:
-    extraction = extract_requirements(job.description)
-    findings = tuple(
-        _finding(requirement, profile.facts) for requirement in extraction.requirements
-    )
+    findings: tuple[RequirementFinding, ...]
+    if job.description is None:
+        findings = (RequirementFinding("unrecognized", "unknown", "uncertain_requirement"),)
+    else:
+        extraction = extract_requirements(job.description)
+        findings = tuple(
+            _finding(requirement, profile.facts) for requirement in extraction.requirements
+        )
     return JobEvaluation(
         algorithm_version=ALGORITHM_VERSION,
         canonical_job_id=job.canonical_job_id,
