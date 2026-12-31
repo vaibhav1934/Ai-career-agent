@@ -1,5 +1,7 @@
 # Codebase Map
 
+M05 planning is documented in [M05_RESUME_GENERATION.md](../lld/M05_RESUME_GENERATION.md); this docs-only branch adds no runtime modules, dependencies, migrations or generated contracts. See [TRACEABILITY](../../planning/TRACEABILITY.md#m05-truthful-resume-generation-planning) for Pending criteria. Compare the committed change with `git diff --stat main...HEAD`; implementation and review remain pending.
+
 F01 established repository/toolchain metadata. F02 added container configuration and minimal backend/web startup scaffolds. F03 adds database settings, one shared engine, readiness and an explicit migration baseline. F04 adds FastAPI-generated OpenAPI and a generated typed TypeScript client used by the Next.js app. F05 adds locked CI/security validation under `.github/workflows/ci.yml`. F06 is the foundation verification/handover record. M02-F01 adds Keycloak OIDC identity, PostgreSQL-backed opaque sessions, local email testing and the minimal auth shell.
 
 Key additions:

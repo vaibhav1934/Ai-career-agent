@@ -1,6 +1,10 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M05 LLD and slice plan — documentation branch
+
+The owner directed docs-only planning from `main` at `ef1691baffc0884270abbdd9886c54943f9a3beb`. The [M05 LLD](../docs/lld/M05_RESUME_GENERATION.md) records deterministic generation and provenance, draft/approved R06C previews, immutable versions and resume-only approval, transactional deletion, PDF export and security bounds. `docs/m05-lld` is authored; M05-F01 through F04 and all `TC-M05-*` criteria in [TRACEABILITY](./TRACEABILITY.md#m05-truthful-resume-generation-planning) remain Pending. No application, dependency, migration or contract change is included; review and separate implementation authorization remain necessary. Product R06, R06C, R07 and R08 remain Pending.
+
 ## M04-F04 — Closed for Local MVP on the closure branch
 
 F01-F03 are merged. The owner directed Local MVP closure with resume-vs-job omission analysis (`TC-M04-F04-02` / full R06C) Pending for M05; live-browser visual/keyboard/accessibility and cross-origin `Retry-After` sign-off deferred; five opt-in backend cases unrun; and concurrent reads racing revocation/expiry untested. The owner also approved a narrow v1 negation bug-fix exception. Fresh gates and the direct bounded review are recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md) and [REVIEW_REPORT](../docs/handover/REVIEW_REPORT.md). M05 is next, subject to separate approval; production readiness and product-level requirements are not closed.

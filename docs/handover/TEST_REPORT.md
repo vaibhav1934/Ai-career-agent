@@ -1,5 +1,16 @@
 # Test Report
 
+## M05 LLD planning branch
+
+Docs-only design and Pending criteria were authored on `docs/m05-lld` from `main` at `ef1691baffc0884270abbdd9886c54943f9a3beb`; no M05 implementation, migration, dependency or generated contract was added. The LLD and planning diff require review and do not establish product acceptance.
+
+| Exact command | Actual result |
+|---|---|
+| `& '.\scripts\verify.ps1' -Mode baseline -ExpectedBranch main -ExpectedHead ef1691baffc0884270abbdd9886c54943f9a3beb; if (-not $?) { exit 1 }` | Passed before branch creation: branch, HEAD, clean worktree and protected ref verified. |
+| `& '.\scripts\verify.ps1' -Mode gate-a; if (-not $?) { exit 1 }` | Passed: uv lock, Ruff, mypy (67 source files), 107 backend tests with one deselected, generated-contract check, web lint/typecheck/build, 131 web tests in eight files and readiness HTTP 200. The existing Node module-type warning appeared. |
+
+These are existing-system regression checks, not M05 acceptance tests. Report the separately executed post-commit secrets scan and PR checks independently; no such result is asserted here before execution. Inspect the final commit and full documentation diff with `git log -1 --format=%H` and `git diff --stat main...HEAD`. M05 criteria, product R06/R06C/R07/R08, M05 review and implementation remain Pending.
+
 ## M04-F04 Stage 2 direct adversarial review
 
 The review reproduced a medium-severity regression where affirmative “no less than” and “not only” requirements became uncertain after the F04 negation fix. The correction retains those mandatory classifications and coverage while still recognizing other negative wording in the same bullet.
