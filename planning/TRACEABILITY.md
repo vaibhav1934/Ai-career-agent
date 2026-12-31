@@ -125,6 +125,8 @@ M04-F01's pure domain engine and M04-F02's storage and API integration are merge
 
 A security-review agent found no confirmed exploitable vulnerability, but its delegated review does not satisfy the owner's requested direct review. Status/body/header comparisons for private 404s were added; see [TEST_REPORT](../docs/handover/TEST_REPORT.md) for executed checks and unresolved concurrent-read and historical gate evidence.
 
+For M04-F03 an agent-assisted review reported no confirmed security findings; it does not satisfy the owner's requested direct review. See [TEST_REPORT](../docs/handover/TEST_REPORT.md) for verification and remaining browser and timing limitations.
+
 | Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
 |---|---|---|---|---|
 | TC-M04-F01-01 | R05, R14 | M04-F01 | Pure deterministic rubric v1 returns tri-state eligibility; missing structured sponsorship/eligibility inputs remain `unknown`; no legal eligibility inferred from job prose | Pending |

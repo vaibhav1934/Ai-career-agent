@@ -1,5 +1,17 @@
 # Test Report
 
+## M04-F03 automated adversarial review
+
+The review of `main..227d01a1c80890448644ad6c7da3ca8e3fe786ba` used a security-review agent despite the owner's request for a direct, non-delegated review. It inspected the diff and reported no confirmed security findings, but did not run tests itself; it is not a substitute for the requested direct review or owner approval. It did not independently verify browser behavior or live backend integration. Session revision changes on identity changes, not same-user revalidation; no exploitable impact was established for responses arriving after that revalidation.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch feature/m04-f03 -ExpectedHead 227d01a1c80890448644ad6c7da3ca8e3fe786ba -ExpectedMain e1c432af0106432f8c71f4f35f21212119051ea9` | Passed before review changes; branch, HEAD, main, clean worktree and protected ref verified. |
+| `& '.\scripts\verify.ps1' -Mode gate-a; if (-not $?) { exit 1 }; $pnpm = '.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe'; for ($i = 1; $i -le 3; $i++) { Write-Host "WEB_SUITE_RUN=$i"; & $pnpm --filter career-agent-web test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }` | Gate A passed: 96 backend tests passed and one deselected, 130 web tests passed; lock, lint, formatting, mypy, contract drift, typecheck, build and readiness passed. Three further web runs each passed 130 tests in eight files. The existing Node module-type warning appeared. |
+| `.\scripts\verify.ps1 -Mode secrets -BaseRef main` | Passed on `227d01a1c80890448644ad6c7da3ca8e3fe786ba`: zero records. |
+
+Inspect the final commit and diff with `git log --oneline main..HEAD` and `git diff --stat main...HEAD`. All `TC-M04-*` rows remain Pending until F04 closure and owner acceptance.
+
 ## M04-F03 matches UI — local implementation
 
 The local branch adds a verified-user match launcher and ranked list, optional match explanation on job detail, user-scoped in-memory run metadata, and synthetic UI tests. Snapshot findings remain distinct from current catalog data. Cross-origin `Retry-After` is not exposed by the current CORS configuration, so the UI uses a generic wait message when the browser cannot read that header. The synthetic tests do not verify browser CORS behavior. No backend, contract, or dependency change is included; all `TC-M04-*` rows remain Pending until F04 closure and owner acceptance.
