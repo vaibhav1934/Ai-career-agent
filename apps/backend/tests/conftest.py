@@ -8,9 +8,11 @@ from core.models import Base
 from db_safety import require_test_database_name
 from identity.service import IdentityStore
 from job_catalog import models as job_catalog_models
+from job_matches import models as job_match_models
 from sqlalchemy import text
 
 assert job_catalog_models.JobSource.metadata is Base.metadata
+assert job_match_models.JobMatchRun.metadata is Base.metadata
 
 os.environ.setdefault(
     "OIDC_TRANSACTION_ENCRYPTION_KEY",

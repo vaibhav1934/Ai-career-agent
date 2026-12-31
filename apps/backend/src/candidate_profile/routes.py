@@ -168,7 +168,7 @@ class ErrorResponse(BaseModel):
 
 
 def profile_service(request: Request) -> ProfileService:
-    return ProfileService(request.app.state.profile_sessions)
+    return ProfileService(request.app.state.profile_sessions, request.app.state.match_invalidator)
 
 
 Service = Annotated[ProfileService, Depends(profile_service)]

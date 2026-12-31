@@ -25,9 +25,9 @@ The owner selected Greenhouse's public JSON Job Board API, an explicit allowlist
 
 The complete `TC-M03-*` acceptance matrix and outstanding evidence are in [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning). Redis/Celery, arbitrary URLs, scraping, private saved-job state, cross-source fuzzy merging and production deployment are out of scope.
 
-## M04 eligibility, matching, and gap analysis — design approved; implementation not started
+## M04 eligibility, matching, and gap analysis — implementation in progress
 
-The owner-approved [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) defines the module/API boundary and all three locked decisions: private `job_match_run` / `job_match_item` derived snapshots with composite owner FKs, no copied raw text, a 500-job maximum and 24-hour expiry; pure Python deterministic rubric v1 with bounded extraction vocabulary, tri-state eligibility and honest gap categories; and profile-vs-job analysis only, with resume omission analysis Pending until M05. No packages, code, migration, API or UI are approved or implemented by this documentation change.
+The owner-approved [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) defines the module/API boundary and all three locked decisions: private `job_match_run` / `job_match_item` derived snapshots with composite owner FKs, no copied raw text, a 500-job maximum and 24-hour expiry; pure Python deterministic rubric v1 with bounded extraction vocabulary, tri-state eligibility and honest gap categories; and profile-vs-job analysis only, with resume omission analysis Pending until M05. F01 is merged; F02 is implemented on the local feature branch and awaits independent review. F03 UI and F04 closure remain future slices.
 
 | Slice | Objective and acceptance |
 |---|---|

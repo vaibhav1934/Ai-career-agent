@@ -21,6 +21,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from identity.routes import IdentityRoutes
 from job_catalog.routes import router as catalog_router
+from job_matches.body_limit import MatchBodyLimitMiddleware
+from job_matches.invalidation import MatchRunInvalidator
+from job_matches.routes import router as match_router
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -35,7 +38,8 @@ logging.getLogger("authlib").setLevel(logging.WARNING)
 
 class AuthAccessLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        return "/api/v1/auth/oidc" not in record.getMessage()
+        message = record.getMessage()
+        return "/api/v1/auth/oidc" not in message and "/api/v1/job-matches" not in message
 
 
 logging.getLogger("uvicorn.access").addFilter(AuthAccessLogFilter())
@@ -109,6 +113,7 @@ def is_profile_or_jobs(path: str) -> bool:
         for prefix in (
             "/api/v1/profile",
             "/api/v1/jobs",
+            "/api/v1/job-matches",
         )
     )
 
@@ -142,13 +147,22 @@ async def profile_database_errors(request: Request, call_next: RequestResponseEn
         "/api/v1/profile/"
     )
     is_jobs = request.url.path == "/api/v1/jobs" or request.url.path.startswith("/api/v1/jobs/")
+    is_matches = request.url.path == "/api/v1/job-matches" or request.url.path.startswith(
+        "/api/v1/job-matches/"
+    )
     try:
         return await call_next(request)
     except SQLAlchemyError as error:
-        if not (is_profile or is_jobs):
+        if not (is_profile or is_jobs or is_matches):
             raise
         logger.warning("API database operation failed: %s", type(error).__name__)
-        detail = "Profile unavailable" if is_profile else "Catalog unavailable"
+        detail = (
+            "Profile unavailable"
+            if is_profile
+            else "Match unavailable"
+            if is_matches
+            else "Catalog unavailable"
+        )
         return JSONResponse(status_code=503, content={"detail": detail})
 
 
@@ -184,12 +198,17 @@ async def profile_privacy_headers(request: Request, call_next: RequestResponseEn
     return response
 
 
+app.add_middleware(MatchBodyLimitMiddleware)
+
+
 app.state.identity_routes = identity_routes
 app.state.profile_sessions = sessions
+app.state.match_invalidator = MatchRunInvalidator()
 app.state.catalog_sessions = sessions
 app.include_router(identity_routes.router, prefix="/api/v1/auth")
 app.include_router(profile_router, prefix="/api/v1/profile")
 app.include_router(catalog_router, prefix="/api/v1/jobs")
+app.include_router(match_router, prefix="/api/v1/job-matches")
 
 
 @app.get("/health/live", response_model=HealthOkResponse)

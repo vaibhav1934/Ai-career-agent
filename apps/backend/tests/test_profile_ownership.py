@@ -348,7 +348,9 @@ def _service_resources(
         True,
         None,
     )
-    service = ProfileService(identity_store.sessions)
+    from job_matches.invalidation import MatchRunInvalidator
+
+    service = ProfileService(identity_store.sessions, MatchRunInvalidator())
     service.put_profile(owner_user_id=user.id, values=_profile("transaction"))
     fact = service.create_fact(owner_user_id=user.id, values=_fact("synthetic skill"))
     evidence = service.create_evidence(

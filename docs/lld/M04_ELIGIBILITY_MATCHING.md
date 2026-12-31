@@ -49,17 +49,18 @@ Rubric v1 extraction rules:
 - Normalize text deterministically (Unicode normalization, case folding, and whitespace normalization), apply exact token/phrase boundaries, and preserve no raw source excerpts in derived tables.
 - Keep the initial vocabulary bounded and checked into pure domain code. Its exact contents and every alias must be enumerated and reviewed before F01 implementation; fixtures must include unknown terms, adversarial instructions, control characters, and misleading text.
 - Never infer immigration, work authorization, sponsorship, or legal eligibility from job prose. Eligibility may be `eligible` or `ineligible` only when both sides contain explicit structured values under an approved rule. Missing either side, including the current M03 schema's lack of a structured sponsorship field, yields `unknown`.
+- Duplicate requirements retain uncertainty regardless of order. Positive fact mapping requires the normalized fact label to exactly match a vocabulary alias; other matching text is uncertain, and recognized negation in fact text cannot establish positive support. A missing (`NULL`) job description yields an uncertain finding, distinct from an empty description.
 
 The four gap categories have precise meanings:
 
 | Category | Meaning |
 |---|---|
-| `supported_with_evidence` | A matched candidate fact has a linked evidence metadata reference. The UI states that the reference is not independently validated. |
+| `supported_with_evidence` | An explicitly candidate-confirmed matched fact has a linked evidence metadata reference. The UI states that the reference is not independently validated. |
 | `candidate_asserted_only` | A matched fact is explicitly candidate-confirmed and has no linked evidence reference. |
 | `not_documented_in_profile` | A recognized requirement has no matching fact in the profile snapshot. This is not a claim that the candidate lacks the skill. |
 | `uncertain_requirement` | Requirement extraction or fact mapping is ambiguous, unsupported by the finite vocabulary, or otherwise insufficient to classify. |
 
-An unconfirmed fact without a reliable match is not promoted into either positive support category. Attaching evidence never changes confirmation or establishes evidence sufficiency.
+An unconfirmed fact is not promoted into either positive support category. Attaching evidence never changes confirmation or establishes evidence sufficiency.
 
 ## 4. Data model and migration
 
@@ -73,6 +74,8 @@ IDs are UUIDs and timestamps are timezone-aware UTC. Migrations are explicit; ap
 Indexes support owner-scoped unexpired run lookup and stable `(run_id, rank)` pagination. A foreign user's run is indistinguishable from an absent run. Job records remain shared and never gain an owner. Snapshot item fact/evidence references are identifiers only; M04 does not make copies of M02 content.
 
 Each run contains no more than 500 jobs. If the requested catalog scope exceeds that bound, reject before persisting a run; never silently truncate and imply full coverage. Every run expires exactly 24 hours after creation. All list/detail reads enforce `expires_at > now()` in the database query, even if cleanup has not run. Provide a bounded, idempotent cleanup operation that deletes expired items before their parent run. No automatic startup migration or unbounded cleanup scan is permitted.
+
+F02 indexes runs by `(owner_user_id, expires_at, id)` and `(expires_at, id)` and items by unique `(run_id, rank)`. Profile changes invalidate snapshots in the profile transaction. The operator invokes `cleanup_expired(session, batch_size=...)` in a committed transaction; the batch is limited to 1–500 and concurrent workers skip locked rows. Match transactions cap each PostgreSQL statement at three seconds without weakening a stricter existing setting.
 
 Migration tests use a uniquely named disposable database. Verify both owner composite FKs, job FK, uniqueness, expiry constraints, max-run bound, migration upgrade/downgrade, and preservation of existing M02/M03 rows. Never use or recreate protected application volumes for migration tests.
 
@@ -89,7 +92,7 @@ No probability or unsupported 0-100 “fit score” is returned. Rank by this de
 5. Active jobs before stale jobs.
 6. Canonical job UUID ascending as the final stable tie-break.
 
-Coverage is reported as exact counts and denominators; zero recognized requirements is “no classified requirements,” never 100% coverage. `not_documented_in_profile` is reported separately and is not labeled a confirmed deficit. Removed jobs are excluded. Results include rubric version and source freshness so clients can explain why two entries rank differently. Changes to ordering or parsing rules require a new rubric version and regression fixtures.
+Coverage is reported as exact counts and denominators excluding uncertain findings; zero classified requirements is “no classified requirements,” never 100% coverage. Uncertain findings remain separately counted. `not_documented_in_profile` is reported separately and is not labeled a confirmed deficit. Removed jobs are excluded. Results include rubric version and source freshness so clients can explain why two entries rank differently. The owner authorized these F02 corrections under `v1`; subsequent changes to ordering or parsing rules require a new rubric version and regression fixtures.
 
 ## 6. API contract and HTTP behavior
 
@@ -97,11 +100,13 @@ FastAPI is the sole OpenAPI source; generated TypeScript contracts are updated o
 
 | Endpoint | Authentication | Contract |
 |---|---|---|
-| `POST /api/v1/job-matches` | Verified session + synchronizer CSRF + exact Origin | Request: optional `status` (`active` default or `stale`) and optional `source_id` UUID; no user/profile ID. Creates one bounded 24-hour snapshot. `201` returns `run_id`, `rubric_version`, `created_at`, `expires_at`, count, and pagination metadata. `401`, `403`, `404` (no profile), `409` (scope exceeds 500), `422`, `503`. |
+| `POST /api/v1/job-matches` | Verified session + synchronizer CSRF + exact Origin | Request: optional `status` (`active` default or `stale`) and optional `source_id` UUID; no user/profile ID. Creates one bounded 24-hour snapshot. `201` returns `run_id`, `rubric_version`, `created_at`, `expires_at`, count, and pagination metadata. `401`, `403`, `404` (no profile), `409` (scope exceeds bounds), `413`, `422`, `429` with `Retry-After`, `503`. |
 | `GET /api/v1/job-matches/{run_id}/jobs?after=&limit=` | Verified session | Cursor-page the run's stored ranking; `limit` is bounded. Returns shared job identity/provenance, freshness, rank, eligibility, counts, and `next_after`. `401`, indistinguishable `404` for foreign/absent/expired IDs, `422`, `503`. |
 | `GET /api/v1/job-matches/{run_id}/jobs/{job_id}` | Verified session | Return the stored typed factor explanation and requirement categories, plus current safe catalog detail/provenance when available. `401`, indistinguishable `404` for foreign/absent/expired run or missing job, `503`. |
 
 Every response containing user-specific analysis uses `Cache-Control: no-store`; errors are generic and reveal no profile, fact, evidence, or database details. Detail/list access always scopes by the session owner and unexpired run. Unsafe methods require CSRF and exact Origin. GET operations do not mutate state and do not require CSRF. Apply request-size, rate, query, result-count, and database-time bounds; no endpoint accepts arbitrary URLs or raw job text.
+
+POST bodies are capped at 4,096 bytes while streaming and oversized requests receive a generic `413`. POST reserves a per-owner ten-second rate window and permits at most ten unexpired runs. Cursors encode run UUID and rank with a domain-separated HMAC using the existing server key; invalid, foreign or tampered cursors receive a generic 404. Revoked or disabled sources are omitted from current list results and their details return 404. Current catalog state is separate from the stored analysis.
 
 ## 7. Frontend integration
 

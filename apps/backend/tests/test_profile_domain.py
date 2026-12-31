@@ -5,6 +5,7 @@ import pytest
 from candidate_profile.domain import CandidateConfirmedFact, confirmation_changes
 from candidate_profile.service import ProfileService
 from identity.service import IdentityStore
+from job_matches.invalidation import MatchRunInvalidator
 
 
 @pytest.mark.parametrize(
@@ -50,7 +51,7 @@ def test_confirmed_query_excludes_unconfirmed_and_other_owners(
     second, _, _, _, _, _ = identity_store.authenticate_identity(
         "https://issuer.local.test", "confirmed-second", "second@local.test", True, None
     )
-    service = ProfileService(identity_store.sessions)
+    service = ProfileService(identity_store.sessions, MatchRunInvalidator())
     profile = {
         "full_name": None,
         "headline": None,

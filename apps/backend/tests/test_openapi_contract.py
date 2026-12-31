@@ -74,6 +74,25 @@ def test_profile_contract_documents_private_endpoints() -> None:
                 assert {"401", "403", "404", "422", "500", "503"} <= operation["responses"].keys()
 
 
+def test_match_contract_has_private_cookie_security() -> None:
+    document = main.app.openapi()
+    routes = {
+        "/api/v1/job-matches": "post",
+        "/api/v1/job-matches/{run_id}/jobs": "get",
+        "/api/v1/job-matches/{run_id}/jobs/{job_id}": "get",
+    }
+    scheme = document["components"]["securitySchemes"]["SessionCookie"]
+    assert scheme["type"] == "apiKey" and scheme["in"] == "cookie"
+    for path, method in routes.items():
+        operation = document["paths"][path][method]
+        assert {"SessionCookie": []} in operation["security"]
+        assert {"401", "403", "404", "422", "500", "503"} <= operation["responses"].keys()
+    created = document["paths"]["/api/v1/job-matches"]["post"]["responses"]
+    assert {"201", "409", "413", "429"} <= created.keys()
+    retry = created["429"]["headers"]["Retry-After"]["schema"]
+    assert retry["type"] == "integer" and retry["minimum"] == 1
+
+
 def test_patch_fields_are_optional_without_misrepresenting_nullability() -> None:
     schemas = main.app.openapi()["components"]["schemas"]
     for model, nonnullable, nullable in (
