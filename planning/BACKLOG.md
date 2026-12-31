@@ -3,13 +3,27 @@
 |---|---|---|
 | M01 foundation | none | See M01 LLD |
 | M02 identity/profile | M01; separately authorized F01–F03 slices | F01–F03B merged; M02 closed for Local MVP through F04 documentation/release-gate evidence, with browser, production-policy and historical-volume residuals explicitly retained |
-| M03 collection/normalization | M01, source permission | One source, provenance, idempotent dedup |
+| M03 collection/normalization | M01, source permission, separately authorized slices | Greenhouse public API for an explicitly permitted board; provenance, freshness and idempotent dedup; all slices Pending |
 | M04 eligibility/matching/gaps | M02,M03 | Explained match, unknown eligibility, gap categories |
 | M05 resume/approval | M04 | No unsupported claims, autosave, edit revokes approval |
 | M06 handoff/tracking | M05 | Official link, manual outcome, no false submitted state |
 | M07 desktop prototype | M01, OS decision | Mock form, isolated session, manual MFA, recovery |
 | M08 later features | MVP review | Separate approved LLDs for RAG/email/learning/interview/analytics/admin |
 Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No calendar dates are committed. The M02 person-day ranges below are planning estimates, not schedule or approval.
+
+## M03 job discovery - planning only
+
+The owner selected Greenhouse's public JSON Job Board API, an explicit allowlist of board tokens, bounded manually invoked ingestion, and the `job_catalog` module; see [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). No employer token or permission record is approved yet. Operator-trigger authorization, numerical rate/size/timeout/freshness limits and retention remain implementation gates. Product requirements R01-R14/R06C remain Pending; M03 planning does not authorize implementation.
+
+| Slice | Scope | Status |
+|---|---|---|
+| M03-F01 | Public catalog registry/schema, explicit migration, offline fixture ingestion, read/list/detail API and generated contracts; negative/migration tests | Pending |
+| M03-F02 | Greenhouse JSON adapter, bounded safe egress, explicit CLI and separately approved authenticated local operator trigger, freshness and offline security tests | Pending |
+| M03-F03A | Tailwind v4 and selectively added shadcn/Radix primitives without M02 regressions | Pending |
+| M03-F03B | Typed jobs listing/filter/detail, provenance and freshness UI without matching/resume claims | Pending |
+| M03-F04 | Security, SSRF, compliance, migrations, integration, review and handover release gate | Pending |
+
+The complete `TC-M03-*` acceptance matrix is in [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning); every case is Pending. Redis/Celery, arbitrary URLs, scraping, private saved-job state, cross-source fuzzy merging and production deployment are out of scope.
 
 ## M02 identity/profile — Local MVP closed; production gates deferred
 
