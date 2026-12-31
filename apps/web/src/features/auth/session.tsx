@@ -3,6 +3,7 @@
 import type { components } from "@ai-career-agent/api-client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError, checkResponse } from "@/src/lib/api";
+import { clearQueryClient, getQueryClient } from "@/src/lib/query-client";
 
 type User = components["schemas"]["CurrentUserResponse"];
 type Session = { status: "loading" } | { status: "anonymous" } |
@@ -15,6 +16,12 @@ type SessionContextValue = {
   logout: () => Promise<void>;
 };
 
+function sessionIdentity(session: Session): string {
+  return session.status === "authenticated"
+    ? `${session.user.email_verified ? "verified" : "unverified"}:${session.user.id}`
+    : session.status;
+}
+
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -23,14 +30,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const generation = useRef(0);
   const active = useRef<AbortController | null>(null);
   const pendingLogoutToken = useRef<string | null>(null);
+  const cacheIdentity = useRef("loading");
+  const authenticated = useRef(false);
+
+  const updateSession = useCallback((next: Session) => {
+    const identity = sessionIdentity(next);
+    if (identity !== cacheIdentity.current) {
+      clearQueryClient(getQueryClient());
+      cacheIdentity.current = identity;
+    }
+    authenticated.current = next.status === "authenticated";
+    setSession(next);
+  }, []);
 
   const expire = useCallback(() => {
     generation.current += 1;
     active.current?.abort();
     active.current = null;
     setRevalidating(false);
-    setSession({ status: "anonymous" });
-  }, []);
+    updateSession({ status: "anonymous" });
+  }, [updateSession]);
 
   const refresh = useCallback(async (reveal = true): Promise<User | null> => {
     const sequence = ++generation.current;
@@ -45,18 +64,23 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       });
       if (sequence !== generation.current) return null;
       if (result.response.status === 401) {
-        setSession({ status: "anonymous" });
+        updateSession({ status: "anonymous" });
         return null;
       }
       if (!result.response.ok || !result.data) {
-        if (reveal) setSession({ status: "unavailable" });
+        if (reveal || authenticated.current) updateSession({ status: "unavailable" });
         return null;
       }
-      if (reveal) setSession({ status: "authenticated", user: result.data });
+      const next: Session = { status: "authenticated", user: result.data };
+      if (reveal) updateSession(next);
+      else if (authenticated.current && sessionIdentity(next) !== cacheIdentity.current) {
+        updateSession({ status: "unavailable" });
+        return null;
+      }
       return result.data;
     } catch {
-      if (reveal && sequence === generation.current && !controller.signal.aborted) {
-        setSession({ status: "unavailable" });
+      if ((reveal || authenticated.current) && sequence === generation.current && !controller.signal.aborted) {
+        updateSession({ status: "unavailable" });
       }
       return null;
     } finally {
@@ -65,7 +89,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         if (reveal) setRevalidating(false);
       }
     }
-  }, []);
+  }, [updateSession]);
 
   useEffect(() => {
     let cancelled = false;

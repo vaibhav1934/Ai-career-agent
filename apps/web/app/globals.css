@@ -1,3 +1,27 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-ui-background: var(--ui-background);
+  --color-ui-foreground: var(--ui-foreground);
+  --color-ui-muted: var(--ui-muted);
+  --color-ui-border: var(--ui-border);
+  --color-ui-accent: var(--ui-accent);
+  --color-ui-accent-foreground: var(--ui-accent-foreground);
+  --color-ui-danger: var(--ui-danger);
+}
+
+:root {
+  --ui-background: #ffffff;
+  --ui-foreground: #172033;
+  --ui-muted: #e8edf4;
+  --ui-border: #bac5d3;
+  --ui-accent: #1d4ed8;
+  --ui-accent-foreground: #ffffff;
+  --ui-danger: #991b1b;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -33,4 +57,21 @@ article {
 
 button {
   margin: 0.25rem 0;
+}
+
+button.ui-button {
+  margin: 0;
+}
+
+.ui-button[hidden]:not([hidden="until-found"]),
+.ui-card[hidden]:not([hidden="until-found"]),
+.ui-badge[hidden]:not([hidden="until-found"]),
+.ui-input[hidden]:not([hidden="until-found"]),
+.ui-skeleton[hidden]:not([hidden="until-found"]),
+.ui-alert[hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+
+.ui-input.hidden {
+  display: none;
 }
