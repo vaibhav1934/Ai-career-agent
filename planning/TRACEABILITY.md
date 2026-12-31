@@ -119,6 +119,27 @@ Fresh Gate A and isolated Gate B passed; a separate migrated-schema constraint a
 
 Acceptance details and pre-implementation decisions are in the LLD. Automated cases must not depend on a live board. Public API documentation does not itself prove permission to retain or redistribute an individual board.
 
+## M04 eligibility, matching, and gap analysis
+
+M04 is design-only at this baseline. The owner-approved M04 LLD locks private `job_match_run` / `job_match_item` snapshots, a 500-job run bound, 24-hour expiry, deterministic rubric v1 and the profile-vs-job-only R06C boundary. Resume-vs-job omission analysis remains Pending until M05. No M04 code, schema, API, or UI is implemented by this planning record. All criteria below remain Pending; this section is not implementation or release approval.
+
+| Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
+|---|---|---|---|---|
+| TC-M04-F01-01 | R05, R14 | M04-F01 | Pure deterministic rubric v1 returns tri-state eligibility; missing structured sponsorship/eligibility inputs remain `unknown`; no legal eligibility inferred from job prose | Pending |
+| TC-M04-F01-02 | R05, R06C, R14 | M04-F01 | Bounded versioned vocabulary and recognized section/bullet rules classify known mandatory/preferred requirements; unknown, ambiguous, and hostile instructions remain uncertain or unclassified and cannot change parser behavior | Pending |
+| TC-M04-F01-03 | R05, R06C, R06 | M04-F01 | Four gap categories preserve candidate assertion vs. linked evidence-reference distinction; absence is only `not_documented_in_profile`; evidence metadata does not assert independent verification | Pending |
+| TC-M04-F01-04 | R05, R14 | M04-F01 | Identical rubric-v1 inputs always produce identical rank and explanations, including UUID tie-break; no probabilistic score or ML/LLM dependency | Pending |
+| TC-M04-F01-05 | R01, R14 | M04-F01 | Isolated migrated schema enforces profile/run and run/item composite owner FKs, shared job FK, uniqueness, rank constraints, and M02/M03 sentinel preservation | Pending |
+| TC-M04-F02-01 | R01, R05, R14 | M04-F02 | Verified-session API uses session owner only; two users cannot access each other's runs/items through IDs, nested IDs, cursors, or guessed identifiers; foreign and absent resources return indistinguishable 404s | Pending |
+| TC-M04-F02-02 | R01, R14 | M04-F02 | Snapshot creation requires CSRF and exact Origin; private responses are `no-store`; errors/logs expose no profile, fact, evidence, job-text, or database details | Pending |
+| TC-M04-F02-03 | R01, R04, R14 | M04-F02 | More than 500 candidate jobs is rejected without partial run; 24-hour TTL is enforced on every read; bounded cleanup is idempotent and removes expired items/runs without touching live runs | Pending |
+| TC-M04-F02-04 | R03, R04, R05, R14 | M04-F02 | Exact OpenAPI routes and schemas generate the TypeScript client; cursor ordering is stable within a run; API drift check passes; M04 imports typed M02/M03 read ports, not their repositories | Pending |
+| TC-M04-F03-01 | R01, R14 | M04-F03 | No analysis fetch when session is unverified or revalidating; results hide during revalidation; user switch/logout clears cache and delayed prior-user responses cannot publish | Pending |
+| TC-M04-F03-02 | R05, R06C | M04-F03 | Matches UI shows deterministic rank factors, tri-state eligibility, honest gap categories, rubric/run expiry, source provenance and freshness; no undocumented fact is described as absent skill | Pending |
+| TC-M04-F03-03 | R01, R03, R04, R14 | M04-F03 | `/jobs` entry and `/jobs/[jobId]` explanation work with filters/pagination; hostile job text is escaped React text; unsafe URLs are non-links; M02/M03 navigation and readiness tests remain green | Pending |
+| TC-M04-F04-01 | R01, R05, R06, R06C, R14 | M04-F04 | Gate A and isolated Gate B/migration checks pass; security, ownership, expiry, parser, generated-contract, frontend and regression evidence is recorded with exact commands/results | Pending |
+| TC-M04-F04-02 | R06, R06C, R14 | M04-F04 | M04 reports profile-vs-job findings only; resume-vs-job omission analysis and full R06C remain Pending until implemented and separately accepted in M05 | Pending |
+
 ## M01-F01 proposed tests
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|

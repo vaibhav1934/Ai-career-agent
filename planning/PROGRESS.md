@@ -1,6 +1,10 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M04 LLD and slice plan — documentation branch
+
+The owner authorized a docs-only M04 design change from `main` at `ed9344db684d54e3531ae8bb41f9041e3579ae21`. The [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) records the three owner-locked decisions, module/API boundaries, model, threat controls, and F01–F04 plan. `TC-M04-*` rows are all Pending. No application code, schema, generated contract, dependency, test result, or M04 implementation evidence is claimed by this planning branch. The documentation branch and PR are subject to review; M04 implementation requires separate authorization.
+
 ## M03-F04 — Closed for Local MVP on the closure branch
 
 The owner directed closure with four explicit deferrals: the HTTP operator trigger; live external Greenhouse fetches until employer/terms permission is recorded; M02/M03 live-browser visual/keyboard/accessibility sign-off; and unexercised timing/concurrency boundary-plus-one tests and five opt-in backend cases. The CLI remains capable of live egress, so fixture-only use is an operating restriction. `TC-M03-F02-02`, `TC-M03-F02-04`, `TC-M03-F03A-01` and the full `TC-M03-F04-01` remain Pending. Product R01-R14 and R06C remain Pending.
