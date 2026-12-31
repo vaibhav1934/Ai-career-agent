@@ -1,5 +1,16 @@
 # Test Report
 
+## M03-F04 CI jobs-test follow-up
+
+[Frontend CI job 163943943154](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52952071951/job/163943943154) failed `M03-F03B jobs > shows loading, then an empty page using a no-store request with a signal`: `tests/jobs.test.tsx:82:22` expected one recorded request but found zero (90 passed, one failed). The test assumed that seeing the pending UI meant the mock had already recorded the request. A controlled test-only dispatch gate reproduced the same assertion failure; the test now waits for exactly one recorded request before checking its options. The original hosted log does not reveal the precise scheduling interleaving, and this result does not establish an application defect.
+
+| Exact command | Actual result |
+|---|---|
+| `gh run view 52952071951 --repo vaibhav1934/Ai-career-agent --job 163943943154 --log-failed` | Inspected the complete failed step, assertion diff and reported stack location. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests\jobs.test.tsx --environment jsdom -t 'shows loading, then an empty page using a no-store request with a signal'` | With controlled dispatch and the original synchronous count assertion: one failed, 30 skipped; expected one request, received zero. With `waitFor`: one passed, 30 skipped. |
+| `for ($i = 1; $i -le 5; $i++) { & '.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe' --filter career-agent-web test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }` | Five consecutive complete suites passed, each 91 tests in seven files. Finite repetitions do not prove absence of all races. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed after the five suites: lock check, Ruff lint/format, mypy (49 files), 55 backend tests (one deselected), API contract drift, web lint/typecheck/build, 91 web tests and readiness HTTP 200. Readiness emitted the existing Node module-type warning. An earlier Gate A invocation was stopped shortly after launch while the five-suite loop was still running; it is not counted as a pass. |
+
 ## M03-F04 Local MVP closure branch
 
 The owner directed Local MVP closure with these explicit deferrals: (1) the unimplemented HTTP operator trigger; (2) live Greenhouse fetches until employer/board permission and terms are recorded; (3) M02/M03 live-browser visual, keyboard and accessibility sign-off; and (4) unexercised F02 timing/concurrency boundary-plus-one cases and the five opt-in backend cases below. The existing CLI remains capable of network egress: fixture-only is an operating restriction, not a technical kill switch. `TC-M03-F02-02`, `TC-M03-F02-04`, `TC-M03-F03A-01` and the full `TC-M03-F04-01` remain Pending. Product R01-R14/R06C remain Pending.
