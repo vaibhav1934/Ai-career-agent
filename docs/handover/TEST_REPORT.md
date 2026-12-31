@@ -1,5 +1,17 @@
 # Test Report
 
+## Enterprise UI/UX polish — local implementation
+
+The local `feat/enterprise-ui-polish` slice is implementation commit `8fb5a8fee2fdd69a95215b2eed705e4ab3e652c0`. It adds a session-aware shared shell with verified-user navigation, an account/sign-out control, a skip link, and responsive navigation wrapping. It refreshes home/profile/jobs/matches hierarchy and loading, empty, source-metadata, and coverage presentation without changing APIs, contracts, dependencies, or session handling. The app-shell regression checks verified-user navigation and privacy during session revalidation. These are jsdom/component and build checks, not a real-browser E2E, screenshot, visual-regression, or manual accessibility sign-off.
+
+| Exact command | Actual result |
+|---|---|
+| `$pnpm = '.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe'; & $pnpm --filter career-agent-web exec vitest run tests\app-shell.test.tsx tests\matches.test.tsx tests\jobs.test.tsx tests\profile.test.tsx tests\session.test.tsx --environment jsdom; exit $LASTEXITCODE` | Passed: 99 tests in 5 files. |
+| `& '.\scripts\verify.ps1' -Mode gate-a; if (-not $?) { exit 1 }` | Passed: 139 backend tests passed, 1 deselected; 132 web tests passed in 9 files; lock, Ruff, format, Mypy (74 files), contract check, web lint/typecheck/build, and readiness HTTP 200 passed. The existing `agentUpgrade` informational build warning and Node module-type warning appeared. |
+| `$pnpm = '.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe'; for ($i = 1; $i -le 3; $i++) { Write-Host "WEB_SUITE_RUN=$i"; & $pnpm --filter career-agent-web test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }` | Three consecutive runs passed, each with 132 tests in 9 files. |
+
+No browser server, live backend, desktop/mobile browser session, screenshots, or network-console checks were run. The reviewable implementation and documentation are on the local feature branch; the owner has not approved or merged this slice. See [KNOWN_ISSUES](KNOWN_ISSUES.md) for deferred browser verification.
+
 ## M05-F01 direct Stage 2 review
 
 The direct AI-assisted review started from clean `feature/m05-f01` at `07e413202fccc73025ec7b3f04c778e9dd2e2bce` and compared it with `main` at `b2606e1726873b8b2a0089326396379a30b026ef`. One medium-severity issue was fixed: a classified job requirement was incorrectly reported as unclassified when the profile-to-requirement mapping was uncertain. The flag now reflects extraction classification, independently of profile mapping. Synthetic tampering probes rejected overlapping/missing spans, truncated source offsets and spoofed identity provenance. Empty identity strings are rejected rather than conflated with null. This review is not owner acceptance.

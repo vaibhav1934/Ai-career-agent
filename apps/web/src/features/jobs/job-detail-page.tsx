@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
 import { Alert } from "@/src/components/ui/alert";
 import { Button } from "@/src/components/ui/button";
+import { Skeleton } from "@/src/components/ui/skeleton";
 import { ApiError } from "@/src/lib/api";
 import { MatchDetailPanel } from "@/src/features/matches/match-detail-panel";
 import { JobsAccess, useJobsAccess } from "./jobs-access";
@@ -16,7 +16,12 @@ function JobDetail({ jobId, runId }: { jobId: string; runId?: string }) {
   useEffect(() => { if (ready) onAuthError(query.error); }, [ready, onAuthError, query.error]);
 
   if (!ready) return <p role="status">Checking your session…</p>;
-  if (query.isPending) return <p role="status">Loading job…</p>;
+  if (query.isPending) return (
+    <div className="space-y-3" aria-label="Loading job">
+      <p role="status">Loading job…</p>
+      <Skeleton className="h-52 w-full" />
+    </div>
+  );
   if (query.isError) return (
     <Alert>
       {query.error instanceof ApiError ? query.error.message : "The service is temporarily unavailable. Please try again."}
@@ -33,8 +38,11 @@ function JobDetail({ jobId, runId }: { jobId: string; runId?: string }) {
 export function JobDetailPage({ jobId, runId }: { jobId: string; runId?: string }) {
   return (
     <main>
-      <p><Link href="/jobs">Back to jobs</Link></p>
-      <h1>Job details</h1>
+      <header className="page-heading">
+        <p className="eyebrow">Catalog listing</p>
+        <h1>Job details</h1>
+        <p>Review the current listing and its source context.</p>
+      </header>
       <JobsAccess><JobDetail jobId={jobId} runId={runId} /></JobsAccess>
     </main>
   );

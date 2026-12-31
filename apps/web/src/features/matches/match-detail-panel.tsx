@@ -14,10 +14,10 @@ function MatchDetailContent({ data }: { data: NonNullable<ReturnType<typeof useM
   const expired = useExpired(data.expires_at);
   if (expired) return <Alert>Match analysis is unavailable or expired.</Alert>;
   return (
-    <section>
-      <p><Link href="/matches">Back to matches</Link></p>
-      <h2>Match explanation</h2>
-      <p>Rubric: {data.rubric_version}; expires: <time dateTime={data.expires_at}>{data.expires_at}</time></p>
+    <section className="page-section">
+      <Button asChild variant="outline" size="sm"><Link href="/matches">Back to matches</Link></Button>
+      <h2 className="text-xl font-semibold">Match explanation</h2>
+      <p className="text-sm text-slate-600">Rubric: {data.rubric_version}; expires: <time dateTime={data.expires_at}>{data.expires_at}</time></p>
       <MatchView item={data.item} runId={data.run_id} detail />
     </section>
   );
@@ -31,7 +31,12 @@ export function MatchDetailPanel({ runId, jobId }: { runId: string; jobId: strin
 
   if (!ready) return <p role="status">Checking your session…</p>;
   if (!valid) return <Alert>Match analysis is unavailable.</Alert>;
-  if (query.isPending || query.isFetching) return <><p role="status">Loading match analysis…</p><Skeleton /></>;
+  if (query.isPending || query.isFetching) return (
+    <div className="space-y-3">
+      <p role="status">Loading match analysis…</p>
+      <Skeleton className="h-56 w-full" />
+    </div>
+  );
   if (query.isError || !query.data) return (
     <Alert>
       {query.error instanceof ApiError && query.error.status === 404

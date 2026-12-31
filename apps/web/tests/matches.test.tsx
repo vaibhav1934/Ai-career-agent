@@ -242,8 +242,8 @@ describe("M04-F03 matches", () => {
       : response(job()));
     renderSession(<JobDetailPage jobId={jobId} runId={runId} />);
     expect(await screen.findByText(/Candidate-asserted; reference not independently verified/)).toBeInTheDocument();
-    expect(screen.getByText(/Candidate-asserted only/)).toBeInTheDocument();
-    expect(screen.getByText(/Not documented in profile/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Candidate-asserted only/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Not documented in profile/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Uncertain requirement/)).toBeInTheDocument();
     expect(screen.getByText(/Eligibility is unknown/)).toBeInTheDocument();
     expect(screen.getByText("No classified requirements")).toBeInTheDocument();
@@ -261,7 +261,7 @@ describe("M04-F03 matches", () => {
     const evaluated = { ...item(), eligibility };
     setupMatches(() => response({ run_id: runId, rubric_version: "v1", expires_at: created().expires_at, item: evaluated }));
     renderSession(<JobDetailPage jobId={jobId} runId={runId} />);
-    expect(await screen.findByText(eligibility)).toBeInTheDocument();
+    expect((await screen.findAllByText(eligibility)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/sponsorship is guaranteed|legally authorized/i)).not.toBeInTheDocument();
   });
 

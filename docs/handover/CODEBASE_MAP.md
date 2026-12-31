@@ -19,6 +19,7 @@ Key additions:
 - `apps/backend/migrations/versions/a60f2f13d7c9_m02_f02_ownership_constraints.py` (owner-scoped profile structure) and `apps/backend/migrations/versions/f03a24c1b895_m02_f03a_profile.py` (bounded profile, fact and evidence fields)
 - `apps/web/Dockerfile`, `apps/web/app/`, `apps/web/package.json`
 - `apps/web/src/features/auth/` (session lifecycle and auth controls), `apps/web/src/features/profile/` (profile, facts, evidence and links), `apps/web/src/features/jobs/` (typed list/detail queries, session gate and safe presentation), `apps/web/src/lib/` (typed API, URL validation and `pagination.ts` boundary checks), `apps/web/src/components/` (shared accessible UI)
+- The local `feat/enterprise-ui-polish` branch adds `apps/web/src/components/app-shell.tsx` for session-aware responsive navigation and refreshes the existing route components' presentation; no API or generated contract changed. Evidence is in `TEST_REPORT.md`.
 - `apps/web/tests/` and `apps/web/vitest.config.mts` (deterministic component tests); `scripts/test_web_readiness.mjs` remains the production-server smoke
 - `config/keycloak/` and `scripts/provision_keycloak_db.sql` (pinned local Keycloak image, realm/client import and separate DB role)
 - Compose `keycloak` and `mailpit` services; provider/email ports bind to loopback
