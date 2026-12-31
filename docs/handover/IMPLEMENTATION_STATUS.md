@@ -2,7 +2,7 @@
 
 ## Web container startup and match-creation deadlock fixes — local branch
 
-`fix/web-container-and-deadlock` (from `main` at `0287455`) fixes two defects found by the repository health audit:
+`fix/web-container-and-deadlock` (from `main` at `0287455`, fix commit `38624b039f0844de4b2c54d82377a22c9d098a2e`) fixes two defects found by the repository health audit:
 
 - The Compose `web` container returned HTTP 500 on every page: the Turbopack dev server rejected the `next-env.d.ts` symlink into `/tmp`. The image now runs `next build` and serves it with `next start`; only `/tmp` and `.next/cache` are writable tmpfs mounts, and the read-only, drop-all-capabilities, no-new-privileges, non-root settings are unchanged. CI gained a web-container startup job.
 - Match creation locked `app_user` with `FOR UPDATE` and then the profile, while fact/evidence inserts locked the profile and then needed `FOR KEY SHARE` on `app_user`. It now uses `FOR NO KEY UPDATE`, which still serializes match runs per owner.
