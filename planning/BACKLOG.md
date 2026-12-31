@@ -38,6 +38,20 @@ The owner-approved [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) defines th
 
 `TC-M04-F04-02` and full R06C remain Pending in [TRACEABILITY](./TRACEABILITY.md#m04-eligibility-matching-and-gap-analysis). Live-browser and cross-origin header sign-off, five opt-in backend cases and concurrent revocation/expiry read boundaries remain deferred or untested. M04 does not authorize live source use or production deployment.
 
+## M05 truthful resume generation — design authored
+
+The [M05 LLD](../docs/lld/M05_RESUME_GENERATION.md) records the owner's Local MVP decisions. The `docs/m05-lld` slice authors the design and Pending criteria only; review and separate authorization are required before implementation. R06, R06C, R07 and R08 remain Pending. Resume-version approval does not authorize an external send.
+
+| Slice | Scope | Status |
+|---|---|---|
+| `docs/m05-lld` | LLD, planning and traceability | Authored on documentation branch; review pending |
+| M05-F01 | Offline deterministic assembler, provenance verifier and rubric-v1 omission analyzer | Pending |
+| M05-F02 | Immutable versions, autosave, resume approval, secure PDF export, API/contracts and migration | Pending |
+| M05-F03 | Session-isolated resume and comparison UI | Pending |
+| M05-F04 | Release, security, migration, platform and handover gates | Pending |
+
+Production/backup retention, LLM phrasing, DOCX and external-send approval remain outside this planning change. See [TRACEABILITY](./TRACEABILITY.md#m05-truthful-resume-generation-planning).
+
 ## M02 identity/profile — Local MVP closed; production gates deferred
 
 The owner-approved F03B change merged via PR #15 as `30bab4489d5b2a88022c30af9365f2775baea0d7`; its PR and post-merge CI/CodeQL passed. The owner approved M02 closure for the Local MVP after fresh Gate A and isolated tmpfs PostgreSQL Gate B verification. `candidate_confirmed` is eligible for downstream Local MVP use only when explicitly labeled; local hard-delete satisfies M02 while production retention/soft-delete/object-storage policy remains deferred. The accepted F03B offset-pagination and non-atomic profile-write limitations, deferred live-browser smoke, and historical volume-snapshot waiver remain explicit residuals. This does not close product requirements R01–R14/R06C or authorize production deployment, binary evidence storage, or unrelated features. See `docs/lld/M02_IDENTITY_PROFILE.md` and [ADR-11](../docs/architecture_decisions/ADR-11-IDENTITY.md).

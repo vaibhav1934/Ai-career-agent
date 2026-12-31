@@ -147,6 +147,32 @@ The direct F04 Stage 2 review corrected a regression in the v1 negation fix: aff
 | TC-M04-F04-01 | R01, R05, R06, R06C, R14 | M04-F04 | Gate A and isolated Gate B/migration checks pass; security, ownership, expiry, parser, generated-contract, frontend and regression evidence is recorded with exact commands/results | Passed (Local MVP; stated deferrals) |
 | TC-M04-F04-02 | R06, R06C, R14 | M04-F04 | M04 reports profile-vs-job findings only; resume-vs-job omission analysis and full R06C remain Pending until implemented and separately accepted in M05 | Pending |
 
+## M05 truthful resume generation planning
+
+The owner-directed [M05 LLD](../docs/lld/M05_RESUME_GENERATION.md) is authored on `docs/m05-lld`; implementation and acceptance are not implied. Resume-version approval is distinct from external-send approval. All criteria below and product R06, R06C, R07 and R08 remain Pending; M04's `TC-M04-F04-02` stays Pending until separately accepted.
+
+| Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
+|---|---|---|---|---|
+| TC-M05-F01-01 | R06, R14 | M05-F01 | Deterministic offline assembly uses only selected owned confirmed fact fields and explicitly opted-in identity fields; fixed output has complete exact-span provenance | Pending |
+| TC-M05-F01-02 | R01, R06 | M05-F01 | Unknown, foreign, unconfirmed, altered and unsupported fields fail verification; hostile job text cannot affect wording or introduce claims | Pending |
+| TC-M05-F01-03 | R06C, R14 | M05-F01 | Rubric v1 compares exact rendered fields; represented, omitted, not documented, insufficient evidence and uncertainty remain distinct with zero-requirement honesty | Pending |
+| TC-M05-F01-04 | R06C, R14 | M05-F01 | Mandatory/preferred ordering and static learning/interview prompts are deterministic, do not become claims, and reflect scan and vocabulary limits | Pending |
+| TC-M05-F01-05 | R06, R14 | M05-F01 | Typed pure domain and verifier have no framework, database, network or foreign repository imports; synthetic adversarial tests pass | Pending |
+| TC-M05-F02-01 | R01, R14 | M05-F02 | Isolated migrated schema enforces owner-composite restrictive FKs, immutable content and bounds; upgrade twice, downgrade/re-upgrade and M02/M03/M04 sentinels survive | Pending |
+| TC-M05-F02-02 | R06, R08 | M05-F02 | Debounced idempotent autosave, optimistic conflict and concurrent writes create at most one consistent immutable version and never silently lose edits | Pending |
+| TC-M05-F02-03 | R06, R07, R08 | M05-F02 | Resume approve/revoke binds owner, exact version, content hash and frozen artifact hash; new versions or source changes revoke approval; no external send is authorized | Pending |
+| TC-M05-F02-04 | R01, R06 | M05-F02 | Profile deletion hard-deletes private resume records/artifacts transactionally; fact/evidence edits or deletion stale affected versions and block export/approval | Pending |
+| TC-M05-F02-05 | R01, R14 | M05-F02 | Two-user IDOR, identical foreign/absent 404s, verified session, CSRF, exact Origin, streamed body limits and serialized owner quotas/rate limits pass | Pending |
+| TC-M05-F02-06 | R06, R14 | M05-F02 | ReportLab dependency/license/advisory review and Windows/Linux CI precede locking; fixed text-only offline PDF respects size/font bounds, frozen-byte hash and attachment/nosniff/no-store headers | Pending |
+| TC-M05-F02-07 | R01, R06C | M05-F02 | Draft/approved comparisons honor exact-version status and suppress revoked/disabled jobs; private success/error responses and logs disclose no sensitive content | Pending |
+| TC-M05-F02-08 | R14 | M05-F02 | Generated OpenAPI and TypeScript client match API, including validation/errors and conflict semantics; drift check passes | Pending |
+| TC-M05-F03-01 | R01, R14 | M05-F03 | Verified non-revalidating session gates all private requests/rendering; user switch, cache cleanup and delayed responses cannot leak data | Pending |
+| TC-M05-F03-02 | R06, R06C | M05-F03 | Resume and job-detail views show exact provenance, candidate-asserted evidence caveats, honest omission categories and draft/approved/stale badges | Pending |
+| TC-M05-F03-03 | R06, R08 | M05-F03 | Selection/identity opt-in, autosave, conflict, approval/revocation and export flows handle rapid actions and errors without false success | Pending |
+| TC-M05-F03-04 | R01, R06C, R14 | M05-F03 | Hostile text remains text; unsafe job links are non-links; revoked sources and keyboard/accessibility behavior are tested | Pending |
+| TC-M05-F04-01 | R01, R06, R06C, R14 | M05-F04 | Fresh Gate A, isolated Gate B, migrated-schema/sentinel, PDF platform, dependency and secret-scan results are recorded exactly | Pending |
+| TC-M05-F04-02 | R06, R06C, R07, R08 | M05-F04 | Independent security/privacy and version-approval review, browser evidence and handover record actual limitations and approved deferrals without claiming external-send approval | Pending |
+
 ## M01-F01 proposed tests
 | Test ID | Acceptance | Evidence | Status |
 |---|---|---|---|
