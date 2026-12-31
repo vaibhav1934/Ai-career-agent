@@ -1,4 +1,5 @@
 # Requirements traceability
+The verification-script tooling evidence is recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md#verification-script-tooling). Mocked container operations do not establish real Docker isolation, and this tooling change does not alter product acceptance statuses.
 Quality-tooling evidence is recorded separately in `docs/handover/TEST_REPORT.md`; adding tests does not by itself change any F01 acceptance status. The remediation resolves the reported lint diagnostics locally, but browser-runtime and container-isolation validation remain pending in `docs/handover/KNOWN_ISSUES.md`.
 Product requirement tests below remain pending; executed M01 foundation tests are recorded separately. M02-F01 was implemented, with historical local and hosted test evidence recorded below, and the owner approved its merge. The code review was AI-assisted without rerunning tests; no human independent review is claimed. Some F01 criteria remain partial, and the merge record does not establish a separate F01 closure decision or M02 milestone closure. Criterion-by-criterion status is recorded below.
 

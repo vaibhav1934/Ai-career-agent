@@ -1,5 +1,16 @@
 # Test Report
 
+## Verification script tooling
+
+The `chore/verify-script` change adds explicit baseline, offline Gate A, disposable-database Gate B, online audit, and committed-range secret-scan modes. It does not change product acceptance or authorize use of protected volumes. Compare the branch with `git diff --stat main...HEAD`; the commit and post-commit results are reported with the PR.
+
+| Command | Actual result |
+|---|---|
+| `.\scripts\verify.tests.ps1` | Passed six mocked Gate B scenarios: success, unsafe mount, start failure, pytest failure, removal failure, and container still present. These mocks do not validate Docker isolation. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: lock check (56 packages), Ruff (49 formatted files), mypy (49 files), 55 backend tests passed and one database-backed test deselected, API contract check, web lint/typecheck/build, 44 web tests, and readiness HTTP 200. |
+
+The first Gate A invocation failed because the pinned project-local pnpm was absent; pnpm 12.31.0 was explicitly installed from the npm cache into ignored `node_modules\.verify-tools`. Two subsequent runs failed because the offline test selection included a database-backed case; the final selection excludes it. The offline flags do not provide an OS-level network sandbox. Actual Gate B and online audit were not run for this tooling task. Baseline and committed-range secret scanning require a clean commit and are post-commit checks.
+
 ## M03-F02 deadline review remediation
 
 The owner authorized shared subprocess supervision for normalization and DNS resolution. Startup and communication run in a daemon worker; a deadline cancellation schedules child termination and pipe cleanup without blocking the caller, with a 0.25-second child wait. The service preserves an existing ingestion error if advisory-lock cleanup fails, invalidating the connection. The rate reservation remains durable; a failed fetch does not reconcile jobs. Daemon workers or pipe closers can remain until a stalled operating-system call returns, and termination failures are logged; this is not a guarantee of an absolute end-to-end deadline or immediate resource reclamation.
