@@ -151,6 +151,10 @@ The direct F04 Stage 2 review corrected a regression in the v1 negation fix: aff
 
 The owner-directed [M05 LLD](../docs/lld/M05_RESUME_GENERATION.md) is authored on `docs/m05-lld`; implementation and acceptance are not implied. Resume-version approval is distinct from external-send approval. All criteria below and product R06, R06C, R07 and R08 remain Pending; M04's `TC-M04-F04-02` stays Pending until separately accepted.
 
+M05-F01 is implemented locally on `feature/m05-f01` with synthetic pure-domain tests and Gate A evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md). This is not independent review or owner acceptance; all rows below remain Pending. Session ownership, source permissions, persisted versions, exports and approvals require later integration.
+
+The direct Stage 2 review corrected a medium-severity R06C reporting defect: classified job requirements were incorrectly reported as unclassified when profile mapping was uncertain. The regression and fresh local checks are recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md); this review does not imply owner acceptance.
+
 | Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
 |---|---|---|---|---|
 | TC-M05-F01-01 | R06, R14 | M05-F01 | Deterministic offline assembly uses only selected owned confirmed fact fields and explicitly opted-in identity fields; fixed output has complete exact-span provenance | Pending |

@@ -1,6 +1,10 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M05-F01 — local implementation
+
+The owner authorized the pure-domain F01 slice from `main` at `b2606e1726873b8b2a0089326396379a30b026ef`. The branch adds deterministic span assembly, independent verification, exact snapshot/content fingerprints and rubric-v1 omission analysis, plus synthetic tests and Gate A wiring. See [TEST_REPORT](../docs/handover/TEST_REPORT.md) for actual checks and [CODEBASE_MAP](../docs/handover/CODEBASE_MAP.md) for the module boundary. No persistence, API, PDF, frontend, dependency or approval behavior is added. All `TC-M05-*` and product R06/R06C/R07/R08 remain Pending; review and owner acceptance remain outstanding. Use `git log -1 --format=%H` and `git diff --stat main...HEAD` to identify the local commit and diff.
+
 ## M05 LLD and slice plan — documentation branch
 
 The owner directed docs-only planning from `main` at `ef1691baffc0884270abbdd9886c54943f9a3beb`. The [M05 LLD](../docs/lld/M05_RESUME_GENERATION.md) records deterministic generation and provenance, draft/approved R06C previews, immutable versions and resume-only approval, transactional deletion, PDF export and security bounds. `docs/m05-lld` is authored; M05-F01 through F04 and all `TC-M05-*` criteria in [TRACEABILITY](./TRACEABILITY.md#m05-truthful-resume-generation-planning) remain Pending. No application, dependency, migration or contract change is included; review and separate implementation authorization remain necessary. Product R06, R06C, R07 and R08 remain Pending.
