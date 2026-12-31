@@ -9,3 +9,5 @@ Read docs/SOURCE_OF_TRUTH.md, relevant LLD, ADRs and planning/TRACEABILITY.md be
 - Use project-specific environment variables and never commit secrets.
 - Run PostgreSQL and future infrastructure services in containers.
 - Do not perform global installations, administrator operations or system configuration changes without explicit owner approval.
+- Never access Docker volumes `ai-career-agent_postgres_data` or `ai-career-agent-postgres-backup-20261229-f01`, or run `scripts/f03_acceptance.ps1`.
+- Never modify, delete or push `preserve/quality-tooling-worktree-2026-12-29`, or weaken CI checks or secret scanning.
