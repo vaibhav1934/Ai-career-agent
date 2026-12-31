@@ -1,5 +1,27 @@
 # Test Report
 
+## M03-F02 deadline review remediation
+
+The owner authorized shared subprocess supervision for normalization and DNS resolution. Startup and communication run in a daemon worker; a deadline cancellation schedules child termination and pipe cleanup without blocking the caller, with a 0.25-second child wait. The service preserves an existing ingestion error if advisory-lock cleanup fails, invalidating the connection. The rate reservation remains durable; a failed fetch does not reconcile jobs. Daemon workers or pipe closers can remain until a stalled operating-system call returns, and termination failures are logged; this is not a guarantee of an absolute end-to-end deadline or immediate resource reclamation.
+
+| Command | Actual result |
+|---|---|
+| `uv run --locked ruff check apps/backend/src apps/backend/tests` | Passed. |
+| `uv run --locked ruff format --check apps/backend/src apps/backend/tests` | Passed; 49 files. |
+| `uv run --locked mypy apps/backend/src` | Passed; 27 files. |
+| `uv run --locked mypy apps/backend/src apps/backend/tests` | Passed; 49 files. |
+| `uv lock --check` | Passed; 56 packages resolved. |
+| `uv audit --locked --preview-features audit-command` | Passed; 55 packages, no known vulnerabilities or adverse statuses. |
+| `npm exec --yes --package=pnpm@12.31.0 -- pnpm api:check` | Passed; contracts current. |
+| `uv run --locked pytest apps/backend/tests/test_greenhouse.py -q` | Passed; 35 tests offline, with a synthetic test database name and `PYTHONPATH` set. |
+| `uv run --locked pytest apps/backend/tests` | Passed against disposable PostgreSQL: 262 passed, 5 skipped in 82.02 seconds. |
+| `uv run --locked python apps/backend/tests/db_safety.py` | Exit 0 against the isolated database. |
+| `uv run --locked alembic -c alembic.ini upgrade head`, `downgrade 4d7b8e3f012a`, `upgrade head` | All exited 0 from `apps/backend`. |
+
+PostgreSQL used pinned image `postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`, loopback port 55747, and disposable container `cdd9ad66666f7c1e2c5d1601e40e447351ab94890c9e2fb23b3485590e5607fc`. Before tests, `.Mounts` was `[]` and the data directory was tmpfs. The exact container was removed and its absence verified; no named PostgreSQL volume was accessed.
+
+The first full suite produced 7 failures because existing tests patched the old subprocess location; these were corrected and the suite rerun. That first run included existing `.invalid` hostname-resolution tests which may have queried the configured DNS resolver; subsequent runs simulate those failures without a live DNS lookup. An initial targeted run failed from missing `PYTHONPATH`; static-check iterations also caught formatting, lint and test-type issues, all corrected before the final passes above. Independent review, owner acceptance, the HTTP trigger and production gates remain pending. The committed-range secret scan and PR are post-commit actions; see the task handover for their actual results.
+
 ## M03-F02 local implementation — independent review pending
 
 Baseline: clean `main` at `9f2e6d78aaf2b22234554e6d2fb7325e983e1531`; preserved branch was `d770046e4a98e08d6b216acc4d94d2afcf218ac9`. The owner approved disabling pre-existing enabled sources during migration, without inventing organizations. No existing or backup PostgreSQL volume was accessed, no live Greenhouse request was made by automated tests, and no F03/F04 or HTTP trigger was added. Changes and eventual local commit are inspectable using `git diff --stat main...HEAD` and `git log main..HEAD`.

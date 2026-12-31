@@ -1,7 +1,6 @@
 import html
 import json
 import os
-import subprocess
 import sys
 import unicodedata
 from dataclasses import asdict
@@ -12,9 +11,10 @@ from typing import Any
 
 import httpx2
 from bs4 import BeautifulSoup
+from core.subprocess_deadline import run_with_deadline
 
 from job_catalog.domain import MAX_BATCH_SIZE, FixtureJob, ValidatedBatch, validate_batch
-from job_catalog.egress import DECOMPRESSED_LIMIT, EgressFailure, fetch_board
+from job_catalog.egress import DECOMPRESSED_LIMIT, EgressFailure, IngestionTimeout, fetch_board
 
 
 def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -124,7 +124,7 @@ def fetch_snapshot(token: str, organization: str, deadline: float) -> ValidatedB
         raise EgressFailure("provider unavailable; use manual fallback") from error
     remaining = deadline - monotonic()
     if remaining <= 0:
-        raise EgressFailure("ingestion deadline exceeded")
+        raise IngestionTimeout("ingestion deadline exceeded")
     environment = {
         key: value
         for key, value in os.environ.items()
@@ -132,28 +132,17 @@ def fetch_snapshot(token: str, organization: str, deadline: float) -> ValidatedB
     }
     worker = Path(__file__).with_name("_greenhouse_normalizer.py")
     try:
-        process = subprocess.Popen(  # noqa: S603 - fixed Python executable and worker, input via stdin
+        output, returncode = run_with_deadline(
             [sys.executable, "-I", str(worker)],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            env=environment,
+            request,
+            deadline,
+            environment,
         )
-        try:
-            output, _ = process.communicate(request, timeout=max(0.0, deadline - monotonic()))
-        except subprocess.TimeoutExpired as error:
-            process.kill()
-            process.communicate()
-            raise EgressFailure("ingestion deadline exceeded") from error
-        finally:
-            if process.poll() is None:
-                process.kill()
-                process.communicate()
+    except TimeoutError as error:
+        raise IngestionTimeout("ingestion deadline exceeded") from error
     except OSError as error:
         raise EgressFailure("normalization unavailable") from error
-    if process.returncode:
+    if returncode:
         raise EgressFailure("invalid provider response; use manual fallback")
     try:
         result = json.loads(output)

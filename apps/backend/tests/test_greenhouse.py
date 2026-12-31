@@ -1,17 +1,21 @@
 import gzip
 import json
 import ssl
+import subprocess
 import sys
 import uuid
 from collections.abc import Iterable
+from threading import Event
 from time import monotonic
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import httpcore2
 import pytest
+from core import resolver
 from job_catalog import cli, egress, greenhouse
-from job_catalog.egress import EgressFailure
+from job_catalog.egress import EgressFailure, IngestionTimeout
+from psycopg import OperationalError
 
 
 class FakeStream(httpcore2.NetworkStream):
@@ -270,3 +274,102 @@ def test_cli_failure_is_structured_and_redacted(
     assert json.loads(result.err)["status"] == "manual_fallback"
     assert "sensitive provider text" not in result.err
     engine.return_value.dispose.assert_called_once()
+
+
+def test_normalization_expired_before_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(greenhouse, "fetch_board", lambda *args: _payload([]))
+    with (
+        patch("core.subprocess_deadline.subprocess.Popen") as popen,
+        pytest.raises(IngestionTimeout),
+    ):
+        greenhouse.fetch_snapshot("synthetic", "Synthetic", monotonic() - 1)
+    popen.assert_not_called()
+
+
+@pytest.mark.parametrize("target", ["normalizer", "resolver"])
+@pytest.mark.parametrize("stall_startup", [False, True])
+def test_subprocess_timeout_cleanup_is_bounded(
+    target: str, stall_startup: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(greenhouse, "fetch_board", lambda *args: _payload([]))
+    spawned, release, killed, reaped = Event(), Event(), Event(), Event()
+    child = MagicMock()
+    child.stdin, child.stdout, child.stderr = MagicMock(), MagicMock(), MagicMock()
+    child.kill.side_effect = killed.set
+
+    def wait(*args: object, **kwargs: object) -> None:
+        reaped.set()
+        raise subprocess.TimeoutExpired("synthetic", 0.25)
+
+    child.wait.side_effect = wait
+
+    def communicate(*args: object, **kwargs: object) -> tuple[str, str]:
+        spawned.set()
+        assert release.wait(5)
+        raise subprocess.TimeoutExpired("synthetic", 0.1)
+
+    child.communicate.side_effect = communicate
+
+    def popen(*args: object, **kwargs: object) -> MagicMock:
+        if stall_startup:
+            spawned.set()
+            assert release.wait(5)
+        return child
+
+    try:
+        with patch("core.subprocess_deadline.subprocess.Popen", side_effect=popen):
+            start = monotonic()
+            if target == "normalizer":
+                with pytest.raises(IngestionTimeout):
+                    greenhouse.fetch_snapshot("synthetic", "Synthetic", start + 0.15)
+            else:
+                with pytest.raises(OperationalError, match="resolution deadline exceeded"):
+                    resolver._resolve_in_child(["synthetic.invalid"], 443, start + 0.15)
+            assert monotonic() - start < 1
+            assert spawned.is_set()
+            release.set()
+            assert killed.wait(2)
+            assert reaped.wait(2)
+            child.wait.assert_called_once_with(timeout=0.25)
+            for pipe in (child.stdin, child.stdout, child.stderr):
+                for _ in range(100):
+                    if pipe.close.called:
+                        break
+                    Event().wait(0.01)
+                pipe.close.assert_called_once_with()
+    finally:
+        release.set()
+
+
+def test_blocked_pipe_close_and_reaping_do_not_block_caller(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(greenhouse, "fetch_board", lambda *args: _payload([]))
+    release, killed, closing, waiting = Event(), Event(), Event(), Event()
+    child = MagicMock()
+    child.stdin, child.stdout, child.stderr = MagicMock(), MagicMock(), None
+    child.kill.side_effect = killed.set
+
+    def blocked_close() -> None:
+        closing.set()
+        release.wait(5)
+
+    def blocked_wait(*args: object, **kwargs: object) -> None:
+        waiting.set()
+        release.wait(5)
+        raise subprocess.TimeoutExpired("synthetic", 0.25)
+
+    child.stdin.close.side_effect = blocked_close
+    child.wait.side_effect = blocked_wait
+    child.communicate.side_effect = lambda **kwargs: release.wait(5)
+    try:
+        with patch("core.subprocess_deadline.subprocess.Popen", return_value=child):
+            start = monotonic()
+            with pytest.raises(IngestionTimeout):
+                greenhouse.fetch_snapshot("synthetic", "Synthetic", start + 0.15)
+            assert monotonic() - start < 1
+            assert killed.wait(2)
+            assert closing.wait(2)
+            assert waiting.wait(2)
+    finally:
+        release.set()

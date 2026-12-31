@@ -1,3 +1,5 @@
+import logging
+import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from time import monotonic
@@ -16,6 +18,7 @@ from job_catalog.models import CanonicalJob, JobSource, JobSourceObservation
 
 CatalogRow = tuple[CanonicalJob, JobSourceObservation, JobSource]
 _GLOBAL_RUN_LOCK_NAMESPACE = 1295201075
+_LOG = logging.getLogger(__name__)
 
 
 def _source_lock_key(source_id: UUID) -> int:
@@ -142,14 +145,22 @@ class CatalogService:
                         raise EgressFailure("ingestion deadline exceeded")
                 return IngestionResult(len(batch.jobs), batch.rejected_url_count)
             finally:
+                active_error = sys.exception()
                 try:
                     if connection.in_transaction():
                         connection.rollback()
                     connection.execute(text("SELECT pg_advisory_unlock_all()"))
                     connection.commit()
                 except SQLAlchemyError:
-                    connection.invalidate()
-                    raise
+                    _LOG.warning("Advisory lock cleanup failed; invalidating connection")
+                    try:
+                        connection.invalidate()
+                    except SQLAlchemyError:
+                        _LOG.warning("Advisory lock connection invalidation failed")
+                        if active_error is None:
+                            raise
+                    if active_error is None:
+                        raise
 
     def list_jobs(
         self, *, limit: int, after: UUID | None, source_id: UUID | None, status: str

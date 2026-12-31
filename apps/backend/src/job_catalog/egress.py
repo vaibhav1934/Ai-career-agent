@@ -24,6 +24,10 @@ class EgressFailure(Exception):
     """A safe, non-payload-bearing failure for manual fallback."""
 
 
+class IngestionTimeout(EgressFailure):
+    """The ingestion deadline expired."""
+
+
 def _remaining(deadline: float, limit: float | None = None) -> float:
     remaining = deadline - monotonic()
     if remaining <= 0:

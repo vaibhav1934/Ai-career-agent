@@ -10,7 +10,7 @@ from core.database import database_deadline
 from identity.service import IdentityStore
 from job_catalog import repository
 from job_catalog.domain import validate_batch
-from job_catalog.egress import EgressFailure
+from job_catalog.egress import EgressFailure, IngestionTimeout
 from job_catalog.models import JobSource, JobSourceObservation
 from job_catalog.service import CatalogService
 from sqlalchemy import select, text
@@ -112,6 +112,58 @@ def test_rate_reservation_survives_failure(identity_store: IdentityStore) -> Non
             ),
             {"source": source},
         )
+    with patch("job_catalog.service.fetch_snapshot", return_value=validate_batch([])):
+        service.ingest_greenhouse(source)
+
+
+def test_normalization_timeout_releases_locks_without_reconciliation(
+    identity_store: IdentityStore,
+) -> None:
+    source = _source(identity_store)
+    service = CatalogService(identity_store.sessions)
+    service.ingest_fixture(source, [_job()])
+    with (
+        patch(
+            "job_catalog.service.fetch_snapshot",
+            side_effect=IngestionTimeout("ingestion deadline exceeded"),
+        ),
+        pytest.raises(IngestionTimeout),
+    ):
+        service.ingest_greenhouse(source)
+    assert _observation(identity_store) == ("active", 0)
+    _allow_next_request(identity_store, source)
+    with patch("job_catalog.service.fetch_snapshot", return_value=validate_batch([])):
+        service.ingest_greenhouse(source)
+    assert _observation(identity_store) == ("stale", 1)
+
+
+def test_normalization_timeout_survives_broken_lock_connection(
+    identity_store: IdentityStore,
+) -> None:
+    source = _source(identity_store)
+    service = CatalogService(identity_store.sessions)
+    service.ingest_fixture(source, [_job()])
+
+    def fail_after_disconnect(*args: object) -> object:
+        with identity_store.sessions.begin() as session:
+            pid = session.scalar(
+                text(
+                    "SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND granted "
+                    "AND objsubid = 2 AND classid::bigint = 1295201075 AND objid::bigint = 0 "
+                    "AND pid <> pg_backend_pid()"
+                )
+            )
+            assert isinstance(pid, int)
+            assert session.scalar(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})
+        raise IngestionTimeout("ingestion deadline exceeded")
+
+    with (
+        patch("job_catalog.service.fetch_snapshot", side_effect=fail_after_disconnect),
+        pytest.raises(IngestionTimeout),
+    ):
+        service.ingest_greenhouse(source)
+    assert _observation(identity_store) == ("active", 0)
+    _allow_next_request(identity_store, source)
     with patch("job_catalog.service.fetch_snapshot", return_value=validate_batch([])):
         service.ingest_greenhouse(source)
 
