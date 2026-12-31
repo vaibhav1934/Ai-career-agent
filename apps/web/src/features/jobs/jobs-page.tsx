@@ -42,6 +42,7 @@ function JobResults() {
   if (!ready) return <p role="status">Checking your session…</p>;
   return (
     <>
+      <p><Link href="/matches">Find matching jobs</Link></p>
       <form onSubmit={applySource} noValidate>
         <label htmlFor="job-status">Status</label>
         <select id="job-status" value={status} disabled={!enabled} onChange={(event) => {
