@@ -1,6 +1,6 @@
 # M03 - Public Job Discovery and Normalization Low-Level Design
 
-**Status:** Owner-approved architecture decisions recorded; planning PR only. M03-F01 through F04 and all M03 acceptance cases are Pending; no slice is implemented or authorized by this document alone.
+**Status:** Owner-approved architecture decisions recorded. M03-F01 was subsequently authorized and implemented locally; independent review and merge are pending. F02 through F04 and all acceptance cases remain Pending; this document alone does not authorize a slice.
 **Baseline:** `main` merge `9c55b73fa78141dad7d58c30a270bcf9cf8d1dab`, following M02 Local MVP closure.
 **Requirements:** R03 permitted shared discovery; R04 normalization, provenance and freshness; R01 private-data isolation; R14 modularity and extensibility. R06 truthfulness constrains downstream use but matching and resume generation are outside M03.
 **References:** [Source of Truth](../SOURCE_OF_TRUTH.md), [HLD](../HLD.md), [threat model](../security/THREAT_MODEL.md), [ADR register](../architecture_decisions/ADR_REGISTER.md), [traceability](../../planning/TRACEABILITY.md).
@@ -31,7 +31,7 @@ flowchart LR
   Profile[Private candidate profile] -. no ingestion dependency .- Service
 ```
 
-`apps/backend/src/job_catalog/` is planned, not present today. Domain types and normalization are framework-independent; service orchestrates a source run; repository owns SQL; routes are thin; source adapters map provider responses to bounded domain inputs. `core` retains the shared declarative `Base` and existing ownership mechanisms. `main.py` wires the router; no direct access to private profile repositories is allowed. FastAPI is the OpenAPI source; generated TypeScript files are generated, never hand-edited.
+`apps/backend/src/job_catalog/` is implemented locally for F01. Domain types and normalization are framework-independent; service orchestrates a source run; repository owns SQL; routes are thin; source adapters map provider responses to bounded domain inputs. `core` retains the shared declarative `Base` and existing ownership mechanisms. `main.py` wires the router; no direct access to private profile repositories is allowed. FastAPI is the OpenAPI source; generated TypeScript files are generated, never hand-edited.
 
 The catalog's public records are distinct from private user data even though stored in PostgreSQL. Read API access follows the existing verified-session boundary in this MVP. No catalog table contains candidate identifiers, profiles, facts, resumes, session material or personalized searches. The authenticated trigger is an operational action, not an ordinary user's right merely because their email is verified.
 
@@ -115,7 +115,7 @@ F03A introduces only the minimum primitives used by M03, alongside existing M02 
 
 | Slice | Scope and dependency | Status |
 |---|---|---|
-| M03-F01 | Public catalog foundation, registry, schema and explicit migration, offline fixture ingestion, read/list/detail API, generated contracts and negative/migration tests. No live egress or operational trigger. | Pending |
+| M03-F01 | Public catalog foundation, registry, schema and explicit migration, offline fixture ingestion, read/list/detail API, generated contracts and negative/migration tests. No live egress or operational trigger. | Locally implemented; review and merge pending |
 | M03-F02 | Depends on F01 and source/operational decisions: Greenhouse JSON adapter, `httpx2` bounded connection-time SSRF controls, explicit CLI and separately approved authenticated local trigger, freshness and denial handling, offline fixtures and network-negative tests. | Pending |
 | M03-F03A | Tailwind v4 and narrowly selected shadcn/Radix UI foundation; preserve M02 UX and existing ESLint, typecheck, `next build` and 44 Vitest tests. May proceed independently of F02 after approval. | Pending |
 | M03-F03B | Depends on F01 and F03A: typed jobs list/filter/detail UI, provenance, freshness and safe rendering. Adapter evidence depends on F02. | Pending |

@@ -1,5 +1,13 @@
 # API Inventory
 
+### M03-F01 catalog APIs — local implementation, review pending
+
+- `GET /api/v1/jobs`: verified session; `limit` 1–100 (default 50), optional UUID `after` and `source_id`, and `status` (`active` by default, `stale`, or `removed`). Returns `{items, next_after}` in UUID order. Cursor pagination is not a snapshot under concurrent changes.
+- `GET /api/v1/jobs/{job_id}`: verified session; public job text, source attribution and observation freshness, or generic 404. Unsafe source URLs are null. Disabled or revoked sources are not published.
+- Both routes use no-store responses, generic validation/database/unhandled errors, and the existing credentialed CORS policy. There is no catalog mutation API, source-list API, live egress or operator trigger in F01. OpenAPI and TypeScript are generated, not manually edited.
+
+Local test evidence is in [TEST_REPORT](TEST_REPORT.md); independent review and merge remain pending.
+
 FastAPI remains the API contract source of truth. The canonical generated OpenAPI document is `packages/contracts/openapi.json`; generated TypeScript types are in `packages/api-client/src/generated.ts`. The reusable `@ai-career-agent/api-client` exports a typed client.
 
 Implemented M01 health endpoints:

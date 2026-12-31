@@ -13,11 +13,11 @@ Before each epic: write detailed LLD, API/schema, security cases, tests and acce
 
 ## M03 job discovery - planning only
 
-The owner selected Greenhouse's public JSON Job Board API, an explicit allowlist of board tokens, bounded manually invoked ingestion, and the `job_catalog` module; see [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). No employer token or permission record is approved yet. Operator-trigger authorization, numerical rate/size/timeout/freshness limits and retention remain implementation gates. Product requirements R01-R14/R06C remain Pending; M03 planning does not authorize implementation.
+The owner selected Greenhouse's public JSON Job Board API, an explicit allowlist of board tokens, bounded manually invoked ingestion, and the `job_catalog` module; see [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). F01 was separately authorized and implemented locally; review and merge remain pending. No employer token or permission record is approved yet. Operator-trigger authorization, F02 network/rate/timeout/freshness limits and retention remain implementation gates. Product requirements R01-R14/R06C remain Pending; the planning decision does not authorize later slices.
 
 | Slice | Scope | Status |
 |---|---|---|
-| M03-F01 | Public catalog registry/schema, explicit migration, offline fixture ingestion, read/list/detail API and generated contracts; negative/migration tests | Pending |
+| M03-F01 | Public catalog registry/schema, explicit migration, offline fixture ingestion, read/list/detail API and generated contracts; negative/migration tests | Locally implemented; review and merge pending |
 | M03-F02 | Greenhouse JSON adapter, bounded safe egress, explicit CLI and separately approved authenticated local operator trigger, freshness and offline security tests | Pending |
 | M03-F03A | Tailwind v4 and selectively added shadcn/Radix primitives without M02 regressions | Pending |
 | M03-F03B | Typed jobs listing/filter/detail, provenance and freshness UI without matching/resume claims | Pending |
