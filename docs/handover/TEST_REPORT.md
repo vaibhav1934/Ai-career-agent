@@ -16,6 +16,16 @@ Branch `fix/web-container-and-deadlock` from `main` at `0287455516bf417be321f73c
 
 The five skips are the opt-in Keycloak outage/recovery and dedicated M02 migration tests. No live login or browser journey was run against the rebuilt stack.
 
+### Fail-first (Red/Green) evidence
+
+| Regression check | Red (without fix) | Green (with fix) |
+|---|---|---|
+| `web-container` CI job scripts, run unchanged from the committed `ci.yml` on random ports | On an export of `main`: verify step exit 22, `curl` received HTTP 500, 31 Turbopack error log lines | `/`, `/profile`, `/jobs`, `/matches` returned 200; exit 0; no Turbopack errors |
+| `test_match_creation_does_not_deadlock_with_fact_insert` | With `main`'s `job_matches/service.py`: `DeadlockDetected` | Passed |
+| `test_concurrent_match_creation_waits_for_the_owner_lock` (guard; serialization already worked before the fix) | Mutation with the owner lock removed: failed | Passed |
+
+The CI script now probes `${WEB_PORT:-3000}` so it can run beside a host dev server on port 3000; the hosted default is unchanged.
+
 ## Enterprise UI/UX polish — local implementation
 
 The local `feat/enterprise-ui-polish` slice is implementation commit `8fb5a8fee2fdd69a95215b2eed705e4ab3e652c0`. It adds a session-aware shared shell with verified-user navigation, an account/sign-out control, a skip link, and responsive navigation wrapping. It refreshes home/profile/jobs/matches hierarchy and loading, empty, source-metadata, and coverage presentation without changing APIs, contracts, dependencies, or session handling. The app-shell regression checks verified-user navigation and privacy during session revalidation. These are jsdom/component and build checks, not a real-browser E2E, screenshot, visual-regression, or manual accessibility sign-off.
