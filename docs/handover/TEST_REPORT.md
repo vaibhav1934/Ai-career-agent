@@ -1,5 +1,17 @@
 # Test Report
 
+## M03-F03B targeted review and pagination remediation
+
+The requested direct review identified a pagination race: two clicks batched before the disabled state rendered could start two next-page requests, with the second cancelling the first. The list now requests the next page with `cancelRefetch: false`, so an already-running request is reused. The focused synthetic regression initially observed three total requests instead of two; after the fix it passed with one next-page request.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch feature/m03-f03b -ExpectedHead 26080ebdad663ba036adcd9b4470e8de247d6b51 -ExpectedMain e707cfe2e8bf1ab68cfb9e99e3e291bf09e07d62` | Passed; clean branch, HEAD, main and protected ref verified. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests\jobs.test.tsx --environment jsdom -t 'does not issue duplicate next-page requests'` | Initially failed: three requests rather than two. After the fix, one test passed and 30 were skipped by the selector. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: 55 offline backend tests passed and one deselected; 90 web tests passed; lock, Ruff, mypy, API drift, web lint, typecheck, production build and readiness passed. Readiness emitted the existing Node module-type warning. |
+
+This focused review and synthetic test evidence do not establish full live-browser accessibility, production readiness or owner acceptance. `TC-M03-F03B-01` and `TC-M03-F03B-02` remain Pending. The committed-range secret scan is a post-commit check; inspect the final branch commit and diff with `git log main..HEAD` and `git diff --stat main...HEAD`.
+
 ## M03-F03B typed jobs UI — local implementation
 
 The owner authorized local implementation from clean `main` at `e707cfe2e8bf1ab68cfb9e99e3e291bf09e07d62`. The jobs list and detail use the generated client with user-keyed, no-store queries, abort signals and no automatic retries. Revalidation hides results; a synchronous session-identity check fences denial side effects. A 403 triggers session revalidation and blocks automatic refetch until the user retries. A silent refresh that supersedes a visible refresh now completes the revalidation gate. The UI shows the single observation exposed by the API, validates source UUID input and HTTPS navigation, and renders job text as text. No backend, OpenAPI, dependency or lockfile changes were made.

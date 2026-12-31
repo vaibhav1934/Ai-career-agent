@@ -70,7 +70,7 @@ function JobResults() {
           )}
           {query.hasNextPage && (
             <Button disabled={query.isFetchingNextPage} onClick={() => {
-              if (enabled && canRequest()) void query.fetchNextPage();
+              if (enabled && canRequest()) void query.fetchNextPage({ cancelRefetch: false });
             }}>
               {query.isFetchingNextPage ? "Loading more…" : query.isFetchNextPageError ? "Retry loading more" : "Load more"}
             </Button>

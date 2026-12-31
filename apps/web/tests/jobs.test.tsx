@@ -149,6 +149,21 @@ describe("M03-F03B jobs", () => {
     expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
   });
 
+  it("does not issue duplicate next-page requests for rapid repeated clicks", async () => {
+    const pending = deferred<Response>();
+    const { requests } = setupJobs((request) => new URL(request.url).searchParams.has("after")
+      ? pending.promise : response(page([job()], firstId)));
+    renderWithSession(<JobsPage />);
+    const more = await screen.findByRole("button", { name: "Load more" });
+    act(() => {
+      fireEvent.click(more);
+      fireEvent.click(more);
+    });
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await act(async () => pending.resolve(response(page([job(secondId, "Second job")]))));
+    expect(await screen.findByRole("link", { name: "Second job" })).toBeInTheDocument();
+  });
+
   it("renders provenance, freshness and hostile content as text with a safe external link", async () => {
     const hostile = "<img src=x onerror=alert(1)>\n<script>bad()</script>";
     const item = { ...job(), title: hostile, description: hostile, status: "removed" as const };

@@ -1,4 +1,5 @@
 # Requirements traceability
+The M03-F03B targeted review and duplicate-pagination remediation have local evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03b-targeted-review-and-pagination-remediation); acceptance and F04 remain Pending.
 M03-F03B has local synthetic component and Gate A evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03b-typed-jobs-ui--local-implementation). `TC-M03-F03B-01` and `TC-M03-F03B-02` remain Pending independent review and owner/release-gate acceptance; no F04 or production approval is implied.
 The targeted M03-F03A session and visibility fixes have local evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03a-targeted-session-and-visibility-remediation). This is not a complete adversarial review or owner acceptance; future mutation consumers need stale-completion fencing.
 M03-F03A has local foundation and session-cache isolation evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03a-frontend-foundation--local-implementation); browser regression assessment, independent review and owner acceptance remain pending. `TC-M03-F03A-01` and R01-R14/R06C remain Pending.
