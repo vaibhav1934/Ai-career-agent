@@ -1,5 +1,17 @@
 # Test Report
 
+## M04-F02 automated adversarial review
+
+The review of `main..8ce9ebf77960f43df5bfedd54aa9061e37374323` used a security-review agent despite the owner's request for a direct, non-delegated review. It found no confirmed exploitable vulnerability; it did not itself run tests. This is not a substitute for the requested direct review or owner approval. The review identified that existing tests compared 404 bodies but not all headers; the tests now compare status, body and headers for foreign, absent and expired runs and nested jobs, as well as invalid and foreign cursors.
+
+In-flight reads racing source revocation, snapshot expiry or cleanup were not exercised concurrently. Under normal transaction semantics a read started before revocation or expiry can finish afterward; no post-revocation access by a newly started read was established. The original implementation's earlier Gate B failure remains unexplained, as recorded below. All `TC-M04-*` rows remain Pending.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch feature/m04-f02 -ExpectedHead 8ce9ebf77960f43df5bfedd54aa9061e37374323 -ExpectedMain 80a811b7a45d8509e4b5e539f5b51561848cde9b` | Passed before review changes; branch, HEAD, main, clean worktree and protected ref verified. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed after test changes: 96 backend tests passed and one deselected, 91 web tests passed, and lock, lint, formatting, mypy, generated-contract, typecheck, build and readiness checks passed. The existing Node module-type warning appeared. |
+| `.\scripts\verify.ps1 -Mode gate-b -DowngradeTarget c13d7b092efa` | Passed after test changes: 332 backend tests passed, five skipped; Alembic upgrade, repeated upgrade, downgrade and re-upgrade passed. Disposable PostgreSQL was removed and its absence verified. The skips cover three opt-in Keycloak outage/restart tests and two tests requiring a dedicated disposable migration-cases database. |
+
 ## M04-F02 storage and API — local implementation under review
 
 The local branch adds owner-scoped snapshots and authenticated APIs, explicit migration `3a1cbe40f264`, profile mutation invalidation, bounded cleanup, typed reads and generated contracts. The domain retains rubric v1 and conservatively treats duplicate ambiguous requirements and negated candidate facts as uncertain; positive fact mapping requires an exact normalized vocabulary-alias label. A missing description is distinct from an empty one, and uncertain findings are excluded from coverage denominators. No frontend or dependency change is included. All `TC-M04-*` rows remain Pending until M04-F04 and owner acceptance.

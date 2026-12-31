@@ -210,14 +210,17 @@ def test_create_session_csrf_pagination_and_invalidation(identity_store: Identit
     absent = _request(app, "GET", f"{_PATH}/{uuid.uuid4()}/jobs", token=other)
     assert bad.status_code == foreign.status_code == absent.status_code == 404
     assert foreign.content == absent.content == bad.content
+    assert foreign.headers == absent.headers == bad.headers
     foreign_detail = _request(app, "GET", f"{_PATH}/{run}/jobs/{jobs[0]}", token=other)
     guessed_detail = _request(app, "GET", f"{_PATH}/{run}/jobs/{uuid.uuid4()}", token=token)
     assert foreign_detail.status_code == guessed_detail.status_code == 404
     assert foreign_detail.content == guessed_detail.content == absent.content
+    assert foreign_detail.headers == guessed_detail.headers == absent.headers
     other_run = _write(app, "POST", _PATH, other, other_csrf, {}).json()["run_id"]
     foreign_cursor = _request(app, "GET", f"{_PATH}/{other_run}/jobs?after={cursor}", token=other)
     assert foreign_cursor.status_code == 404
     assert foreign_cursor.content == absent.content
+    assert foreign_cursor.headers == absent.headers
     limited = _write(app, "POST", _PATH, token, csrf, {})
     assert limited.status_code == 429
     assert int(limited.headers["retry-after"]) > 0
@@ -308,7 +311,7 @@ def test_expiry_and_bounded_cleanup(identity_store: IdentityStore) -> None:
     app = _app(identity_store)
     token, csrf = _login(identity_store, subject="match-expiry")
     owner = _profile(identity_store, "match-expiry")
-    _jobs(identity_store, _source(identity_store), 1)
+    job = _jobs(identity_store, _source(identity_store), 1)[0]
     run = uuid.UUID(_write(app, "POST", _PATH, token, csrf, {}).json()["run_id"])
     live_run = uuid.uuid4()
     with identity_store.sessions.begin() as session:
@@ -331,8 +334,12 @@ def test_expiry_and_bounded_cleanup(identity_store: IdentityStore) -> None:
         record.expires_at = record.created_at + timedelta(hours=24)
     expired = _request(app, "GET", f"{_PATH}/{run}/jobs", token=token)
     missing = _request(app, "GET", f"{_PATH}/{uuid.uuid4()}/jobs", token=token)
-    assert expired.status_code == missing.status_code == 404
-    assert expired.content == missing.content
+    expired_detail = _request(app, "GET", f"{_PATH}/{run}/jobs/{job}", token=token)
+    missing_detail = _request(app, "GET", f"{_PATH}/{uuid.uuid4()}/jobs/{job}", token=token)
+    assert expired.status_code == missing.status_code == expired_detail.status_code == 404
+    assert missing_detail.status_code == 404
+    assert expired.content == missing.content == expired_detail.content == missing_detail.content
+    assert expired.headers == missing.headers == expired_detail.headers == missing_detail.headers
     with identity_store.sessions.begin() as session:
         assert cleanup_expired(session, batch_size=1) == 1
         assert cleanup_expired(session, batch_size=1) == 0
