@@ -1,5 +1,17 @@
 # Test Report
 
+## M03-F03A frontend foundation — local implementation
+
+The owner authorized the foundation and subsequently approved the minimal session-provider change needed to cancel and clear query data **before** an identity or verification-state change is published. A real `useQuery` observer test exposed stale data during an earlier provider-only design; that test passed after the session change. Existing M02 CSS rules and other M02 components remain unchanged. No jobs route or navigation was added.
+
+| Command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: lock check (56 packages), Ruff (49 formatted files), mypy (49 files), 55 backend tests passed and one database-backed test deselected, API contract check, web lint/typecheck/build, 51 web tests, and readiness HTTP 200. |
+| `.\scripts\verify.ps1 -Mode audit` | Passed: 55 Python packages with no known vulnerabilities or adverse statuses; pnpm audit found no known vulnerabilities. |
+| Project-local `pnpm --filter career-agent-web exec vitest run tests\query-provider.test.tsx tests\ui-foundation.test.tsx tests\session.test.tsx --environment jsdom` | Passed: 14 tests covering the foundation and existing session behavior. An earlier isolation test failed against the discarded provider-only design. |
+
+The generated production CSS was inspected: design-token, button, solid-border and accent-utility markers were present; selected Preflight reset sentinels were absent. An initial check for `--color-ui-accent` failed because `@theme inline` emits the underlying `--ui-accent` reference instead; the corrected check passed. The pnpm add initially inserted a release-age exception for Lucide 1.98.0; it was removed, and age-eligible 1.97.0 was installed without exceptions. pnpm reported the pre-existing ESLint 9.39.3 package as deprecated. Readiness emitted the existing Node module-type warning. Browser visual/accessibility assessment, independent review and owner acceptance remain pending; `TC-M03-F03A-01` and product requirement statuses are not marked passed. The committed-range secret scan is a post-commit check.
+
 ## Verification script tooling
 
 The `chore/verify-script` change adds explicit baseline, offline Gate A, disposable-database Gate B, online audit, and committed-range secret-scan modes. It does not change product acceptance or authorize use of protected volumes. Compare the branch with `git diff --stat main...HEAD`; the commit and post-commit results are reported with the PR.

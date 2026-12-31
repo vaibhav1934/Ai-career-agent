@@ -3,6 +3,7 @@
 import type { components } from "@ai-career-agent/api-client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError, checkResponse } from "@/src/lib/api";
+import { clearQueryClient, getQueryClient } from "@/src/lib/query-client";
 
 type User = components["schemas"]["CurrentUserResponse"];
 type Session = { status: "loading" } | { status: "anonymous" } |
@@ -23,14 +24,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const generation = useRef(0);
   const active = useRef<AbortController | null>(null);
   const pendingLogoutToken = useRef<string | null>(null);
+  const cacheIdentity = useRef("loading");
+
+  const updateSession = useCallback((next: Session) => {
+    const identity = next.status === "authenticated"
+      ? `${next.user.email_verified ? "verified" : "unverified"}:${next.user.id}`
+      : next.status;
+    if (identity !== cacheIdentity.current) {
+      clearQueryClient(getQueryClient());
+      cacheIdentity.current = identity;
+    }
+    setSession(next);
+  }, []);
 
   const expire = useCallback(() => {
     generation.current += 1;
     active.current?.abort();
     active.current = null;
     setRevalidating(false);
-    setSession({ status: "anonymous" });
-  }, []);
+    updateSession({ status: "anonymous" });
+  }, [updateSession]);
 
   const refresh = useCallback(async (reveal = true): Promise<User | null> => {
     const sequence = ++generation.current;
@@ -45,18 +58,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       });
       if (sequence !== generation.current) return null;
       if (result.response.status === 401) {
-        setSession({ status: "anonymous" });
+        updateSession({ status: "anonymous" });
         return null;
       }
       if (!result.response.ok || !result.data) {
-        if (reveal) setSession({ status: "unavailable" });
+        if (reveal) updateSession({ status: "unavailable" });
         return null;
       }
-      if (reveal) setSession({ status: "authenticated", user: result.data });
+      if (reveal) updateSession({ status: "authenticated", user: result.data });
       return result.data;
     } catch {
       if (reveal && sequence === generation.current && !controller.signal.aborted) {
-        setSession({ status: "unavailable" });
+        updateSession({ status: "unavailable" });
       }
       return null;
     } finally {
@@ -65,7 +78,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         if (reveal) setRevalidating(false);
       }
     }
-  }, []);
+  }, [updateSession]);
 
   useEffect(() => {
     let cancelled = false;
