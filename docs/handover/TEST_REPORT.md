@@ -26,6 +26,20 @@ The five skips are the opt-in Keycloak outage/recovery and dedicated M02 migrati
 
 The CI script now probes `${WEB_PORT:-3000}` so it can run beside a host dev server on port 3000; the hosted default is unchanged.
 
+### Direct Stage 2 review
+
+One medium issue was found and fixed: with the pre-change `ai-career-agent-web` image present, `docker compose up` without `--build` reused it, and it exited with `ENOENT mkdir .next/dev` under the new tmpfs layout (the same image returned 200 under `main`'s flags). The CI job now seeds a broken image under the service tag and starts the service without `--build`.
+
+| Check | Actual result |
+|---|---|
+| Updated `web-container` CI scripts before adding `pull_policy` | Red: Compose reused the seeded image (`exec /stale-image failed`); verify step failed. |
+| Same scripts after `pull_policy: build` | Green: image rebuilt; `/`, `/profile`, `/jobs`, `/matches` returned 200. |
+| Built image inspection with canary secrets | No canary in image history, env or files; no `.env`, key, `test-results` or `.npmrc` files; `docker stop` in 0.3 s. |
+| CI Trivy config scan on branch Dockerfiles; mutation removing `USER node` | Passed; mutation failed with `DS-0002` (HIGH), so CI catches a root web container. |
+| `scripts/f03_hardening_validation.ps1` (full Compose stack) | Ready 200, web auth shell 200, backend suite in Linux 378 passed / 5 skipped, db/backend/web hardening verified, volume recreation passed; then failed on its pre-existing stale revision assertion. |
+| Deadlock, owner-lock and rate-slot tests repeated 20 times | 60/60 passed. |
+| `.\scripts\verify.ps1 -Mode gate-a` and `-Mode gate-b -DowngradeTarget c13d7b092efa` | Passed: Gate A 139 backend (1 deselected) and 132 web tests; Gate B 378 passed, 5 skipped, with downgrade and re-upgrade. |
+
 ## Enterprise UI/UX polish — local implementation
 
 The local `feat/enterprise-ui-polish` slice is implementation commit `8fb5a8fee2fdd69a95215b2eed705e4ab3e652c0`. It adds a session-aware shared shell with verified-user navigation, an account/sign-out control, a skip link, and responsive navigation wrapping. It refreshes home/profile/jobs/matches hierarchy and loading, empty, source-metadata, and coverage presentation without changing APIs, contracts, dependencies, or session handling. The app-shell regression checks verified-user navigation and privacy during session revalidation. These are jsdom/component and build checks, not a real-browser E2E, screenshot, visual-regression, or manual accessibility sign-off.

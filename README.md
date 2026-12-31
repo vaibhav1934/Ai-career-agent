@@ -22,7 +22,7 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm check:f01
    ```
 
    Put the first value in `OIDC_TRANSACTION_ENCRYPTION_KEY` and the second in `AUTH_RATE_LIMIT_HMAC_KEY`. Never use production credentials or commit `.env`.
-2. Start PostgreSQL, backend, web, Keycloak and Mailpit with `docker compose up --build -d`. The web service runs a production Next.js build, so rebuild with `--build` after changing web code or `BACKEND_PORT` (the browser API URL is compiled into the bundle).
+2. Start PostgreSQL, backend, web, Keycloak and Mailpit with `docker compose up --build -d`. The web service runs a production Next.js build and Compose rebuilds it on every `up` (`pull_policy: build`), because the browser API URL (from `BACKEND_PORT`) is compiled into the bundle.
 3. Apply the identity/session migration explicitly; application startup does not run migrations:
 
    ```powershell

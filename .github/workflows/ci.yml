@@ -142,8 +142,10 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build and start the hardened web container
-        run: docker compose up --build --no-deps --detach web
+      - name: Seed a stale web image under the service tag
+        run: printf 'FROM scratch\nCMD ["/stale-image"]\n' | docker build --tag "$COMPOSE_PROJECT_NAME-web" -
+      - name: Start the hardened web container without --build
+        run: docker compose up --no-deps --detach web
       - name: Verify hardening and HTTP 200
         shell: bash
         run: |
