@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLayoutEffect, useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { AuthHome } from "@/src/features/auth/auth-home";
 import { authErrorMessage } from "@/src/features/auth/auth-error";
@@ -55,6 +56,36 @@ describe("session and authentication", () => {
     await act(async () => finish?.(response({ ...defaultUser, id: "user-2", email: "other@example.invalid" })));
     expect(await screen.findByText("other@example.invalid")).toBeVisible();
     expect(screen.queryByText("synthetic@example.invalid")).not.toBeInTheDocument();
+  });
+
+  it("revalidates when focus arrives as the authenticated view is committed", async () => {
+    setupBackend();
+    const backendFetch = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    let finish: ((value: Response) => void) | undefined;
+    let requests = 0;
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      if (++requests === 2) return new Promise((resolve) => { finish = resolve; });
+      return backendFetch(input, init);
+    });
+
+    function FocusOnAuthentication() {
+      const { session } = useSession();
+      const fired = useRef(false);
+      useLayoutEffect(() => {
+        if (session.status === "authenticated" && !fired.current) {
+          fired.current = true;
+          window.dispatchEvent(new Event("focus"));
+        }
+      }, [session]);
+      return null;
+    }
+
+    render(<SessionProvider><FocusOnAuthentication /><AuthHome authError={null} /></SessionProvider>);
+    await waitFor(() => expect(requests).toBe(2));
+    expect(screen.getByText("synthetic@example.invalid")).not.toBeVisible();
+    expect(finish).toBeDefined();
+    await act(async () => finish!(response({ ...defaultUser, id: "user-2", email: "other@example.invalid" })));
+    expect(await screen.findByText("other@example.invalid")).toBeVisible();
   });
 
   it("clears the authenticated view immediately on logout", async () => {

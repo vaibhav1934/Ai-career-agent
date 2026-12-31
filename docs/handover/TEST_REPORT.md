@@ -1,5 +1,91 @@
 # Test Report
 
+## M03-F04 CI jobs-test follow-up
+
+[Frontend CI job 163943943154](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52952071951/job/163943943154) failed `M03-F03B jobs > shows loading, then an empty page using a no-store request with a signal`: `tests/jobs.test.tsx:82:22` expected one recorded request but found zero (90 passed, one failed). The test assumed that seeing the pending UI meant the mock had already recorded the request. A controlled test-only dispatch gate reproduced the same assertion failure; the test now waits for exactly one recorded request before checking its options. The original hosted log does not reveal the precise scheduling interleaving, and this result does not establish an application defect.
+
+| Exact command | Actual result |
+|---|---|
+| `gh run view 52952071951 --repo vaibhav1934/Ai-career-agent --job 163943943154 --log-failed` | Inspected the complete failed step, assertion diff and reported stack location. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests\jobs.test.tsx --environment jsdom -t 'shows loading, then an empty page using a no-store request with a signal'` | With controlled dispatch and the original synchronous count assertion: one failed, 30 skipped; expected one request, received zero. With `waitFor`: one passed, 30 skipped. |
+| `for ($i = 1; $i -le 5; $i++) { & '.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe' --filter career-agent-web test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }` | Five consecutive complete suites passed, each 91 tests in seven files. Finite repetitions do not prove absence of all races. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed after the five suites: lock check, Ruff lint/format, mypy (49 files), 55 backend tests (one deselected), API contract drift, web lint/typecheck/build, 91 web tests and readiness HTTP 200. Readiness emitted the existing Node module-type warning. An earlier Gate A invocation was stopped shortly after launch while the five-suite loop was still running; it is not counted as a pass. |
+
+## M03-F04 Local MVP closure branch
+
+The owner directed Local MVP closure with these explicit deferrals: (1) the unimplemented HTTP operator trigger; (2) live Greenhouse fetches until employer/board permission and terms are recorded; (3) M02/M03 live-browser visual, keyboard and accessibility sign-off; and (4) unexercised F02 timing/concurrency boundary-plus-one cases and the five opt-in backend cases below. The existing CLI remains capable of network egress: fixture-only is an operating restriction, not a technical kill switch. `TC-M03-F02-02`, `TC-M03-F02-04`, `TC-M03-F03A-01` and the full `TC-M03-F04-01` remain Pending. Product R01-R14/R06C remain Pending.
+
+The post-merge [frontend CI failure](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52950203983/job/163937704805) was 89 passed and one failed: the session revalidation test observed the old identity still visible. The prior authenticated-only focus listener was registered in a passive effect after the authenticated DOM commit; focus in that interval could be lost. A deterministic layout-effect regression reproduced this race before the fix (one fetch rather than the expected two). The mounted listener now checks the synchronous authenticated ref, and the expiry timer remains conditional on authenticated state. The uninstrumented CI log does not prove which scheduling interleaving occurred in that particular run.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch main -ExpectedHead f8e159c5f9ceaff59812c96387ca92518c0d70ca` | Passed; clean main and protected ref verified. |
+| `gh run view 52950203983 --repo vaibhav1934/Ai-career-agent --job 163937704805 --log-failed` | Inspected the failing assertion; the job skipped readiness and ESLint after the failure. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests\session.test.tsx --environment jsdom -t 'revalidates when focus arrives as the authenticated view is committed'` | Before the fix, failed with one fetch instead of two. |
+| `for ($i = 1; $i -le 10; $i++) { & '.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe' --filter career-agent-web exec vitest run tests\session.test.tsx --environment jsdom; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }` | Ten consecutive runs passed, eight tests per run. These finite runs do not prove the absence of all scheduling races. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: uv lock, Ruff, format, mypy (49 files), 55 offline backend tests (one deselected), API drift, web lint/typecheck, Next production/CSS build, 91 web tests in seven files, and production readiness HTTP 200. Readiness emitted the existing Node module-type warning. |
+| `.\scripts\verify.ps1 -Mode audit` | Passed: 55 Python packages with no known vulnerabilities or adverse statuses; pnpm audit found no known vulnerabilities. |
+| `.\scripts\verify.ps1 -Mode gate-b -DowngradeTarget 4d7b8e3f012a` | Passed: 262 backend tests, five skipped; isolated database guards, upgrade twice, downgrade and re-upgrade passed. Pinned PostgreSQL 17.12 container `04b21e78eb3f45a99268c65d2c73f7a2ab680c19795c8a278ce5edddde63e6ea` passed the script's empty-mount, tmpfs and loopback checks, was removed, and its absence was verified. |
+| `uv run --locked --no-sync pytest apps\backend\tests\test_keycloak_outage.py apps\backend\tests\test_profile_migration.py -q -rs` | Five skipped with the reasons below; the three opt-in flags were set to `0`, `PYTHONPATH` to `apps\backend\src`, and `DATABASE_NAME` to `verify_offline_pytest`. |
+| `uv run --locked --no-sync python -` with the synthetic script below, `PYTHONPATH=apps\backend\src`, `UV_OFFLINE=1`, `UV_NO_SYNC=1` | Passed: four invalid URL/path/query tokens were rejected before transport; a synthetic external entity was not fetched or expanded, and an unapproved input field was excluded from normalized output. File, socket and URL opens were mocked to fail. |
+
+The five opt-in cases were: `test_token_exchange_fails_generically_while_local_keycloak_is_down` and `test_jwks_fetch_fails_generically_while_local_keycloak_is_down` (each requires the isolated Keycloak container stopped); `test_keycloak_discovery_recovers_after_restart` (requires it running after restart); and the two `test_nonempty_structural_rows_abort_without_modification` parameters `candidate_fact` and `evidence_record` (require the dedicated disposable migration-cases database). These cases were not run during this gate. Historical M02 evidence does not make them fresh F04 passes.
+
+The separate migrated-schema exercise used the same digest-pinned PostgreSQL 17.12 image as Gate B, with a unique random name/label, fresh random temporary password, no image pull, `--tmpfs /var/lib/postgresql/data:rw,size=256m`, and an ephemeral loopback-only port. Before startup, `docker inspect` verified `.Mounts=[]`, the data tmpfs and loopback binding. It used the disposable database `m03_f04_migrated_pytest`, project test settings and the database safety guard. The exact test and migration commands were:
+
+- `uv run --locked --no-sync python apps\backend\tests\db_safety.py`
+- From `apps\backend`: `uv run --locked --no-sync alembic -c alembic.ini upgrade f03a24c1b895`; insert a synthetic M02 user/profile sentinel via parameter-free `docker exec ... psql`; `uv run --locked --no-sync alembic -c alembic.ini upgrade head` twice.
+- From the repository root with `M03_F01_TEST_MIGRATED_SCHEMA=1`: `uv run --locked --no-sync pytest apps\backend\tests\test_job_catalog_constraints.py -q` — **1 passed** against the migrated schema.
+- From `apps\backend`: `uv run --locked --no-sync alembic -c alembic.ini downgrade f03a24c1b895`, then `upgrade head`; `psql` confirmed the synthetic M02 profile sentinel after both operations.
+
+The SQL executed through `docker exec $id psql -U verify -d m03_f04_migrated_pytest -v ON_ERROR_STOP=1 -c $insert` was:
+
+```sql
+INSERT INTO app_user (id,email,email_verified,status) VALUES ('00000000-0000-0000-0000-000000000001','synthetic@local.test',true,'active');
+INSERT INTO candidate_profile (id,owner_user_id,full_name) VALUES ('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','Synthetic');
+```
+
+After both downgrade and re-upgrade, `docker exec $id psql -U verify -d m03_f04_migrated_pytest -At -v ON_ERROR_STOP=1 -c $check` ran `SELECT count(*) FROM candidate_profile WHERE id='00000000-0000-0000-0000-000000000002' AND full_name='Synthetic'` and returned `1`.
+
+The supplemental offline script passed to `uv run --locked --no-sync python -` was:
+
+```python
+import builtins
+import html
+import json
+import socket
+import urllib.request
+from dataclasses import asdict
+from time import monotonic
+from unittest.mock import patch
+from job_catalog import egress, greenhouse
+
+for token in ('https://example.invalid/jobs', '../bad', 'board%2fother', 'board?content=false'):
+    with patch.object(egress, 'ValidatedTransport') as transport:
+        try:
+            egress.fetch_board(token, monotonic() + 10)
+        except egress.EgressFailure:
+            pass
+        else:
+            raise AssertionError('invalid token accepted')
+        transport.assert_not_called()
+
+markup = '<!DOCTYPE x [<!ENTITY xxe SYSTEM "https://example.invalid/fixture">]><p>&xxe; visible</p>'
+record = {'id': 1, 'title': 'Synthetic', 'location': {'name': None}, 'content': html.escape(markup), 'absolute_url': 'https://example.invalid/job', 'updated_at': '2026-01-01T00:00:00Z', 'application_questions': 'SENTINEL_NOT_JOB_CONTENT'}
+payload = json.dumps({'jobs': [record], 'meta': {'total': 1}}).encode()
+with patch.object(builtins, 'open', side_effect=AssertionError('unexpected file access')), patch.object(socket.socket, 'connect', side_effect=AssertionError('unexpected connection')), patch.object(socket, 'create_connection', side_effect=AssertionError('unexpected connection')), patch.object(urllib.request, 'urlopen', side_effect=AssertionError('unexpected URL open')):
+    result = greenhouse.normalize_response(payload, 'Synthetic', monotonic() + 10)
+assert len(result.jobs) == 1
+assert 'SENTINEL_NOT_JOB_CONTENT' not in str(asdict(result.jobs[0]))
+assert 'https://example.invalid/fixture' not in (result.jobs[0].description or '')
+assert 'visible' in (result.jobs[0].description or '')
+print('PASS: four invalid URL/path/query tokens rejected before transport; external entity not fetched or expanded; unapproved input field excluded')
+```
+
+Container `2b4fc093093c5ed6bbdd55a1179284884b1d94b05d176c899c61eecef9499052` was removed in `finally` and its absence verified. No protected PostgreSQL volume was accessed. The initial focused Vitest invocation omitted `--environment jsdom` and failed during setup because `HTMLDialogElement` was undefined; the correctly configured command above was then used. The committed-range secret scan and F04 PR hosted checks are post-commit actions; their actual outcomes must be reported separately. Independent handover review, employer-specific permission and live-browser sign-off are not claimed.
+
+The sections below are historical checkpoints, not current branch or acceptance status. Use [TRACEABILITY](../../planning/TRACEABILITY.md#m03-job-discovery-planning) for current case status.
+
 ## M03-F03B targeted review and pagination remediation
 
 The requested direct review identified a pagination race: two clicks batched before the disabled state rendered could start two next-page requests, with the second cancelling the first. The list now requests the next page with `cancelRefetch: false`, so an already-running request is reused. The focused synthetic regression initially observed three total requests instead of two; after the fix it passed with one next-page request.

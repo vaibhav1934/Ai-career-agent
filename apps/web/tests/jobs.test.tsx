@@ -76,10 +76,20 @@ describe("M03-F03B jobs", () => {
 
   it("shows loading, then an empty page using a no-store request with a signal", async () => {
     const pending = deferred<Response>();
+    const dispatch = deferred<void>();
     const { requests } = setupJobs(() => pending.promise);
+    const originalFetch = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      if (input instanceof Request && new URL(input.url).pathname === "/api/v1/jobs") {
+        return dispatch.promise.then(() => originalFetch(input, init));
+      }
+      return originalFetch(input, init);
+    });
     renderWithSession(<JobsPage />);
     expect(await screen.findByText("Loading jobs…")).toBeInTheDocument();
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(0);
+    dispatch.resolve();
+    await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0].cache).toBe("no-store");
     expect(requests[0].signal).toBeInstanceOf(AbortSignal);
     expect(new URL(requests[0].url).searchParams.get("limit")).toBe("50");

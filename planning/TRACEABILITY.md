@@ -1,8 +1,5 @@
 # Requirements traceability
-The M03-F03B targeted review and duplicate-pagination remediation have local evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03b-targeted-review-and-pagination-remediation); acceptance and F04 remain Pending.
-M03-F03B has local synthetic component and Gate A evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03b-typed-jobs-ui--local-implementation). `TC-M03-F03B-01` and `TC-M03-F03B-02` remain Pending independent review and owner/release-gate acceptance; no F04 or production approval is implied.
-The targeted M03-F03A session and visibility fixes have local evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03a-targeted-session-and-visibility-remediation). This is not a complete adversarial review or owner acceptance; future mutation consumers need stale-completion fencing.
-M03-F03A has local foundation and session-cache isolation evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md#m03-f03a-frontend-foundation--local-implementation); browser regression assessment, independent review and owner acceptance remain pending. `TC-M03-F03A-01` and R01-R14/R06C remain Pending.
+M03 is **Closed for Local MVP** on the F04 branch under the owner's explicit scoped decisions, with the Pending criteria and residuals below. F04 branch hosted checks and independent handover review remain pending; this is not production readiness or completed product requirements. Fresh evidence and historical checkpoints are distinguished in [TEST_REPORT](../docs/handover/TEST_REPORT.md).
 The verification-script tooling evidence is recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md#verification-script-tooling). Mocked container operations do not establish real Docker isolation, and this tooling change does not alter product acceptance statuses.
 Quality-tooling evidence is recorded separately in `docs/handover/TEST_REPORT.md`; adding tests does not by itself change any F01 acceptance status. The remediation resolves the reported lint diagnostics locally, but browser-runtime and container-isolation validation remain pending in `docs/handover/KNOWN_ISSUES.md`.
 Product requirement tests below remain pending; executed M01 foundation tests are recorded separately. M02-F01 was implemented, with historical local and hosted test evidence recorded below, and the owner approved its merge. The code review was AI-assisted without rerunning tests; no human independent review is claimed. Some F01 criteria remain partial, and the merge record does not establish a separate F01 closure decision or M02 milestone closure. Criterion-by-criterion status is recorded below.
@@ -96,32 +93,28 @@ No product or M02-F01 acceptance status is upgraded by this remediation.
 
 ## M03 job discovery planning
 
-**M03-F02 local checkpoint:** The owner authorized implementation and separately approved disabling existing enabled sources during migration. The bounded adapter, CLI and reconciliation have local synthetic/offline and isolated migration evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md). All F02 cases remain Pending independent review and owner acceptance; in particular TC-M03-F02-02's HTTP trigger is not implemented and remains Pending. Board-specific permission, retention and production egress remain open. R01-R14 and R06C remain Pending.
+F01, F02, F03A and F03B are merged. The owner directed Local MVP closure with four deferrals: HTTP operator trigger; live external fetches until employer/terms permission evidence exists; live-browser visual/keyboard/accessibility sign-off; and unexercised F02 timing/concurrency boundary-plus-one cases plus five opt-in backend cases. The CLI remains implemented and technically capable of live network fetches; fixture-only is an operating restriction, not a kill switch. Per-board permission, retention and production egress remain open. R01-R14 and R06C remain Pending.
 
-**Deadline review remediation:** Shared normalizer/DNS subprocess supervision, timeout cleanup and advisory-lock failure handling have local regression and disposable-database evidence in [TEST_REPORT](../docs/handover/TEST_REPORT.md). This does not change any acceptance status or approve the deferred HTTP trigger.
-
-The owner approved the Greenhouse public Job Board API, `job_catalog` architecture and F01/F02/F03A/F03B/F04 slice plan in [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). F01 and its OpenAPI remediation were merged; F02 is local and awaits independent review and acceptance. [TEST_REPORT](../docs/handover/TEST_REPORT.md) records local commands and actual results. Existing product test IDs `TC-R03-01` and `TC-R04-01` remain Pending above, as do R01-R14 and R06C. An employer board token and its permission evidence, operational-trigger authorization and retention remain open gates.
-
-F01 local evidence: `test_job_catalog_domain.py`, `test_job_catalog.py` and `test_job_catalog_constraints.py` cover TC-M03-F01-01 through -04 and -06; migrated-schema constraints, explicit downgrade/re-upgrade and the M02 sentinel exercise support -05. The full backend run passed 213 cases with 5 skips, and the separate migrated-constraints case passed. The acceptance statuses below stay Pending until independent review and the owner gate.
+Fresh Gate A and isolated Gate B passed; a separate migrated-schema constraint and M02-sentinel round trip passed. The jobs-test CI timing follow-up and repeated web-suite results are recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md), along with commands, skips and evidence limits. `Passed` below means the stated synthetic/local acceptance was exercised; it does not imply live-board permission, complete browser validation or production readiness. `TC-M03-F04-01` remains Pending because the full criterion includes source permission and independent handover review as well as hosted checks.
 
 | Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
 |---|---|---|---|---|
-| TC-M03-F01-01 | R03, R14 | M03-F01 | Registry rejects unknown, disabled, malformed and unapproved sources; accepts approved synthetic source | Pending |
-| TC-M03-F01-02 | R04, R14 | M03-F01 | Repeated and concurrent fixture ingestion yields one job/observation per source ID, with preserved provenance and first-seen | Pending |
-| TC-M03-F01-03 | R04 | M03-F01 | Distinct source identities stay distinct despite matching titles; source URL/time preserved | Pending |
-| TC-M03-F01-04 | R01, R14 | M03-F01 | Verified-session access and two-user shared-catalog/private-data isolation tests | Pending |
-| TC-M03-F01-05 | R14 | M03-F01 | Isolated explicit migration upgrade twice, constraint checks, downgrade/re-upgrade and M02 sentinel preservation | Pending |
-| TC-M03-F01-06 | R03, R04, R14 | M03-F01 | Bounded deterministic typed read API, generic errors, OpenAPI/client generation and drift check | Pending |
-| TC-M03-F02-01 | R03 | M03-F02 | Local `test_greenhouse.py` and `test_greenhouse_ingestion.py`: fixed endpoint, bad targets and unpermitted sources | Pending |
+| TC-M03-F01-01 | R03, R14 | M03-F01 | Registry rejects unknown, disabled, malformed and unapproved sources; accepts approved synthetic source | Passed |
+| TC-M03-F01-02 | R04, R14 | M03-F01 | Repeated and concurrent fixture ingestion yields one job/observation per source ID, with preserved provenance and first-seen | Passed |
+| TC-M03-F01-03 | R04 | M03-F01 | Distinct source identities stay distinct despite matching titles; source URL/time preserved | Passed |
+| TC-M03-F01-04 | R01, R14 | M03-F01 | Verified-session access and two-user shared-catalog/private-data isolation tests | Passed |
+| TC-M03-F01-05 | R14 | M03-F01 | Isolated explicit migration upgrade twice, constraint checks, downgrade/re-upgrade and M02 sentinel preservation | Passed |
+| TC-M03-F01-06 | R03, R04, R14 | M03-F01 | Bounded deterministic typed read API, generic errors, OpenAPI/client generation and drift check | Passed |
+| TC-M03-F02-01 | R03 | M03-F02 | Local `test_greenhouse.py` and `test_greenhouse_ingestion.py`: fixed endpoint, bad targets and unpermitted sources | Passed |
 | TC-M03-F02-02 | R03, R14 | M03-F02 | Local CLI failure/redaction, rate and concurrency tests; HTTP operator trigger, CSRF/Origin and remote-caller portions unimplemented | Pending |
-| TC-M03-F02-03 | R03, R14 | M03-F02 | `test_greenhouse.py`: mocked backend, unsafe DNS/rebinding, TLS, redirects and proxy environment | Pending |
+| TC-M03-F02-03 | R03, R14 | M03-F02 | `test_greenhouse.py`: mocked backend, unsafe DNS/rebinding, TLS, redirects and proxy environment | Passed (mock transport) |
 | TC-M03-F02-04 | R03, R14 | M03-F02 | `test_greenhouse.py`, `test_greenhouse_ingestion.py` and `test_job_catalog_domain.py`: time, bytes, count, field, rate and concurrency bounds | Pending |
-| TC-M03-F02-05 | R03, R04 | M03-F02 | Offline denial/status and malformed/incomplete response tests; failed-run reconciliation test | Pending |
-| TC-M03-F02-06 | R04 | M03-F02 | Isolated PostgreSQL freshness, reactivation, timestamps, lock loss/contention and rollback tests | Pending |
-| TC-M03-F02-07 | R03, R04, R14 | M03-F02 | Offline encoded markup, hostile subtrees, plain-text/list structure and unsafe URL tests | Pending |
+| TC-M03-F02-05 | R03, R04 | M03-F02 | Offline denial/status and malformed/incomplete response tests; failed-run reconciliation test | Passed |
+| TC-M03-F02-06 | R04 | M03-F02 | Isolated PostgreSQL freshness, reactivation, timestamps, lock loss/contention and rollback tests | Passed |
+| TC-M03-F02-07 | R03, R04, R14 | M03-F02 | Offline encoded markup, hostile subtrees, plain-text/list structure and unsafe URL tests | Passed |
 | TC-M03-F03A-01 | R14 | M03-F03A | ESLint, typecheck, Next build, existing 44 Vitest tests and M02 UI regression assessment | Pending |
-| TC-M03-F03B-01 | R03, R04, R14 | M03-F03B | Typed list/filter/detail UI covers paging, provenance/freshness, loading/errors and safe URL fallback | Pending |
-| TC-M03-F03B-02 | R01, R14 | M03-F03B | Hostile text remains text; session changes protect private state; no match/resume/verification claims | Pending |
+| TC-M03-F03B-01 | R03, R04, R14 | M03-F03B | Typed list/filter/detail UI covers paging, provenance/freshness, loading/errors and safe URL fallback | Passed (component tests) |
+| TC-M03-F03B-02 | R01, R14 | M03-F03B | Hostile text remains text; session changes protect private state; no match/resume/verification claims | Passed (component tests) |
 | TC-M03-F04-01 | R03, R04, R01, R14 | M03-F04 | Recorded offline tests, isolated migrations, security, permission evidence, scans, hosted checks and independent handover review | Pending |
 
 Acceptance details and pre-implementation decisions are in the LLD. Automated cases must not depend on a live board. Public API documentation does not itself prove permission to retain or redistribute an individual board.

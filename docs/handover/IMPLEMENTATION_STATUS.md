@@ -1,5 +1,7 @@
 # Implementation Status
 
+M03 is **Closed for Local MVP** on the F04 branch under the owner's explicit fixture-only, HTTP-trigger, live-browser and boundary/opt-in-test deferrals. F01/F02/F03A/F03B are merged; F04 branch hosted checks and independent handover review remain pending. The CLI is technically capable of network egress and must not be used for live boards without the required permission record. See [TRACEABILITY](../../planning/TRACEABILITY.md#m03-job-discovery-planning) and [TEST_REPORT](./TEST_REPORT.md); product requirements and production readiness remain open.
+
 M01-F01 and M01-F02 are implemented and verified. M01-F02 has owner approval.
 
 M01-F03 is implemented and owner-approved for closure on 28 December 2026 at commit `78a17f96aaed091a27b414af2d0d51da9a72bfb0`; it was merged to `main` at `ba280084567aa951adee8a6edd47693fe9241fa3`. The owner confirmed independent static review and approved proceeding based on that review and recorded runtime evidence. Historical review findings and corrective evidence remain in REVIEW_REPORT and TEST_REPORT; this status update does not claim those runtime checks were rerun during closure.

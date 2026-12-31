@@ -1,13 +1,13 @@
 # M03 - Public Job Discovery and Normalization Low-Level Design
 
-**Status:** M03-F01 merged. M03-F02 implementation is local and awaits independent review and owner acceptance; F03/F04 and acceptance cases remain Pending. This document alone does not authorize another slice.
+**Status:** F01, F02, F03A and F03B are merged. M03 is **Closed for Local MVP** on the F04 branch under the owner's explicit deferrals below; branch hosted checks, independent handover review and merge remain pending. This does not authorize live source use or production deployment.
 **Baseline:** `main` merge `9c55b73fa78141dad7d58c30a270bcf9cf8d1dab`, following M02 Local MVP closure.
 **Requirements:** R03 permitted shared discovery; R04 normalization, provenance and freshness; R01 private-data isolation; R14 modularity and extensibility. R06 truthfulness constrains downstream use but matching and resume generation are outside M03.
 **References:** [Source of Truth](../SOURCE_OF_TRUTH.md), [HLD](../HLD.md), [threat model](../security/THREAT_MODEL.md), [ADR register](../architecture_decisions/ADR_REGISTER.md), [traceability](../../planning/TRACEABILITY.md).
 
 ## 1. Scope, decisions and exclusions
 
-The owner selected the Greenhouse Public Job Board API as the first source, limited to explicitly approved `board_token` values, `boards-api.greenhouse.io`, structured JSON and read-only job discovery. Public jobs are shared, not owned by individual candidates. Records include normalized content, source provenance and freshness. A bounded CLI and authenticated local trigger initiate ingestion; they do not enable a scheduler or automatic startup work. All automated tests use offline synthetic fixtures.
+The owner selected the Greenhouse Public Job Board API as the first source, limited to explicitly approved `board_token` values, `boards-api.greenhouse.io`, structured JSON and read-only job discovery. Public jobs are shared, not owned by individual candidates. Records include normalized content, source provenance and freshness. The bounded CLI is implemented; the authenticated local trigger is not implemented. Neither a scheduler nor automatic startup work is enabled. All automated tests use offline synthetic fixtures.
 
 This source selection supersedes the general "initial job source" open item in Source of Truth section 10 for M03 planning; the particular employer board and permission remain open. It does not establish a general right to use all Greenhouse boards.
 
@@ -33,7 +33,16 @@ flowchart LR
 
 `apps/backend/src/job_catalog/` contains the F01 catalog and local F02 adapter. Domain types and normalization are framework-independent; service orchestrates a source run; repository owns SQL; routes are thin; source adapters map provider responses to bounded domain inputs. `core` retains the shared declarative `Base` and existing ownership mechanisms. `main.py` wires the router; no direct access to private profile repositories is allowed. FastAPI is the OpenAPI source; generated TypeScript files are generated, never hand-edited.
 
-The catalog's public records are distinct from private user data even though stored in PostgreSQL. Read API access follows the existing verified-session boundary in this MVP. No catalog table contains candidate identifiers, profiles, facts, resumes, session material or personalized searches. The authenticated trigger is an operational action, not an ordinary user's right merely because their email is verified.
+The catalog's public records are distinct from private user data even though stored in PostgreSQL. Read API access follows the existing verified-session boundary in this MVP. No catalog table contains candidate identifiers, profiles, facts, resumes, session material or personalized searches. The diagram's authenticated trigger is deferred and unimplemented; it would be an operational action, not an ordinary user's right merely because their email is verified.
+
+### Local MVP owner decisions
+
+1. Defer the authenticated HTTP operator trigger; `TC-M03-F02-02` remains Pending. CLI code remains available, subject to the live-source restriction below.
+2. Use synthetic fixtures only for Local MVP. No live Greenhouse fetch is authorized until an employer/board permission and terms record exists. This is an operating restriction, not a new technical kill switch: the existing CLI can make a network request for a permitted, enabled source.
+3. Defer live-browser M02/M03 visual, keyboard and accessibility sign-off; `TC-M03-F03A-01` remains Pending even when automated checks pass.
+4. Defer unexercised F02 timing/concurrency boundary-plus-one cases and the five opt-in backend cases for Local MVP; `TC-M03-F02-04` remains Pending. Their exact scope and test results are recorded in [TEST_REPORT](../handover/TEST_REPORT.md).
+
+F04's full acceptance also requires actual hosted checks, source-permission evidence and independent handover review; `TC-M03-F04-01` remains Pending. These deferrals do not change R01-R14 or R06C product acceptance.
 
 ## 3. Source permission and compliance record
 
@@ -104,11 +113,11 @@ Proposed `/api/v1` endpoints, subject to F01/F02 detailed review:
 
 | Method and path | Contract |
 |---|---|
-| `GET /jobs` | Verified session; stable deterministic order and bounded pagination, optional bounded source/location/text/status filters; return public listing, freshness and source attribution. Defaults, maximums, sort and response shape must be specified in F01 before implementation. |
+| `GET /jobs` | Verified session; stable deterministic order and bounded cursor pagination, with optional source ID and status filters; return public listing, freshness and source attribution. No text or location filter is implemented. |
 | `GET /jobs/{job_id}` | Verified session; public job detail, plain-text description and observation/provenance; missing ID is generic 404. |
-| `POST /job-sources/{source_id}/ingestions` | F02 only; separately approved authenticated local operator boundary, CSRF/Origin, no arbitrary URLs or client-supplied identity; explicit bounded run outcome, conflict on overlapping run and generic failure. Never auto-retry mutation. |
+| `POST /job-sources/{source_id}/ingestions` | Planned only, unimplemented and deferred for Local MVP; requires separately approved authenticated local operator boundary, CSRF/Origin and local-only enforcement. |
 
-Document success and error schemas in OpenAPI and regenerate the existing TypeScript client; no application endpoint, contract file or generated output is created by this planning PR. Return generic validation/provider errors without external response bodies, stack traces or credentials. Public catalog data must not acquire candidate-specific filters or personalization. If private request/session data is added later, explicit no-store, owner scoping and privacy review are required; existing profile-only middleware must not be assumed to cover new routes.
+The implemented read endpoints are documented in OpenAPI and use the generated TypeScript client. Return generic validation/provider errors without external response bodies, stack traces or credentials. Public catalog data must not acquire candidate-specific filters or personalization. If private request/session data is added later, explicit no-store, owner scoping and privacy review are required; existing profile-only middleware must not be assumed to cover new routes.
 
 F03A introduces only the minimum primitives used by M03, alongside existing M02 CSS and components; review Tailwind preflight/global styling for regressions. F03B uses the existing generated `@ai-career-agent/api-client`, displays source and first/last observation/freshness, handles loading/empty/error states, and renders text escaped with no `dangerouslySetInnerHTML`. Navigation to an invalid provider URL is disabled. Browser storage must not hold session/CSRF secrets. No eligibility or match claim is shown.
 
@@ -126,16 +135,16 @@ F03A introduces only the minimum primitives used by M03, alongside existing M02 
 | Slice | Scope and dependency | Status |
 |---|---|---|
 | M03-F01 | Public catalog foundation, registry, schema and explicit migration, offline fixture ingestion, read/list/detail API, generated contracts and negative/migration tests. | Merged |
-| M03-F02 | Greenhouse JSON adapter, bounded connection-time SSRF controls, explicit CLI, freshness and denial handling, offline fixtures and network-negative tests. HTTP trigger remains separately gated. | Locally implemented; independent review and owner acceptance pending |
-| M03-F03A | Tailwind v4 and narrowly selected shadcn/Radix UI foundation; preserve M02 UX and existing ESLint, typecheck, `next build` and 44 Vitest tests. May proceed independently of F02 after approval. | Pending |
-| M03-F03B | Depends on F01 and F03A: typed jobs list/filter/detail UI, provenance, freshness and safe rendering. Adapter evidence depends on F02. | Pending |
-| M03-F04 | Depends on F01-F03B: source compliance, security/SSRF, integration, migration, accessibility, regressions, handover, independent review and owner gate. | Pending |
+| M03-F02 | Greenhouse JSON adapter, bounded connection-time SSRF controls, explicit CLI, freshness and denial handling, offline fixtures and network-negative tests. HTTP trigger remains separately gated. | Merged; HTTP trigger and specific boundary tests deferred |
+| M03-F03A | Tailwind v4 and narrowly selected shadcn/Radix UI foundation; preserve M02 UX and existing ESLint, typecheck, `next build` and 44 Vitest tests. | Merged; live-browser sign-off deferred |
+| M03-F03B | Depends on F01 and F03A: typed jobs list/filter/detail UI, provenance, freshness and safe rendering. | Merged |
+| M03-F04 | Source compliance, security/SSRF, integration, migration, accessibility, regressions, handover, independent review and owner gate. | Local MVP closure branch; hosted checks and independent handover review pending |
 
-Separate owner authorization is required before implementing each slice. Installing dependencies, changing CI, running live-source checks or deploying is not authorized by this documentation task.
+Future implementation, live-source checks and deployment require their own applicable approvals.
 
 ## 9. Acceptance cases
 
-All cases below are **Pending**, use synthetic fixtures for automated tests, and require recorded commands/results in traceability. Quantitative limits are required to be approved before F02 implementation; tests must exercise the approved exact boundaries, not merely assert a generic timeout.
+Current case statuses and actual evidence are in [TRACEABILITY](../../planning/TRACEABILITY.md#m03-job-discovery-planning); automated tests use synthetic fixtures. The approved quantitative limits still require the exact boundary evidence specified below, not merely a generic timeout.
 
 | ID | Requirements | Slice | Measurable acceptance |
 |---|---|---|---|
@@ -164,4 +173,4 @@ All cases below are **Pending**, use synthetic fixtures for automated tests, and
 3. Numeric F02 network/size/rate/freshness limits and three-miss reconciliation are owner-approved and implemented; independent review, per-source retention and production egress controls remain open.
 4. Approve API pagination/filter/field schema and UI foundation/component choices per slice; review dependency licenses, lockfiles, accessibility and existing M02 visual regressions.
 
-This document does not imply product acceptance, source compliance, browser smoke, production readiness, merge or owner acceptance of F02.
+This document does not imply completed pending criteria, employer-specific source permission, browser sign-off, production readiness, or merge of the F04 branch.
