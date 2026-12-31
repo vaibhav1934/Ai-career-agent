@@ -190,6 +190,8 @@ F04 core implementation: `feature/m01-f04` commit `5240e386977a3d0722e42b0b9d76a
 
 ## M01-F05 CI and security automation
 
+**Enterprise CI upgrade, local checkpoint:** the owner authorized a Dockerfile-only Trivy misconfiguration gate and the Node 24 pnpm setup action update. Local Trivy scanned all three Dockerfiles with zero HIGH/CRITICAL findings after explicitly declaring the Keycloak base image's existing UID 1000; actionlint passed. The pinned scanner uses embedded checks without network access; Compose and built-image scanning are not covered. The committed-range secret scan, hosted workflow results and review remain pending. See [TEST_REPORT](../docs/handover/TEST_REPORT.md); the branch diff and commit are identifiable with `git diff --stat main...HEAD` and `git log main..HEAD`. This checkpoint does not change any product-requirement status.
+
 Scope and measurable acceptance criteria are defined in `docs/lld/M01_FOUNDATION.md`. Implementation and local validation are complete on `feature/m01-f05`, based on verified `main` commit `0434ae78c41e42b040fa51cb9e3de20f3644262e`. The corrected hosted workflow passed on `fc6dcdbf89cc04475bb392d3417c9d2ffb5b978a` in [run 2](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52239297918); documentation commit `7ec23983b8af086de9f12727af74d3976f22fc05` passed all three jobs in [run 3](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52240033624). Run 1's CI port collision and correction are recorded in TEST_REPORT. Results below distinguish local checks from hosted workflow evidence.
 
 | Test ID | Acceptance | Evidence | Status |
