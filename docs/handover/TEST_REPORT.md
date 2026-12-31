@@ -2,7 +2,7 @@
 
 ## Enterprise UI/UX polish — local implementation
 
-The local `feat/enterprise-ui-polish` slice adds a session-aware shared shell with verified-user navigation, an account/sign-out control, a skip link, and responsive navigation wrapping. It refreshes home/profile/jobs/matches hierarchy and loading, empty, source-metadata, and coverage presentation without changing APIs, contracts, dependencies, or session handling. The app-shell regression checks verified-user navigation and privacy during session revalidation. These are jsdom/component and build checks, not a real-browser E2E, screenshot, visual-regression, or manual accessibility sign-off.
+The local `feat/enterprise-ui-polish` slice is implementation commit `8fb5a8fee2fdd69a95215b2eed705e4ab3e652c0`. It adds a session-aware shared shell with verified-user navigation, an account/sign-out control, a skip link, and responsive navigation wrapping. It refreshes home/profile/jobs/matches hierarchy and loading, empty, source-metadata, and coverage presentation without changing APIs, contracts, dependencies, or session handling. The app-shell regression checks verified-user navigation and privacy during session revalidation. These are jsdom/component and build checks, not a real-browser E2E, screenshot, visual-regression, or manual accessibility sign-off.
 
 | Exact command | Actual result |
 |---|---|
