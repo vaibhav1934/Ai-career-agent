@@ -3,7 +3,7 @@
 |---|---|---|
 | M01 foundation | none | See M01 LLD |
 | M02 identity/profile | M01; separately authorized F01–F03 slices | F01–F03B merged; M02 closed for Local MVP through F04 documentation/release-gate evidence, with browser, production-policy and historical-volume residuals explicitly retained |
-| M03 collection/normalization | M01, source permission, separately authorized slices | Greenhouse public API for an explicitly permitted board; provenance, freshness and idempotent dedup; all slices Pending |
+| M03 collection/normalization | M01, source permission before live use | F01/F02/F03A/F03B merged; Local MVP is fixture-only with the explicit F04 deferrals below. Live board use requires permission evidence. |
 | M04 eligibility/matching/gaps | M02,M03 | Explained match, unknown eligibility, gap categories |
 | M05 resume/approval | M04 | No unsupported claims, autosave, edit revokes approval |
 | M06 handoff/tracking | M05 | Official link, manual outcome, no false submitted state |
@@ -11,19 +11,19 @@
 | M08 later features | MVP review | Separate approved LLDs for RAG/email/learning/interview/analytics/admin |
 Before each epic: write detailed LLD, API/schema, security cases, tests and acceptance; obtain review. No calendar dates are committed. The M02 person-day ranges below are planning estimates, not schedule or approval.
 
-## M03 job discovery - planning only
+## M03 job discovery - Closed for Local MVP on the closure branch
 
-The owner selected Greenhouse's public JSON Job Board API, an explicit allowlist of board tokens, bounded manually invoked ingestion, and the `job_catalog` module; see [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). F01 was separately authorized and implemented locally; review and merge remain pending. No employer token or permission record is approved yet. Operator-trigger authorization, F02 network/rate/timeout/freshness limits and retention remain implementation gates. Product requirements R01-R14/R06C remain Pending; the planning decision does not authorize later slices.
+The owner selected Greenhouse's public JSON Job Board API, an explicit allowlist of board tokens, bounded manually invoked ingestion, and the `job_catalog` module; see [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md). F01, F02, F03A and F03B are merged. For Local MVP, the owner defers the HTTP operator trigger, live external fetches, live-browser visual/accessibility sign-off, and unexercised timing/concurrency boundary tests plus five opt-in backend cases. The fixture-only restriction is operational; the CLI remains capable of live network fetches and must not be used for them without employer-specific permission. Retention and production egress remain open. R01-R14/R06C remain Pending.
 
 | Slice | Scope | Status |
 |---|---|---|
-| M03-F01 | Public catalog registry/schema, explicit migration, offline fixture ingestion, read/list/detail API and generated contracts; negative/migration tests | Locally implemented; review and merge pending |
-| M03-F02 | Greenhouse JSON adapter, bounded safe egress, explicit CLI and separately approved authenticated local operator trigger, freshness and offline security tests | Pending |
-| M03-F03A | Tailwind v4 and selectively added shadcn/Radix primitives without M02 regressions | Pending |
-| M03-F03B | Typed jobs listing/filter/detail, provenance and freshness UI without matching/resume claims | Pending |
-| M03-F04 | Security, SSRF, compliance, migrations, integration, review and handover release gate | Pending |
+| M03-F01 | Public catalog registry/schema, explicit migration, offline fixture ingestion, read/list/detail API and generated contracts; negative/migration tests | Merged |
+| M03-F02 | Greenhouse JSON adapter, bounded safe egress, explicit CLI, freshness and offline security tests | Merged; HTTP trigger and specified boundary tests deferred |
+| M03-F03A | Tailwind v4 and selectively added shadcn/Radix primitives without M02 regressions | Merged; live-browser sign-off deferred |
+| M03-F03B | Typed jobs listing/filter/detail, provenance and freshness UI without matching/resume claims | Merged |
+| M03-F04 | Security, SSRF, compliance, migrations, integration, review and handover release gate | Local MVP closure branch; PR and independent handover review pending |
 
-The complete `TC-M03-*` acceptance matrix is in [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning); every case is Pending. Redis/Celery, arbitrary URLs, scraping, private saved-job state, cross-source fuzzy merging and production deployment are out of scope.
+The complete `TC-M03-*` acceptance matrix and outstanding evidence are in [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning). Redis/Celery, arbitrary URLs, scraping, private saved-job state, cross-source fuzzy merging and production deployment are out of scope.
 
 ## M02 identity/profile — Local MVP closed; production gates deferred
 

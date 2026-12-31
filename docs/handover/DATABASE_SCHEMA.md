@@ -1,6 +1,6 @@
 # Database Schema
 
-## M03-F02 ingestion state — local implementation, review pending
+## M03-F02 ingestion state — merged
 
 Explicit revision `c13d7b092efa` follows `4d7b8e3f012a`. It adds nullable `job_source.organization` and `last_request_at`, requires nonblank organization for enabled sources, and adds nonnegative `job_source_observation.consecutive_misses` with default zero. Existing enabled sources are disabled during upgrade under the owner's explicit direction; rows and other fields are preserved and no organization is invented. Supply an approved organization and re-enable deliberately. Downgrade removes only F02 fields/checks and does not restore enabled states or removed F02 values.
 
@@ -12,7 +12,7 @@ Revision `4d7b8e3f012a` follows `f03a24c1b895` and adds shared `job_source`, `ca
 
 Fixture batches are validated before a per-source row lock and atomic transaction; repeat runs retain first-seen and do not duplicate jobs. Invalid navigation URLs become null and are counted. There is no live ingestion or staleness reconciliation in F01. Downgrading this revision **deletes catalog data**, but drops only the three catalog tables; M02 is preserved. Migrations remain explicit.
 
-The isolated tmpfs migration exercise upgraded twice, tested migrated constraints, preserved nine M02 tables and a synthetic profile sentinel across downgrade and re-upgrade, and found zero non-Alembic tables after downgrade to base. See [TEST_REPORT](TEST_REPORT.md); review and merge are pending.
+The historical isolated tmpfs migration exercise upgraded twice, tested migrated constraints, preserved nine M02 tables and a synthetic profile sentinel across downgrade and re-upgrade, and found zero non-Alembic tables after downgrade to base. F01 was merged. See [TEST_REPORT](TEST_REPORT.md) for historical and fresh F04 evidence.
 
 PostgreSQL 17.12 runs in Docker Compose with the existing named `postgres_data` volume mounted at `/var/lib/postgresql/data`; the database port is not published to the host. F01 preserves the application database and provisions a separate Keycloak database and role within the PostgreSQL service. The logical databases and roles are isolated; they share the local PostgreSQL container and volume.
 

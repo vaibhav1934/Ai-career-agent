@@ -1,19 +1,25 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
-## M03-F02 local implementation — independent review pending
+## M03-F04 — Closed for Local MVP on the closure branch
 
-Owner-authorized `feature/m03-f02` starts at `9f2e6d78aaf2b22234554e6d2fb7325e983e1531`. The owner separately directed disabling legacy enabled sources during migration, preserving rows without invented organization data. The local adapter, explicit CLI, bounded egress and reconciliation are implemented; no HTTP trigger, F03 or F04 is included. See [TEST_REPORT](../docs/handover/TEST_REPORT.md) for actual checks and [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md) for limits and residuals. The branch diff and commit are identifiable with `git diff --stat main...HEAD` and `git log main..HEAD`. Independent review and owner acceptance remain pending; R01-R14 and R06C remain Pending.
+The owner directed closure with four explicit deferrals: the HTTP operator trigger; live external Greenhouse fetches until employer/terms permission is recorded; M02/M03 live-browser visual/keyboard/accessibility sign-off; and unexercised timing/concurrency boundary-plus-one tests and five opt-in backend cases. The CLI remains capable of live egress, so fixture-only use is an operating restriction. `TC-M03-F02-02`, `TC-M03-F02-04`, `TC-M03-F03A-01` and the full `TC-M03-F04-01` remain Pending. Product R01-R14 and R06C remain Pending.
 
-## Enterprise security CI upgrade — PR pending
+On `feature/m03-f04` from `f8e159c5f9ceaff59812c96387ca92518c0d70ca`, the focus-listener race has a deterministic regression; ten consecutive session runs, Gate A, Gate B, dependency audits and a separate migrated-schema/M02-sentinel round trip passed. See [TEST_REPORT](../docs/handover/TEST_REPORT.md) for counts, skipped cases and commands. The closure branch has not yet been merged; its hosted checks and independent handover review remain pending. Compare the branch with `git diff --stat main...HEAD` and identify its commit with `git log main..HEAD`.
+
+## M03-F02 local implementation — historical checkpoint
+
+At this historical checkpoint, owner-authorized `feature/m03-f02` started at `9f2e6d78aaf2b22234554e6d2fb7325e983e1531`. The owner separately directed disabling legacy enabled sources during migration, preserving rows without invented organization data. The adapter, explicit CLI, bounded egress and reconciliation were implemented; no HTTP trigger or later slice was included in that change. F02 subsequently merged as `2d28285`; F03A and F03B also merged. See [TEST_REPORT](../docs/handover/TEST_REPORT.md) and [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md) for current evidence and residuals.
+
+## Enterprise security CI upgrade — historical checkpoint
 
 The owner authorized `chore/enterprise-security-ci` from `main` at `c75d168922b3113ad6f78be50733ee1fc9e678d5`. The change adds a digest-pinned, offline, Dockerfile-only Trivy gate and upgrades both pnpm setup actions to v6.1.1. The Keycloak Dockerfile explicitly retains its pinned base image's UID 1000. Local scan and validation evidence is in [TEST_REPORT](../docs/handover/TEST_REPORT.md); hosted CI, CodeQL and PR review remain pending at this checkpoint. Compose and built-image scanning remain out of scope. The diff and eventual commit are identifiable with `git diff --stat main...HEAD` and `git log main..HEAD`; R01–R14 and R06C remain Pending.
 
-## M03-F01 local implementation — merge and acceptance pending
+## M03-F01 local implementation — historical checkpoint
 
 The owner authorized `feature/m03-f01` from `5be0e17be068fcb9140f10d18a785e10e0462e5b`. Catalog schema, offline fixture ingestion and verified read APIs are implemented locally; no live egress, operator trigger, UI or later slice was added. The read-only adversarial review found one low-severity OpenAPI cookie-security declaration gap; the owner authorized its remediation, push and PR creation, but not merge. Remediation tests and earlier isolated tmpfs PostgreSQL results are recorded in [TEST_REPORT](../docs/handover/TEST_REPORT.md). The remedial change has not itself received independent review; merge and owner acceptance remain pending, as do R01–R14 and R06C. The branch diff and local commit are identifiable by `git diff --stat main...HEAD` and `git log main..HEAD`.
 
-## M03 planning - documentation only
+## M03 planning - historical documentation checkpoint
 
 The owner authorized an M03 LLD and planning PR from `main` at `9c55b73fa78141dad7d58c30a270bcf9cf8d1dab`, selecting the Greenhouse public Job Board JSON API with explicitly allowlisted board tokens, bounded ingestion and the public `job_catalog` boundary. The owner also selected the F01/F02/F03A/F03B/F04 slice breakdown and an incremental Tailwind v4/shadcn-Radix UI foundation. [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md) records detailed architecture, security and acceptance cases; [TRACEABILITY](./TRACEABILITY.md#m03-job-discovery-planning) tracks each case as Pending.
 

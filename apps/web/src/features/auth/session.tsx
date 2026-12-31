@@ -118,13 +118,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (session.status !== "authenticated") return;
     const timeout = window.setTimeout(expire, 30 * 60 * 1000);
-    const onFocus = () => void refresh();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      window.clearTimeout(timeout);
-      window.removeEventListener("focus", onFocus);
+    return () => window.clearTimeout(timeout);
+  }, [expire, session]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      if (authenticated.current) void refresh();
     };
-  }, [expire, refresh, session]);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refresh]);
 
   const logout = useCallback(async () => {
     const token = session.status === "authenticated" ? session.user.csrf_token : pendingLogoutToken.current;
