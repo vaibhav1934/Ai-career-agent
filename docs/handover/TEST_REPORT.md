@@ -1,5 +1,32 @@
 # Test Report
 
+## M03-F03B targeted review and pagination remediation
+
+The requested direct review identified a pagination race: two clicks batched before the disabled state rendered could start two next-page requests, with the second cancelling the first. The list now requests the next page with `cancelRefetch: false`, so an already-running request is reused. The focused synthetic regression initially observed three total requests instead of two; after the fix it passed with one next-page request.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch feature/m03-f03b -ExpectedHead 26080ebdad663ba036adcd9b4470e8de247d6b51 -ExpectedMain e707cfe2e8bf1ab68cfb9e99e3e291bf09e07d62` | Passed; clean branch, HEAD, main and protected ref verified. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests\jobs.test.tsx --environment jsdom -t 'does not issue duplicate next-page requests'` | Initially failed: three requests rather than two. After the fix, one test passed and 30 were skipped by the selector. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: 55 offline backend tests passed and one deselected; 90 web tests passed; lock, Ruff, mypy, API drift, web lint, typecheck, production build and readiness passed. Readiness emitted the existing Node module-type warning. |
+
+This focused review and synthetic test evidence do not establish full live-browser accessibility, production readiness or owner acceptance. `TC-M03-F03B-01` and `TC-M03-F03B-02` remain Pending. The committed-range secret scan is a post-commit check; inspect the final branch commit and diff with `git log main..HEAD` and `git diff --stat main...HEAD`.
+
+## M03-F03B typed jobs UI — local implementation
+
+The owner authorized local implementation from clean `main` at `e707cfe2e8bf1ab68cfb9e99e3e291bf09e07d62`. The jobs list and detail use the generated client with user-keyed, no-store queries, abort signals and no automatic retries. Revalidation hides results; a synchronous session-identity check fences denial side effects. A 403 triggers session revalidation and blocks automatic refetch until the user retries. A silent refresh that supersedes a visible refresh now completes the revalidation gate. The UI shows the single observation exposed by the API, validates source UUID input and HTTPS navigation, and renders job text as text. No backend, OpenAPI, dependency or lockfile changes were made.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch main -ExpectedHead e707cfe2e8bf1ab68cfb9e99e3e291bf09e07d62` | Passed; branch, HEAD, clean worktree and protected ref verified. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests\jobs.test.tsx tests\session.test.tsx tests\query-provider.test.tsx tests\profile.test.tsx --environment jsdom` | Passed: 60 tests in four files at that point. |
+| `.\node_modules\.verify-tools\node_modules\pnpm\pnpm.exe --filter career-agent-web exec vitest run tests\jobs.test.tsx --environment jsdom` | Latest focused run passed: 30 tests. An earlier run passed 28 tests. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Final run passed: 55 offline backend tests passed and one deselected; 89 web tests passed in seven files; uv lock, Ruff, mypy, API contract drift, web lint, typecheck, production build and readiness passed. Readiness returned HTTP 200 and emitted the existing Node module-type warning. Earlier Gate A runs also passed. |
+
+The first focused jobs run had one failing test because its accessible-name assertion normalized multiline hostile text incorrectly; the assertion was corrected. An initial lint run identified a render-prop/ref rule violation and a later run reported an unused test import; both were corrected before Gate A. The first `.\scripts\verify.ps1 -Mode secrets -BaseRef main` returned scanner exit 183: one URI-detector finding in a synthetic unsafe-URL test fixture, confirmed using redacted metadata only. The owner authorized amending the unpushed commit; the test constructs the same synthetic URL without a credential-shaped literal. The required post-amend scan result is reported separately.
+
+Tests use synthetic responses and jsdom; they do not establish full live-browser accessibility or visual regression coverage. Independent review, owner acceptance, source permission and F04 remain pending; `TC-M03-F03B-01`, `TC-M03-F03B-02` and product requirement statuses remain Pending. Inspect the final commit and diff with `git log main..HEAD` and `git diff --stat main...HEAD`.
+
 ## M03-F03A targeted session and visibility remediation
 
 The targeted check found that an authenticated `refresh(false)` retained its prior session and cache on an HTTP/network failure or when the returned identity or verification state changed. It now transitions to unavailable and clears the cache in those cases; a successful same-identity silent refresh and an already-anonymous silent refresh retain their previous behavior. Separately, a browser reproduction showed that existing unlayered input CSS and utility display classes could expose primitives marked `hidden`. The fix scopes hidden-attribute rules to the new primitives and preserves `hidden="until-found"`; it also restores the `hidden` utility for the new Input within a label.

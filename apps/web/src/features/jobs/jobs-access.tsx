@@ -1,0 +1,51 @@
+"use client";
+
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { sessionError, useSession } from "@/src/features/auth/session";
+import { isAuthError } from "./queries";
+
+type JobsAccessValue = {
+  userId: string; onAuthError: (error: unknown) => void; ready: boolean; enabled: boolean;
+  allowRetry: () => void; canRequest: () => boolean;
+};
+const JobsContext = createContext<JobsAccessValue | null>(null);
+
+export function useJobsAccess() {
+  const context = useContext(JobsContext);
+  if (!context) throw new Error("JobsAccess is required");
+  return context;
+}
+
+function VerifiedJobs({ userId, children }: { userId: string; children: ReactNode }) {
+  const { revalidating, refresh, expire, isCurrentVerifiedUser } = useSession();
+  const handled = useRef<unknown>(null);
+  // A persistent denial must not refetch automatically after revalidation.
+  const [blocked, setBlocked] = useState(false);
+  const onAuthError = useCallback((error: unknown) => {
+    if (!isAuthError(error) || handled.current === error || !isCurrentVerifiedUser(userId)) return;
+    handled.current = error;
+    setBlocked(true);
+    void sessionError(error, { refresh, expire });
+  }, [expire, isCurrentVerifiedUser, refresh, userId]);
+
+  return (
+    <JobsContext.Provider value={{
+      userId, onAuthError, ready: !revalidating, enabled: !revalidating && !blocked,
+      allowRetry: () => setBlocked(false), canRequest: () => isCurrentVerifiedUser(userId),
+    }}>{children}</JobsContext.Provider>
+  );
+}
+
+export function JobsAccess({ children }: { children: ReactNode }) {
+  const { session, refresh } = useSession();
+  if (session.status === "loading") return <p role="status">Checking your session…</p>;
+  if (session.status === "anonymous") return <p role="status">Please sign in to browse jobs.</p>;
+  if (session.status === "unavailable") return (
+    <section>
+      <p role="alert">Authentication is temporarily unavailable.</p>
+      <button type="button" onClick={() => void refresh()}>Try again</button>
+    </section>
+  );
+  if (!session.user.email_verified) return <p role="status">Verify your email address to access the application.</p>;
+  return <VerifiedJobs key={session.user.id} userId={session.user.id}>{children}</VerifiedJobs>;
+}

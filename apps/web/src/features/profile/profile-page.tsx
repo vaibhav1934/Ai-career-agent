@@ -62,7 +62,7 @@ export function ProfilePage() {
         <p role="status">Verify your email address to access the application.</p>
       )}
       {session.status === "authenticated" && session.user.email_verified && (
-        <div hidden={revalidating}><Dashboard key={session.user.id} /></div>
+        <div hidden={revalidating}><p><Link href="/jobs">Browse jobs</Link></p><Dashboard key={session.user.id} /></div>
       )}
     </main>
   );
