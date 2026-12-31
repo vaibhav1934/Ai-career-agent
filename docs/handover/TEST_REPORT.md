@@ -1,5 +1,15 @@
 # Test Report
 
+## M04-F01 pure domain engine — local implementation
+
+The local `feature/m04-f01` implementation adds only the standard-library `job_matching` domain package and offline unit tests. It provides bounded literal extraction, tri-state structured eligibility, candidate-assertion/evidence distinctions, a canonical profile fingerprint, and deterministic ranking. No schema, migration, API route, repository integration, frontend, or dependency change is included. All `TC-M04-*` rows remain Pending until the M04-F04 release gate and owner acceptance.
+
+| Exact command | Actual result |
+|---|---|
+| `$env:PYTHONPATH='apps\backend\src'; $env:UV_OFFLINE='1'; $env:UV_NO_SYNC='1'; $env:DATABASE_NAME='m04_domain_pytest'; uv run --locked --no-sync pytest apps\backend\tests\test_job_matching_domain.py -q` | Passed: 25 tests. Uses synthetic fixtures and does not connect to a database. |
+| `& '.\scripts\verify.tests.ps1'; exit $LASTEXITCODE` | Passed all verification-script tests, including Gate B mock scenarios `none`, `isolation`, `start`, `pytest`, `cleanup`, and `still-exists`. The cleanup and still-exists scenarios deliberately printed their expected simulated cleanup warnings; no real PostgreSQL container was created. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: lock check; Ruff lint/format; mypy (54 source files); 80 backend tests passed and one deselected; OpenAPI/TypeScript contract drift; web ESLint/typecheck/production build; 91 Vitest tests in seven files; production readiness returned HTTP 200. Node emitted the existing module-type warning for `auth-error.ts`. |
+
 ## M03-F04 CI jobs-test follow-up
 
 [Frontend CI job 163943943154](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52952071951/job/163943943154) failed `M03-F03B jobs > shows loading, then an empty page using a no-store request with a signal`: `tests/jobs.test.tsx:82:22` expected one recorded request but found zero (90 passed, one failed). The test assumed that seeing the pending UI meant the mock had already recorded the request. A controlled test-only dispatch gate reproduced the same assertion failure; the test now waits for exactly one recorded request before checking its options. The original hosted log does not reveal the precise scheduling interleaving, and this result does not establish an application defect.

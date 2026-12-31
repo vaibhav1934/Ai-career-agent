@@ -31,8 +31,8 @@ The owner-approved [M04 LLD](../docs/lld/M04_ELIGIBILITY_MATCHING.md) defines th
 
 | Slice | Objective and acceptance |
 |---|---|
-| M04-F01 | Pure, versioned deterministic domain rubric and bounded extractor; explicit migration for the two private snapshot tables; typed profile/catalog read-port contracts; synthetic domain and isolated migration tests. |
-| M04-F02 | Owner-scoped typed integration and three OpenAPI routes; CSRF/Origin on POST, no-store private responses, generic indistinguishable 404s, hard 500-job bound, 24-hour read-time expiry and bounded cleanup; generated-client drift and security tests. |
+| M04-F01 | Pure, versioned deterministic domain rubric, bounded extractor, immutable typed results, profile-input fingerprint and offline adversarial tests; no persistence or framework/repository imports. |
+| M04-F02 | Explicit migration for the two private snapshot tables, owner-scoped typed integration and three OpenAPI routes; CSRF/Origin on POST, no-store private responses, generic indistinguishable 404s, hard 500-job bound, 24-hour read-time expiry and bounded cleanup; generated-client drift and isolated schema/security tests. |
 | M04-F03 | Verified-session-gated matches entry from `/jobs` and fit/gaps panel on `/jobs/[jobId]`; rank explanations, honest uncertainty, stable per-run pagination, safe untrusted-text/link handling and query-cache isolation. |
 | M04-F04 | Gate A, isolated Gate B and migrated-schema/sentinel evidence; security/privacy review and complete handover/traceability. Do not mark unexecuted tests Passed; resume-vs-job analysis remains outside M04. |
 

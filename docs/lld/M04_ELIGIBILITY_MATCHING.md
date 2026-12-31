@@ -1,6 +1,6 @@
 # M04 - Eligibility, Matching, and Gap Analysis Low-Level Design
 
-**Status:** Owner-approved design baseline for planning only; implementation has not started. M04 acceptance remains Pending. This document does not approve M04 implementation, live job-source use, or production deployment.
+**Status:** Owner-approved design baseline; M04-F01 pure-domain implementation is present locally on `feature/m04-f01`. All M04 acceptance rows remain Pending until the F04 release gate and owner acceptance. This document does not approve live job-source use or production deployment.
 **Baseline:** `main` at `ed9344db684d54e3531ae8bb41f9041e3579ae21`.
 **Requirements:** R05 eligibility and relevance ranking; R06C profile-vs-job gap analysis; R01 tenant isolation; R03/R04 permitted job data, provenance, and freshness; R06 truthful downstream use; R14 modular boundaries.
 **References:** [Source of Truth](../SOURCE_OF_TRUTH.md), [HLD](../HLD.md), [M02 LLD](./M02_IDENTITY_PROFILE.md), [M03 LLD](./M03_JOB_DISCOVERY.md), [threat model](../security/THREAT_MODEL.md), [ADR register](../architecture_decisions/ADR_REGISTER.md), [traceability](../../planning/TRACEABILITY.md).
@@ -124,8 +124,8 @@ The query-consuming subtree is keyed by `userId`; queries run only for a verifie
 
 | Slice | Scope | Gate |
 |---|---|---|
-| **M04-F01 — Domain and storage** | Implement pure rubric v1, bounded vocabulary/parser, typed results, two expiring private tables, explicit migration, profile/catalog read-port contracts, and synthetic domain/migration tests. | `TC-M04-F01-*` pass on synthetic fixtures and isolated migrated schema. |
-| **M04-F02 — API and integration** | Implement typed M02/M03 read ports, bounded snapshot creation, three OpenAPI routes, generated TS client, owner enforcement, CSRF/Origin, no-store, expiry, cleanup, and backend security tests. | `TC-M04-F02-*` passes; no cross-module repository imports or API drift. |
+| **M04-F01 — Pure domain engine** | Implement pure rubric v1, bounded vocabulary/parser, immutable typed results, deterministic profile fingerprint, eligibility/gap scoring, ranking, and offline synthetic domain tests. No persistence or framework integration. | `TC-M04-F01-*` passes through deterministic, adversarial offline tests and AST import-boundary validation. |
+| **M04-F02 — Storage and API integration** | Add the two expiring private tables and explicit migration; implement typed M02/M03 read ports, bounded snapshot creation, three OpenAPI routes, generated TS client, owner enforcement, CSRF/Origin, no-store, expiry, cleanup, and backend security tests. | `TC-M04-F02-*` passes, including isolated migrated-schema tests; no cross-module repository imports or API drift. |
 | **M04-F03 — Web UX** | Add `/jobs` match entry and `/jobs/[jobId]` explanation panel, session-gated queries, private cache isolation, pagination, safe text and link rendering. | `TC-M04-F03-*` and M02/M03 regression tests pass. |
 | **M04-F04 — Release gate** | Run Gate A, isolated Gate B and migration/sentinel checks; perform security/privacy review, record actual evidence, update handover and traceability. | `TC-M04-F04-*` evidence recorded; all waivers explicit. No criteria are passed by this planning LLD. |
 
