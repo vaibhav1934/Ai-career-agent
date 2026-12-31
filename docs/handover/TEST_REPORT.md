@@ -10,6 +10,17 @@ The local `feature/m04-f01` implementation adds only the standard-library `job_m
 | `& '.\scripts\verify.tests.ps1'; exit $LASTEXITCODE` | Passed all verification-script tests, including Gate B mock scenarios `none`, `isolation`, `start`, `pytest`, `cleanup`, and `still-exists`. The cleanup and still-exists scenarios deliberately printed their expected simulated cleanup warnings; no real PostgreSQL container was created. |
 | `.\scripts\verify.ps1 -Mode gate-a` | Passed: lock check; Ruff lint/format; mypy (54 source files); 80 backend tests passed and one deselected; OpenAPI/TypeScript contract drift; web ESLint/typecheck/production build; 91 Vitest tests in seven files; production readiness returned HTTP 200. Node emitted the existing module-type warning for `auth-error.ts`. |
 
+## M04-F01 adversarial review follow-up
+
+The review found that several common negative requirement phrasings were absent from the ambiguity markers, so a bullet such as “Python isn't required” could be reported as a confident mandatory requirement. Rubric v1 now marks covered negation forms uncertain. The scan-line guard now uses the same Unicode-aware `splitlines()` boundaries as the parser, preventing Unicode line separators from bypassing the 512-line cap. No dependency, API, migration, or framework integration was added; all `TC-M04-*` rows remain Pending.
+
+| Exact command | Actual result |
+|---|---|
+| `.\scripts\verify.ps1 -Mode baseline -ExpectedBranch feature/m04-f01 -ExpectedHead 92095b8b9cc3bf91f7cf5eafe40ed5968efe3ede -ExpectedMain d5672a100d2eb6755593efa023c58a38a4ae43f8` | Passed; branch, HEAD, main, protected ref, and clean baseline verified before review changes. |
+| `$env:PYTHONPATH = Join-Path (Get-Location) 'apps\backend\src'; $env:UV_OFFLINE = '1'; $env:UV_NO_SYNC = '1'; $env:DATABASE_NAME = 'm04_domain_pytest'; uv run --locked --no-sync pytest apps\backend\tests\test_job_matching_domain.py -q` | Passed: 32 focused tests, including negation and Unicode line-boundary regressions. |
+| `& '.\scripts\verify.ps1' -Mode gate-a; exit $LASTEXITCODE` | Passed: 87 backend tests passed and one deselected; Ruff, mypy (54 source files), API drift, web lint/typecheck/build, 91 Vitest tests, and readiness HTTP 200 passed. Node emitted the existing `auth-error.ts` module-type warning. |
+| `& '.\scripts\verify.tests.ps1'; exit $LASTEXITCODE` | Passed all verification-script mock scenarios (`none`, `isolation`, `start`, `pytest`, `cleanup`, `still-exists`); simulated cleanup warnings were expected. |
+
 ## M03-F04 CI jobs-test follow-up
 
 [Frontend CI job 163943943154](https://github.com/vaibhav1934/Ai-career-agent/actions/runs/52952071951/job/163943943154) failed `M03-F03B jobs > shows loading, then an empty page using a no-store request with a signal`: `tests/jobs.test.tsx:82:22` expected one recorded request but found zero (90 passed, one failed). The test assumed that seeing the pending UI meant the mock had already recorded the request. A controlled test-only dispatch gate reproduced the same assertion failure; the test now waits for exactly one recorded request before checking its options. The original hosted log does not reveal the precise scheduling interleaving, and this result does not establish an application defect.

@@ -76,9 +76,30 @@ _AMBIGUITY_MARKERS = (
     "or",
     "either",
     "not required",
+    "isn't required",
+    "isn’t required",
+    "aren't required",
+    "aren’t required",
+    "not mandatory",
+    "not essential",
     "not a requirement",
     "no requirement",
     "not necessary",
+    "isn't necessary",
+    "isn’t necessary",
+    "not necessarily",
+    "not compulsory",
+    "not obligatory",
+    "doesn't require",
+    "doesn’t require",
+    "does not require",
+    "don't require",
+    "don’t require",
+    "do not require",
+    "don't need",
+    "don’t need",
+    "need not",
+    "no need",
     "optional",
 )
 
@@ -152,7 +173,8 @@ def extract_requirements(text: str) -> ExtractionResult:
         return _uncertain("invalid_text")
     if len(text) > MAX_SCAN_CHARS:
         return _uncertain("scan_limit")
-    if text.count("\n") + 1 > MAX_SCAN_LINES:
+    lines = text.splitlines()
+    if len(lines) > MAX_SCAN_LINES:
         return _uncertain("line_limit")
     if "<" in text or ">" in text:
         return _uncertain("markup")
@@ -164,7 +186,7 @@ def extract_requirements(text: str) -> ExtractionResult:
 
     priority: RequirementPriority = "unknown"
     found: dict[tuple[str, RequirementPriority], ExtractedRequirement] = {}
-    for raw_line in text.splitlines():
+    for raw_line in lines:
         section_priority = _heading(raw_line)
         if section_priority is not None:
             priority = section_priority

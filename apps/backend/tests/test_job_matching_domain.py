@@ -91,6 +91,12 @@ Paragraph mentions Docker but is not a bullet.
         "Python may be helpful",
         "Python is optional",
         "Python is not required",
+        "Python isn't required",
+        "Python isn’t required",
+        "Python is not mandatory",
+        "Python is not essential",
+        "You don't need Python",
+        "The role does not require Python",
         "Possibly PostgreSQL",
         "Python or JavaScript",
     ],
@@ -138,6 +144,16 @@ def test_oversized_and_regex_shaped_text_are_bounded_without_partial_results() -
     result = extract_requirements(adversarial)
     assert result.uncertainty_reason == "none"
     assert result.requirements[0].uncertain
+
+
+def test_line_limit_counts_unicode_line_separators() -> None:
+    text = "\u2028".join(["Requirements:", *("- Python" for _ in range(512))])
+    result = extract_requirements(text)
+    assert result.uncertainty_reason == "line_limit"
+    assert len(result.requirements) == 1
+    assert result.requirements[0].term_code == "unrecognized"
+    assert result.requirements[0].uncertain
+    assert result.requirements[0].priority == "unknown"
 
 
 def test_requirement_matching_uses_exact_word_boundaries() -> None:
