@@ -1,5 +1,18 @@
 # Test Report
 
+## M04-F04 Stage 2 direct adversarial review
+
+The review reproduced a medium-severity regression where affirmative “no less than” and “not only” requirements became uncertain after the F04 negation fix. The correction retains those mandatory classifications and coverage while still recognizing other negative wording in the same bullet.
+
+| Exact command | Actual result |
+|---|---|
+| `& '.\scripts\verify.ps1' -Mode baseline -ExpectedBranch feature/m04-f04 -ExpectedHead d4bdc2f7d4d21fe9da04f6596d6609c2f0d3f63f -ExpectedMain ca0c9ad27dc57df8ef96f5141d922cc26a3e4c00; if (-not $?) { exit 1 }` | Passed before review changes; branch, HEAD, main, clean worktree and protected ref verified. |
+| `$env:PYTHONPATH = Join-Path (Get-Location) 'apps\backend\src'; $env:UV_OFFLINE = '1'; $env:UV_NO_SYNC = '1'; $env:DATABASE_NAME = 'm04_f04_review_pytest'; uv run --locked --no-sync pytest apps\backend\tests\test_job_matching_domain.py -q` | Passed: 52 focused domain tests. |
+| `& '.\scripts\verify.ps1' -Mode gate-a` | Passed after correction: 107 offline backend tests passed and one deselected; 131 web tests passed; lock, lint, formatting, mypy, contract drift, web typecheck/build and readiness passed. Existing Node module-type warning remained. |
+| `& '.\scripts\verify.ps1' -Mode gate-b -DowngradeTarget c13d7b092efa` | Passed after correction: 344 backend tests passed, five skipped; isolated PostgreSQL upgrade twice, downgrade and re-upgrade passed. Container `db16be09b9b440a98086ef69d801d81d639b9f8639a6cf5da5548ec8367a62ae` was removed and its absence verified. |
+
+The earlier F04 counts below are historical, before this review correction. The same five opt-in cases and Local MVP deferrals remain; no live-browser or concurrent revocation/expiry read test was performed during this review. The post-commit secrets scan is recorded separately after execution.
+
 ## M04-F04 Local MVP release gate
 
 Baseline: `main` at `ca0c9ad27dc57df8ef96f5141d922cc26a3e4c00`, clean, before creating `feature/m04-f04`. The owner approved a narrow rubric-v1 exception after a direct check reproduced `Python is not needed` as a mandatory profile gap. The correction marks recognized negation uncertain and adds targeted regression fixtures. F04 also adds match-request/error log-redaction and list/detail metadata assertions.

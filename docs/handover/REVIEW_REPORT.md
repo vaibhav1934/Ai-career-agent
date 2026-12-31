@@ -1,5 +1,11 @@
 # Review Report
 
+## M04-F04 Stage 2 adversarial diff review
+
+The direct review reproduced a medium-severity ranking regression introduced by F04: affirmative mandatory bullets such as “Python with no less than 3 years of experience” and “Not only Python but also SQL is required” were marked uncertain. This removed valid requirements from coverage denominators and could change ranking. The correction exempts those two affirmative idioms while still treating independent negations in the same bullet as uncertain; focused parser and scoring tests cover both outcomes. The bounded literal scan uses no regex.
+
+The new log test exercises successful match routes, sanitized database/unhandled errors and synthetic access-log filtering with a positive control; it is not a live-server logging certification. The UI test asserts list and detail rank, rubric, expiry, provider, source ID, external ID and freshness. M04 deferrals and the prior direct-review limitations remain as stated below. Gate results are recorded in [TEST_REPORT](TEST_REPORT.md).
+
 ## M04-F04 Local MVP release-gate review
 
 The F04 review directly inspected the match service, owner-scoped read ports, expiry/cleanup and invalidation, private response/logging controls, bounded extraction/scoring, and the session-gated UI and safe-link rendering. This is a bounded AI-assisted review, not an independent human security certification. It does not retroactively convert the earlier delegated F02/F03 reviews into the direct reviews originally requested.

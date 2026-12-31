@@ -127,6 +127,8 @@ A security-review agent found no confirmed exploitable vulnerability, but its de
 
 For M04-F03 an agent-assisted review reported no confirmed security findings; it does not satisfy the owner's requested direct review. F04 includes a direct, bounded security/privacy inspection and fresh checks; it does not claim an independent human review. Live-browser visual/keyboard/accessibility and cross-origin `Retry-After` sign-off, the five opt-in backend cases, and in-flight read races remain explicitly deferred or untested; see [TEST_REPORT](../docs/handover/TEST_REPORT.md) and [KNOWN_ISSUES](../docs/handover/KNOWN_ISSUES.md).
 
+The direct F04 Stage 2 review corrected a regression in the v1 negation fix: affirmative “no less than” / “not only” requirements remain classified unless another ambiguity or negation is present. Regression and gate evidence is in [TEST_REPORT](../docs/handover/TEST_REPORT.md); this does not change the remaining deferrals.
+
 | Test ID | Requirement IDs | Slice | Acceptance evidence required | Status |
 |---|---|---|---|---|
 | TC-M04-F01-01 | R05, R14 | M04-F01 | Pure deterministic rubric v1 returns tri-state eligibility; missing structured sponsorship/eligibility inputs remain `unknown`; no legal eligibility inferred from job prose | Passed (Local MVP) |

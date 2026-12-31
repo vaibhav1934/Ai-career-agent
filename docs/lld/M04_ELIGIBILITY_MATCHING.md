@@ -50,7 +50,7 @@ Rubric v1 extraction rules:
 - Keep the initial vocabulary bounded and checked into pure domain code. Its exact contents and every alias must be enumerated and reviewed before F01 implementation; fixtures must include unknown terms, adversarial instructions, control characters, and misleading text.
 - Never infer immigration, work authorization, sponsorship, or legal eligibility from job prose. Eligibility may be `eligible` or `ineligible` only when both sides contain explicit structured values under an approved rule. Missing either side, including the current M03 schema's lack of a structured sponsorship field, yields `unknown`.
 - Duplicate requirements retain uncertainty regardless of order. Positive fact mapping requires the normalized fact label to exactly match a vocabulary alias; other matching text is uncertain, and recognized negation in fact text cannot establish positive support. A missing (`NULL`) job description yields an uncertain finding, distinct from an empty description.
-- During F04 the owner approved a narrow v1 bug-fix exception: recognized negative wording such as “Python is not needed” is uncertain, not a mandatory profile gap. Negation detection is conservative and does not claim complete natural-language understanding.
+- During F04 the owner approved a narrow v1 bug-fix exception: recognized negative wording such as “Python is not needed” is uncertain, not a mandatory profile gap. The affirmative idioms “no less than” and “not only” do not alone imply negation; other negative wording in the same bullet still makes it uncertain. Negation detection is conservative and does not claim complete natural-language understanding.
 
 The four gap categories have precise meanings:
 
