@@ -1,5 +1,19 @@
 # Test Report
 
+## M03-F03A targeted session and visibility remediation
+
+The targeted check found that an authenticated `refresh(false)` retained its prior session and cache on an HTTP/network failure or when the returned identity or verification state changed. It now transitions to unavailable and clears the cache in those cases; a successful same-identity silent refresh and an already-anonymous silent refresh retain their previous behavior. Separately, a browser reproduction showed that existing unlayered input CSS and utility display classes could expose primitives marked `hidden`. The fix scopes hidden-attribute rules to the new primitives and preserves `hidden="until-found"`; it also restores the `hidden` utility for the new Input within a label.
+
+| Command / check | Actual result |
+|---|---|
+| Project-local `pnpm --filter career-agent-web exec vitest run tests\ui-foundation.test.tsx --environment jsdom` | The regression initially failed with a hidden button displayed as `inline-flex`; passed after the scoped CSS change. |
+| Project-local `pnpm --filter career-agent-web exec vitest run tests\query-provider.test.tsx --environment jsdom` | The initial silent HTTP-failure and changed-user cases failed against the earlier code. |
+| Project-local `pnpm --filter career-agent-web exec vitest run tests\query-provider.test.tsx tests\ui-foundation.test.tsx tests\session.test.tsx --environment jsdom` | Passed 20 tests after the fixes; further expiry and disabled-asChild tests are included in Gate A below. |
+| Browser computed-style check using synthetic markup and the scoped selectors | All eight tested hidden button, link, badge, input and container cases computed to `display: none`. This was a targeted check, not a complete M02 visual/accessibility assessment. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: 55 backend tests passed and one deselected; 59 web tests passed; lock, lint, formatting, types, API contract, Next build and readiness passed. Readiness emitted the existing Node module-type warning. |
+
+This targeted work does not establish a complete adversarial review or owner acceptance. Running mutations and arbitrary side effects cannot be cancelled by `cancelQueries`; future query/mutation consumers must prevent stale completions from publishing data across session changes. No audit was rerun because dependencies did not change. The committed-range secret scan is a post-commit check.
+
 ## M03-F03A frontend foundation — local implementation
 
 The owner authorized the foundation and subsequently approved the minimal session-provider change needed to cancel and clear query data **before** an identity or verification-state change is published. A real `useQuery` observer test exposed stale data during an earlier provider-only design; that test passed after the session change. Existing M02 CSS rules and other M02 components remain unchanged. No jobs route or navigation was added.

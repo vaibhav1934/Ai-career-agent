@@ -16,6 +16,12 @@ type SessionContextValue = {
   logout: () => Promise<void>;
 };
 
+function sessionIdentity(session: Session): string {
+  return session.status === "authenticated"
+    ? `${session.user.email_verified ? "verified" : "unverified"}:${session.user.id}`
+    : session.status;
+}
+
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -25,15 +31,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const active = useRef<AbortController | null>(null);
   const pendingLogoutToken = useRef<string | null>(null);
   const cacheIdentity = useRef("loading");
+  const authenticated = useRef(false);
 
   const updateSession = useCallback((next: Session) => {
-    const identity = next.status === "authenticated"
-      ? `${next.user.email_verified ? "verified" : "unverified"}:${next.user.id}`
-      : next.status;
+    const identity = sessionIdentity(next);
     if (identity !== cacheIdentity.current) {
       clearQueryClient(getQueryClient());
       cacheIdentity.current = identity;
     }
+    authenticated.current = next.status === "authenticated";
     setSession(next);
   }, []);
 
@@ -62,13 +68,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
       if (!result.response.ok || !result.data) {
-        if (reveal) updateSession({ status: "unavailable" });
+        if (reveal || authenticated.current) updateSession({ status: "unavailable" });
         return null;
       }
-      if (reveal) updateSession({ status: "authenticated", user: result.data });
+      const next: Session = { status: "authenticated", user: result.data };
+      if (reveal) updateSession(next);
+      else if (authenticated.current && sessionIdentity(next) !== cacheIdentity.current) {
+        updateSession({ status: "unavailable" });
+        return null;
+      }
       return result.data;
     } catch {
-      if (reveal && sequence === generation.current && !controller.signal.aborted) {
+      if ((reveal || authenticated.current) && sequence === generation.current && !controller.signal.aborted) {
         updateSession({ status: "unavailable" });
       }
       return null;

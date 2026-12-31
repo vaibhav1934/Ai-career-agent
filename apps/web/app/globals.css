@@ -62,3 +62,16 @@ button {
 button.ui-button {
   margin: 0;
 }
+
+.ui-button[hidden]:not([hidden="until-found"]),
+.ui-card[hidden]:not([hidden="until-found"]),
+.ui-badge[hidden]:not([hidden="until-found"]),
+.ui-input[hidden]:not([hidden="until-found"]),
+.ui-skeleton[hidden]:not([hidden="until-found"]),
+.ui-alert[hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+
+.ui-input.hidden {
+  display: none;
+}

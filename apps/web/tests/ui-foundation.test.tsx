@@ -1,4 +1,8 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import tailwindcss from "@tailwindcss/postcss";
 import { render, screen } from "@testing-library/react";
+import postcss from "postcss";
 import { describe, expect, it } from "vitest";
 import { Alert } from "@/src/components/ui/alert";
 import { Badge } from "@/src/components/ui/badge";
@@ -25,6 +29,13 @@ describe("UI primitives", () => {
     expect(link).toHaveClass("ui-button");
   });
 
+  it("rejects disabled asChild buttons even for untyped callers", () => {
+    expect(() => render(
+      // @ts-expect-error Exercise the runtime guard for untyped callers.
+      <Button asChild disabled><a href="/profile">Profile</a></Button>,
+    )).toThrow("Disabled Button cannot use asChild");
+  });
+
   it("keeps labels, alerts, decorative skeletons and card content accessible", () => {
     const { container } = render(
       <Card>
@@ -44,5 +55,33 @@ describe("UI primitives", () => {
 
   it("merges conditional and conflicting utility classes", () => {
     expect(cn("p-2", false && "hidden", "p-4")).toBe("p-4");
+  });
+
+  it("keeps hidden primitives hidden alongside legacy input styles", async () => {
+    const path = resolve(process.cwd(), "app", "globals.css");
+    const stylesheet = await readFile(path, "utf8");
+    const compiled = await postcss([tailwindcss()]).process(stylesheet, { from: path });
+    const style = document.createElement("style");
+    style.textContent = compiled.css;
+    document.head.append(style);
+    try {
+      render(
+        <>
+          <Button hidden data-testid="button">Hidden</Button>
+          <Button asChild hidden><a href="/profile" data-testid="link">Hidden</a></Button>
+          <Badge hidden data-testid="badge">Hidden</Badge>
+          <label>Hidden input<Input hidden data-testid="input" /></label>
+          <label>Hidden class<Input className="hidden" data-testid="input-class" /></label>
+          <Card hidden className="flex" data-testid="card">Hidden</Card>
+          <Alert hidden className="flex" data-testid="alert">Hidden</Alert>
+          <Skeleton hidden className="flex" data-testid="skeleton" />
+        </>,
+      );
+      for (const id of ["button", "link", "badge", "input", "input-class", "card", "alert", "skeleton"]) {
+        expect(getComputedStyle(screen.getByTestId(id)).display, id).toBe("none");
+      }
+    } finally {
+      style.remove();
+    }
   });
 });

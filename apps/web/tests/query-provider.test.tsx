@@ -6,16 +6,18 @@ import { QueryProvider } from "@/src/components/query-provider";
 import { AuthHome } from "@/src/features/auth/auth-home";
 import { SessionProvider, useSession } from "@/src/features/auth/session";
 import { getQueryClient } from "@/src/lib/query-client";
-import { setupBackend } from "./backend";
+import { response, setupBackend } from "./backend";
 
 function Probe() {
   const client = useQueryClient();
-  const { session, refresh } = useSession();
+  const { session, refresh, expire } = useSession();
   return (
     <>
       <p>{session.status === "authenticated" ? session.user.id : session.status}</p>
       <button onClick={() => client.setQueryData(["synthetic"], "old data")}>Cache data</button>
       <button onClick={() => void refresh()}>Refresh session</button>
+      <button onClick={() => void refresh(false)}>Refresh silently</button>
+      <button onClick={expire}>Expire session</button>
     </>
   );
 }
@@ -99,6 +101,56 @@ describe("query provider", () => {
     await screen.findByText("Sign in or create an account to continue.");
     await waitFor(() => expect(getQueryClient().getQueryData(["synthetic"])).toBeUndefined());
     expect(observations).not.toContain("old data");
+  });
+
+  it.each(["http", "network"])("clears the cache if a silent refresh fails (%s)", async (failure) => {
+    setupBackend();
+    const user = userEvent.setup();
+    render(<SessionProvider><QueryProvider><Probe /></QueryProvider></SessionProvider>);
+    await screen.findByText("user-1");
+    await user.click(screen.getByRole("button", { name: "Cache data" }));
+    if (failure === "http") vi.mocked(globalThis.fetch).mockResolvedValueOnce(response({}, 503));
+    else vi.mocked(globalThis.fetch).mockRejectedValueOnce(new Error("synthetic network failure"));
+    await user.click(screen.getByRole("button", { name: "Refresh silently" }));
+    await screen.findByText("unavailable");
+    expect(getQueryClient().getQueryData(["synthetic"])).toBeUndefined();
+  });
+
+  it.each(["user", "verification"])("clears the cache after a silent %s change", async (change) => {
+    const backend = setupBackend();
+    const user = userEvent.setup();
+    render(<SessionProvider><QueryProvider><Probe /></QueryProvider></SessionProvider>);
+    await screen.findByText("user-1");
+    await user.click(screen.getByRole("button", { name: "Cache data" }));
+    backend.user = change === "user"
+      ? { ...backend.user, id: "user-2" }
+      : { ...backend.user, email_verified: false };
+    await user.click(screen.getByRole("button", { name: "Refresh silently" }));
+    await screen.findByText("unavailable");
+    expect(getQueryClient().getQueryData(["synthetic"])).toBeUndefined();
+  });
+
+  it("preserves the cache after a successful silent refresh of the same identity", async () => {
+    const backend = setupBackend();
+    const user = userEvent.setup();
+    render(<SessionProvider><QueryProvider><Probe /></QueryProvider></SessionProvider>);
+    await screen.findByText("user-1");
+    await user.click(screen.getByRole("button", { name: "Cache data" }));
+    await user.click(screen.getByRole("button", { name: "Refresh silently" }));
+    await waitFor(() => expect(backend.log.filter(({ path }) => path === "/api/v1/auth/me")).toHaveLength(2));
+    expect(screen.getByText("user-1")).toBeInTheDocument();
+    expect(getQueryClient().getQueryData(["synthetic"])).toBe("old data");
+  });
+
+  it("clears the cache on session expiry", async () => {
+    setupBackend();
+    const user = userEvent.setup();
+    render(<SessionProvider><QueryProvider><Probe /></QueryProvider></SessionProvider>);
+    await screen.findByText("user-1");
+    await user.click(screen.getByRole("button", { name: "Cache data" }));
+    await user.click(screen.getByRole("button", { name: "Expire session" }));
+    await screen.findByText("anonymous");
+    expect(getQueryClient().getQueryData(["synthetic"])).toBeUndefined();
   });
 
   it("cancels pending work on logout and preserves the existing sign-out error UI", async () => {
