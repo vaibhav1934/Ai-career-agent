@@ -14,6 +14,7 @@ type SessionContextValue = {
   refresh: (reveal?: boolean) => Promise<User | null>;
   expire: () => void;
   logout: () => Promise<void>;
+  isCurrentVerifiedUser: (userId: string) => boolean;
 };
 
 function sessionIdentity(session: Session): string {
@@ -32,6 +33,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const pendingLogoutToken = useRef<string | null>(null);
   const cacheIdentity = useRef("loading");
   const authenticated = useRef(false);
+  const revalidatingNow = useRef(false);
+
+  const isCurrentVerifiedUser = useCallback((userId: string) =>
+    !revalidatingNow.current && cacheIdentity.current === `verified:${userId}`, []);
 
   const updateSession = useCallback((next: Session) => {
     const identity = sessionIdentity(next);
@@ -47,6 +52,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     generation.current += 1;
     active.current?.abort();
     active.current = null;
+    revalidatingNow.current = false;
     setRevalidating(false);
     updateSession({ status: "anonymous" });
   }, [updateSession]);
@@ -56,7 +62,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
-    if (reveal) setRevalidating(true);
+    if (reveal) {
+      revalidatingNow.current = true;
+      setRevalidating(true);
+    }
     try {
       const result = await api.GET("/api/v1/auth/me", {
         cache: "no-store",
@@ -86,7 +95,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } finally {
       if (sequence === generation.current) {
         active.current = null;
-        if (reveal) setRevalidating(false);
+        if (revalidatingNow.current) {
+          revalidatingNow.current = false;
+          setRevalidating(false);
+        }
       }
     }
   }, [updateSession]);
@@ -127,7 +139,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [expire, session]);
 
   return (
-    <SessionContext.Provider value={{ session, revalidating, refresh, expire, logout }}>
+    <SessionContext.Provider value={{ session, revalidating, refresh, expire, logout, isCurrentVerifiedUser }}>
       {children}
     </SessionContext.Provider>
   );
