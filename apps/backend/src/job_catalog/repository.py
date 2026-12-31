@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,8 @@ def lock_permitted_source(session: Session, source_id: UUID) -> JobSource:
         or source.permission_status != "approved"
         or source.policy_reference is None
         or not source.policy_reference.strip()
+        or source.organization is None
+        or not source.organization.strip()
     ):
         raise SourceNotPermitted
     return source
@@ -78,6 +80,31 @@ def upsert_job(session: Session, source_id: UUID, item: FixtureJob, now: datetim
     observation.source_updated_at = item.source_updated_at
     observation.last_seen_at = max(observation.last_seen_at, now)
     observation.status = "active"
+    observation.consecutive_misses = 0
+
+
+def reconcile_missing(session: Session, source_id: UUID, observed_ids: list[str]) -> None:
+    observation = JobSourceObservation
+    session.execute(
+        update(observation)
+        .where(
+            observation.source_id == source_id,
+            observation.external_id.not_in(observed_ids),
+        )
+        .values(
+            consecutive_misses=observation.consecutive_misses + 1,
+            status=case(
+                (
+                    or_(
+                        observation.status == "removed",
+                        observation.consecutive_misses + 1 >= 3,
+                    ),
+                    "removed",
+                ),
+                else_="stale",
+            ),
+        )
+    )
 
 
 def list_jobs(

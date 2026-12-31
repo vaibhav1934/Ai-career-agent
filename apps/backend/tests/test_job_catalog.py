@@ -28,6 +28,7 @@ def _source(store: IdentityStore, *, status: str = "approved", enabled: bool = T
                 permission_status=status,
                 enabled=enabled,
                 policy_reference="synthetic permission" if status == "approved" else None,
+                organization="Synthetic company",
             )
         )
     return source_id

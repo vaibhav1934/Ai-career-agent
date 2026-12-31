@@ -1,6 +1,10 @@
 # Progress
 Design starter kit prepared. Record task status, commit, test evidence, reviewer and blockers here. Open decisions are in Source of Truth section 10.
 
+## M03-F02 local implementation — independent review pending
+
+Owner-authorized `feature/m03-f02` starts at `9f2e6d78aaf2b22234554e6d2fb7325e983e1531`. The owner separately directed disabling legacy enabled sources during migration, preserving rows without invented organization data. The local adapter, explicit CLI, bounded egress and reconciliation are implemented; no HTTP trigger, F03 or F04 is included. See [TEST_REPORT](../docs/handover/TEST_REPORT.md) for actual checks and [M03 LLD](../docs/lld/M03_JOB_DISCOVERY.md) for limits and residuals. The branch diff and commit are identifiable with `git diff --stat main...HEAD` and `git log main..HEAD`. Independent review and owner acceptance remain pending; R01-R14 and R06C remain Pending.
+
 ## Enterprise security CI upgrade — PR pending
 
 The owner authorized `chore/enterprise-security-ci` from `main` at `c75d168922b3113ad6f78be50733ee1fc9e678d5`. The change adds a digest-pinned, offline, Dockerfile-only Trivy gate and upgrades both pnpm setup actions to v6.1.1. The Keycloak Dockerfile explicitly retains its pinned base image's UID 1000. Local scan and validation evidence is in [TEST_REPORT](../docs/handover/TEST_REPORT.md); hosted CI, CodeQL and PR review remain pending at this checkpoint. Compose and built-image scanning remain out of scope. The diff and eventual commit are identifiable with `git diff --stat main...HEAD` and `git log main..HEAD`; R01–R14 and R06C remain Pending.

@@ -33,7 +33,8 @@ class JobSource(Base):
         ),
         CheckConstraint(
             "NOT enabled OR (permission_status = 'approved' AND policy_reference IS NOT NULL "
-            "AND btrim(policy_reference) <> '')",
+            "AND btrim(policy_reference) <> '' AND organization IS NOT NULL "
+            "AND btrim(organization) <> '')",
             name="ck_job_source_enabled_permission",
         ),
         CheckConstraint(
@@ -42,6 +43,7 @@ class JobSource(Base):
         CheckConstraint(f"board_token {_NONBLANK}", name="ck_job_source_board_nonblank"),
         CheckConstraint("board_token ~ '^[A-Za-z0-9_-]+$'", name="ck_job_source_board_segment"),
         CheckConstraint(f"policy_reference {_NONBLANK}", name="ck_job_source_policy_nonblank"),
+        CheckConstraint(f"organization {_NONBLANK}", name="ck_job_source_organization_nonblank"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -51,6 +53,8 @@ class JobSource(Base):
     permission_status: Mapped[str] = mapped_column(String(16), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
     policy_reference: Mapped[str | None] = mapped_column(String(512))
+    organization: Mapped[str | None] = mapped_column(String(200))
+    last_request_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     requests_per_minute: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -89,6 +93,7 @@ class JobSourceObservation(Base):
         ),
         CheckConstraint("status IN ('active', 'stale', 'removed')", name="ck_observation_status"),
         CheckConstraint("first_seen_at <= last_seen_at", name="ck_observation_seen_order"),
+        CheckConstraint("consecutive_misses >= 0", name="ck_observation_consecutive_misses"),
         Index("ix_observation_source_status_job", "source_id", "status", "canonical_job_id"),
         Index("ix_observation_status_last_seen", "status", "last_seen_at"),
     )
@@ -106,3 +111,6 @@ class JobSourceObservation(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     source_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'active'"))
+    consecutive_misses: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )

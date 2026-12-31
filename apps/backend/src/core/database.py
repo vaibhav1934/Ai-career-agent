@@ -22,7 +22,13 @@ _Result = TypeVar("_Result")
 
 @contextmanager
 def readiness_deadline() -> Iterator[None]:
-    token = _readiness_deadline.set(monotonic() + READINESS_TIMEOUT_SECONDS)
+    with database_deadline(monotonic() + READINESS_TIMEOUT_SECONDS):
+        yield
+
+
+@contextmanager
+def database_deadline(deadline: float) -> Iterator[None]:
+    token = _readiness_deadline.set(deadline)
     try:
         yield
     finally:
