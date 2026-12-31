@@ -1,5 +1,18 @@
 # Test Report
 
+## M05-F01 direct Stage 2 review
+
+The direct AI-assisted review started from clean `feature/m05-f01` at `07e413202fccc73025ec7b3f04c778e9dd2e2bce` and compared it with `main` at `b2606e1726873b8b2a0089326396379a30b026ef`. One medium-severity issue was fixed: a classified job requirement was incorrectly reported as unclassified when the profile-to-requirement mapping was uncertain. The flag now reflects extraction classification, independently of profile mapping. Synthetic tampering probes rejected overlapping/missing spans, truncated source offsets and spoofed identity provenance. Empty identity strings are rejected rather than conflated with null. This review is not owner acceptance.
+
+| Exact command | Actual result |
+|---|---|
+| `& '.\scripts\verify.ps1' -Mode baseline -ExpectedBranch feature/m05-f01 -ExpectedHead 07e413202fccc73025ec7b3f04c778e9dd2e2bce -ExpectedMain b2606e1726873b8b2a0089326396379a30b026ef; if (-not $?) { exit 1 }` | Passed before review and changes. |
+| `$env:PYTHONPATH = Join-Path (Get-Location) 'apps\backend\src'; $env:UV_OFFLINE = '1'; $env:UV_NO_SYNC = '1'; $env:DATABASE_NAME = 'm05_f01_pytest'; uv run --locked --no-sync pytest apps\backend\tests\test_resume_generation_domain.py -q` | Passed 32 tests after the fix. The new targeted regression failed before the fix (1 failed, 31 deselected). |
+| `& '.\scripts\verify.ps1' -Mode gate-a; if (-not $?) { exit 1 }` | Passed: 139 backend tests, 1 deselected, including 32 F01 tests; 131 web tests in 8 files. Lock, Ruff, mypy (74 files), contract check, web lint/typecheck/build and readiness HTTP 200 passed. The existing Node module-type warning appeared. |
+| `& '.\scripts\verify.tests.ps1'; if (-not $?) { exit 1 }` | Passed 6 mocked Gate B scenarios. The cleanup warnings were expected simulated failures, not real container cleanup events. |
+
+No actual Gate B, hosted CI, integration security review or owner approval was performed during this review. A post-commit secret scan is required separately; no outcome is asserted before it runs. Obtain the actual commit and diff with `git log -1 --format=%H` and `git diff --stat main...HEAD`. All `TC-M05-*` statuses remain Pending.
+
 ## M05-F01 local pure-domain implementation
 
 The branch started from clean `main` at `b2606e1726873b8b2a0089326396379a30b026ef`. Synthetic tests cover deterministic snapshots and selection order, span tampering, identity opt-in, bounds, unsafe controls, v1 omission analysis and import boundaries. Snapshot ownership and job-source permission must be enforced by future integration; no authentication, database, PDF or browser behavior is claimed.
@@ -11,7 +24,7 @@ The branch started from clean `main` at `b2606e1726873b8b2a0089326396379a30b026e
 | `& '.\scripts\verify.ps1' -Mode gate-a; if (-not $?) { exit 1 }` | Passed after final code changes: 138 backend tests passed and one deselected, including 31 F01 tests; 131 web tests passed in eight files. Lock, Ruff, mypy (74 files), contract drift, web lint/typecheck/build and readiness HTTP 200 passed. The existing Node module-type warning appeared. |
 | `& '.\scripts\verify.tests.ps1'; if (-not $?) { exit 1 }` | Passed six mocked Gate B scenarios. The cleanup warnings are expected simulated failures, not real container cleanup events. |
 
-No Gate B, hosted CI, integration security review or independent owner review was performed for F01. A post-commit secrets scan is recorded separately after execution; no result is asserted here before it runs. Obtain the actual commit and diff using `git log -1 --format=%H` and `git diff --stat main...HEAD`; all `TC-M05-*` rows remain Pending.
+At the implementation stage, no Gate B, hosted CI, integration security review or independent owner review was performed. A post-commit secrets scan was required separately. Obtain the actual commit and diff using `git log -1 --format=%H` and `git diff --stat main...HEAD`; all `TC-M05-*` rows remain Pending.
 
 ## M05 LLD planning branch
 

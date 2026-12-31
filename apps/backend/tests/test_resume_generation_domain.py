@@ -316,6 +316,21 @@ def test_partial_detail_and_unrendered_negation_never_become_support() -> None:
     )
 
 
+def test_classified_job_requirement_remains_classified_when_profile_mapping_is_uncertain() -> None:
+    source = snapshot(fact(10, "Python", "no Python experience"))
+    analysis = run_analysis(source, chosen(source, 10))
+    assert analysis.findings[0].category == "uncertain"
+    assert not analysis.no_classified_requirements
+    ambiguous_job = run_analysis(source, chosen(source, 10), "Requirements:\n- Python or SQL")
+    assert ambiguous_job.no_classified_requirements
+    mixed_job = run_analysis(source, chosen(source, 10), "Requirements:\n- Python\n- Python or SQL")
+    assert mixed_job.no_classified_requirements
+    partly_classified_job = run_analysis(
+        source, chosen(source, 10), "Requirements:\n- Python\n- SQL or Docker"
+    )
+    assert not partly_classified_job.no_classified_requirements
+
+
 def test_priority_preparation_unknown_and_extraction_limits() -> None:
     source = snapshot(fact(10))
     picked = chosen(source, 10)

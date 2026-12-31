@@ -131,14 +131,18 @@ def analyze(
             item.term_code,
         )
     )
-    reason = (
-        "missing_description"
-        if job.description is None
-        else (extract_requirements(job.description).uncertainty_reason)
-    )
+    if job.description is None:
+        reason = "missing_description"
+        no_classified_requirements = True
+    else:
+        extraction = extract_requirements(job.description)
+        reason = extraction.uncertainty_reason
+        no_classified_requirements = not any(
+            not requirement.uncertain for requirement in extraction.requirements
+        )
     return OmissionAnalysis(
         full_result.algorithm_version,
         reason,
         tuple(findings),
-        not any(item.category != "uncertain" for item in findings),
+        no_classified_requirements,
     )
