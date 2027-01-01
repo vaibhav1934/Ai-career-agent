@@ -13,6 +13,7 @@ from core.database import (
     readiness_deadline,
     session_factory,
 )
+from core.observability import RequestContextMiddleware, configure_logging, record_error
 from core.ownership import OwnedResourceNotFound
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -29,20 +30,11 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.base import RequestResponseEndpoint
 
+configure_logging()
 logger = logging.getLogger(__name__)
 settings = get_settings()
 engine = create_database_engine(settings)
 sessions = session_factory(engine)
-logging.getLogger("authlib").setLevel(logging.WARNING)
-
-
-class AuthAccessLogFilter(logging.Filter):
-    def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
-        return "/api/v1/auth/oidc" not in message and "/api/v1/job-matches" not in message
-
-
-logging.getLogger("uvicorn.access").addFilter(AuthAccessLogFilter())
 identity_routes = IdentityRoutes(settings, sessions)
 
 
@@ -80,7 +72,10 @@ class ReadinessCheck:
         if not future.cancelled():
             error = future.exception()
             if error is not None and not isinstance(error, SQLAlchemyError):
-                logger.error("Unexpected readiness check error: %s", type(error).__name__)
+                logger.error(
+                    "Unexpected readiness check error",
+                    extra={"exc_class": type(error).__name__},
+                )
 
     def get(self) -> asyncio.Future[None]:
         # Requests on this event loop share the same in-flight database operation.
@@ -105,6 +100,8 @@ app = FastAPI(
     redoc_url=None,
     lifespan=lifespan,
 )
+# Added first so it runs innermost: its 413 response still passes through CORS.
+app.add_middleware(MatchBodyLimitMiddleware)
 
 
 def is_profile_or_jobs(path: str) -> bool:
@@ -155,7 +152,7 @@ async def profile_database_errors(request: Request, call_next: RequestResponseEn
     except SQLAlchemyError as error:
         if not (is_profile or is_jobs or is_matches):
             raise
-        logger.warning("API database operation failed: %s", type(error).__name__)
+        record_error("db_unavailable", error)
         detail = (
             "Profile unavailable"
             if is_profile
@@ -173,7 +170,7 @@ async def private_api_errors(request: Request, call_next: RequestResponseEndpoin
     except Exception as error:
         if not request.url.path.startswith("/api/v1/"):
             raise
-        logger.error("Unhandled private API error: %s", type(error).__name__)
+        record_error("internal_error", error)
         return JSONResponse(
             status_code=500,
             content={"detail": "Internal server error"},
@@ -186,7 +183,8 @@ app.add_middleware(
     allow_origins=[str(settings.web_origin).rstrip("/")],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["content-type", "x-csrf-token"],
+    allow_headers=["content-type", "x-csrf-token", "x-request-id"],
+    expose_headers=["x-request-id", "retry-after"],
 )
 
 
@@ -198,7 +196,7 @@ async def profile_privacy_headers(request: Request, call_next: RequestResponseEn
     return response
 
 
-app.add_middleware(MatchBodyLimitMiddleware)
+app.add_middleware(RequestContextMiddleware)
 
 
 app.state.identity_routes = identity_routes
@@ -233,8 +231,9 @@ async def health_ready(request: Request) -> JSONResponse:
             asyncio.shield(readiness_check.get()), timeout=READINESS_TIMEOUT_SECONDS
         )
         return JSONResponse(status_code=200, content={"status": "ok"})
-    except (SQLAlchemyError, TimeoutError):
+    except (SQLAlchemyError, TimeoutError) as error:
+        record_error("db_unavailable", error)
         return JSONResponse(status_code=503, content={"status": "unavailable"})
     except Exception as error:  # noqa: BLE001 - prevent exception details reaching HTTP or logs
-        logger.error("Unexpected readiness request error: %s", type(error).__name__)
+        record_error("internal_error", error)
         return JSONResponse(status_code=503, content={"status": "unavailable"})

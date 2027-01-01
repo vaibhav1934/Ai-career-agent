@@ -1,5 +1,23 @@
 # Test Report
 
+## Structured logging and request correlation
+
+Branch `fix/enterprise-logging-and-request-id` from `main` at `f446896211aa627f749a1beb8e2edafdb47547bc`; baseline passed before branching.
+
+| Check | Actual result |
+|---|---|
+| Red: new and updated backend tests on unchanged production code (disposable tmpfs PostgreSQL 17.12) | 39 failed (no request ID or JSON lines, plain-text Uvicorn output, secret visible in a traceback, 413 without CORS, SQL values in error text). |
+| Red: `apps/web/tests/request-reference.test.tsx` on unchanged code | 7 failed, 1 passed (the malformed-header guard, which cannot fail before references exist). |
+| Red: warning-message and configuration-error tests, added after the first Green | 2 failed: a warning message and a malformed encryption key were printed. |
+| Guard mutation checks | Removing UUID validation failed the malformed-header test; removing the context reset failed the reset test; both restored. |
+| Green | Backend new tests passed; web suite 140 passed in 10 files. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: 177 backend (1 deselected), 140 web, lint, format, Mypy, contract check, build, readiness. |
+| `.\scripts\verify.tests.ps1` | All 6 mocked Gate B scenarios passed. |
+| `.\scripts\verify.ps1 -Mode gate-b` | First run: 2 failures in existing foreign/absent 404 header comparisons because of the per-request ID; those comparisons now exclude only `x-request-id` and assert it is a unique UUID. Rerun: 416 passed, 5 skipped; migrations upgraded twice and re-upgraded. |
+| Backend container via `compose.yaml` under a throwaway project | Read-only container served `/health/live` with `X-Request-Id`; 6 log lines, all JSON, route template only; removed. |
+
+No live login or browser journey was run.
+
 ## Web container startup and match-creation deadlock fixes
 
 Branch `fix/web-container-and-deadlock` from `main` at `0287455516bf417be321f73c485db8fa17029f6c`. Baseline passed on clean `main` before branching.

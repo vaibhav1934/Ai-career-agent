@@ -6,7 +6,7 @@ import { Alert } from "@/src/components/ui/alert";
 import { Button } from "@/src/components/ui/button";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { useJobsAccess } from "@/src/features/jobs/jobs-access";
-import { ApiError } from "@/src/lib/api";
+import { ApiError, withReference } from "@/src/lib/api";
 import { MatchView } from "./match-view";
 import { useExpired, useMatchDetail, uuid } from "./queries";
 
@@ -39,8 +39,8 @@ export function MatchDetailPanel({ runId, jobId }: { runId: string; jobId: strin
   );
   if (query.isError || !query.data) return (
     <Alert>
-      {query.error instanceof ApiError && query.error.status === 404
-        ? "Match analysis is unavailable or expired." : "Match analysis could not be loaded."}
+      {withReference(query.error instanceof ApiError && query.error.status === 404
+        ? "Match analysis is unavailable or expired." : "Match analysis could not be loaded.", query.error)}
       {" "}<Button onClick={() => { if (canRequest()) { allowRetry(); void query.refetch(); } }}>Retry match analysis</Button>
     </Alert>
   );

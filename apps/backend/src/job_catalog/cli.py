@@ -5,6 +5,7 @@ from uuid import UUID
 
 from core.config import get_settings
 from core.database import create_database_engine, session_factory
+from core.observability import configure_logging
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -27,6 +28,7 @@ def _manual_fallback() -> int:
 
 
 def main() -> int:
+    configure_logging()
     parser = argparse.ArgumentParser(description="Ingest one registered and approved job source.")
     parser.add_argument("source_id", type=UUID)
     args = parser.parse_args()

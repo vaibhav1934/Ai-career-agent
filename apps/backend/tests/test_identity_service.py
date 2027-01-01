@@ -476,34 +476,6 @@ def test_unverified_session_only_reaches_current_user_and_logout(
     asyncio.run(run())
 
 
-def test_auth_access_log_filter_drops_authentication_urls() -> None:
-    import logging
-
-    import main
-
-    filter_ = main.AuthAccessLogFilter()
-    auth_record = logging.LogRecord(
-        "uvicorn.access",
-        logging.INFO,
-        "",
-        0,
-        "GET /api/v1/auth/oidc/callback?code=synthetic-code HTTP/1.1",
-        (),
-        None,
-    )
-    health_record = logging.LogRecord(
-        "uvicorn.access",
-        logging.INFO,
-        "",
-        0,
-        "GET /health/live HTTP/1.1",
-        (),
-        None,
-    )
-    assert not filter_.filter(auth_record)
-    assert filter_.filter(health_record)
-
-
 def test_logout_rejects_invalid_csrf_and_origin_then_revokes_session(
     identity_store: IdentityStore,
 ) -> None:

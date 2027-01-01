@@ -7,10 +7,22 @@ export const api = createApiClient(API_BASE_URL);
 
 type Denial = "invalid-request" | "other";
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function requestIdFrom(response: Response): string | null {
+  const value = response.headers.get("x-request-id");
+  return value && UUID_PATTERN.test(value) ? value : null;
+}
+
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly denial: Denial = "other") {
+  constructor(readonly status: number, readonly denial: Denial = "other", readonly requestId: string | null = null) {
     super(errorMessage(status));
   }
+}
+
+export function withReference(message: string, error: unknown): string {
+  return error instanceof ApiError && error.status !== 401 && error.requestId
+    ? `${message} Reference: ${error.requestId}` : message;
 }
 
 export function errorMessage(status: number): string {
@@ -28,13 +40,14 @@ export function checkResponse<T>(result: Result<T>): T | undefined {
     const invalidRequest = result.response.status === 403 &&
       typeof result.error === "object" && result.error !== null &&
       "detail" in result.error && result.error.detail === "Invalid request";
-    throw new ApiError(result.response.status, invalidRequest ? "invalid-request" : "other");
+    throw new ApiError(result.response.status, invalidRequest ? "invalid-request" : "other",
+      requestIdFrom(result.response));
   }
   return result.data;
 }
 
 export function requireData<T>(result: Result<T>): T {
   const data = checkResponse(result);
-  if (data === undefined) throw new ApiError(500);
+  if (data === undefined) throw new ApiError(500, "other", requestIdFrom(result.response));
   return data;
 }

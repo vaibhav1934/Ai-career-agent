@@ -11,7 +11,7 @@ import { Skeleton } from "@/src/components/ui/skeleton";
 import { useSession } from "@/src/features/auth/session";
 import { JobsAccess, useJobsAccess } from "@/src/features/jobs/jobs-access";
 import { isAuthError } from "@/src/features/jobs/queries";
-import { ApiError } from "@/src/lib/api";
+import { ApiError, withReference } from "@/src/lib/api";
 import { MatchView } from "./match-view";
 import { MatchRateError, SessionNotReady, useCreateMatch, useExpired, useMatchPages, uuid, type MatchCreated } from "./queries";
 
@@ -44,7 +44,7 @@ function MatchResults({ run }: { run: MatchCreated }) {
         </div>
       )}
       {query.isError && (!query.data || unavailable || authError || !query.isFetchNextPageError) && (
-        <Alert>{unavailable ? "Match analysis is unavailable or expired." : "Matches could not be loaded."}{" "}
+        <Alert>{withReference(unavailable ? "Match analysis is unavailable or expired." : "Matches could not be loaded.", query.error)}{" "}
           <Button onClick={retry}>Retry loading matches</Button>
         </Alert>
       )}
@@ -54,7 +54,7 @@ function MatchResults({ run }: { run: MatchCreated }) {
             <p className="empty-state">No matching jobs are available in this snapshot. Try another permitted status or source.</p>
           )}
           {query.data.pages.flatMap((page) => page.items).map((item) => <MatchView key={item.job_id} item={item} runId={run.run_id} />)}
-          {query.isFetchNextPageError && <Alert>Could not load more matches.</Alert>}
+          {query.isFetchNextPageError && <Alert>{withReference("Could not load more matches.", query.error)}</Alert>}
           {query.hasNextPage && (
             <Button disabled={!enabled || query.isFetchingNextPage} onClick={() => {
               if (!enabled || !canRequest() || paging.current) return;
@@ -109,14 +109,15 @@ function MatchLauncher() {
         setMessage("The request may have completed while your session was being checked. Check before trying again.");
         return;
       }
-      if (isAuthError(error)) { onAuthError(error); setMessage(error.message); }
-      else if (error instanceof MatchRateError) setMessage(error.retryAfter
+      const describe = (message: string) => setMessage(withReference(message, error));
+      if (isAuthError(error)) { onAuthError(error); describe(error.message); }
+      else if (error instanceof MatchRateError) describe(error.retryAfter
         ? `Too many requests. Wait ${error.retryAfter} seconds before trying again.`
         : "Too many requests. Please wait before trying again.");
-      else if (error instanceof ApiError && error.status === 404) setMessage("No profile was found. Check or create your profile first.");
-      else if (error instanceof ApiError && error.status === 409) setMessage("The matching scope is too large. Narrow your filters and try again.");
-      else if (error instanceof ApiError && error.status < 500) setMessage(error.message);
-      else setMessage("The request may have completed. Check before trying again.");
+      else if (error instanceof ApiError && error.status === 404) describe("No profile was found. Check or create your profile first.");
+      else if (error instanceof ApiError && error.status === 409) describe("The matching scope is too large. Narrow your filters and try again.");
+      else if (error instanceof ApiError && error.status < 500) describe(error.message);
+      else describe("The request may have completed. Check before trying again.");
     } finally {
       busy.current = false;
     }

@@ -101,6 +101,8 @@ def create_database_engine(settings: Settings) -> Engine:
         pool_size=5,
         max_overflow=0,
         pool_timeout=3,
+        # Keep bound values (candidate data) out of exception messages.
+        hide_parameters=True,
     )
 
 

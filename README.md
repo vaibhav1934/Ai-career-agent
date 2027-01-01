@@ -35,6 +35,10 @@ npm exec --yes --package=pnpm@12.31.0 -- pnpm check:f01
 
 F01 added local identity and session support only. F02/F03A subsequently added owner-scoped profile APIs and metadata-only evidence; F03B adds their web UI locally. Production identity-provider selection, cloud deployment, and production privacy/retention policies remain out of scope. PostgreSQL data is local development data.
 
+## Logs and request IDs
+
+The backend writes one JSON line per request to stderr (`docker compose logs backend`) with the route template, status, duration and a safe error code. Every response carries `X-Request-Id`; error messages in the web app show it as `Reference: <id>`, so search the logs for that value. A client-supplied `X-Request-Id` is reused only if it is a UUID. Logs never contain paths, query strings, request data, exception messages or tracebacks, and Uvicorn's access log is disabled.
+
 ## Local database migrations (M01-F03)
 
 Migrations are explicit; application startup never executes them. The command in Local development runs from the backend container using the same Compose project and `.env` values as the running application. Do not substitute `.env.example` when the database was initialized with a different local password. Isolated migration lifecycle testing is available through the F03 hardening validation script and CI.
