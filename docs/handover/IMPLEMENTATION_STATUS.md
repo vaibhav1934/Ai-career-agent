@@ -1,5 +1,15 @@
 # Implementation Status
 
+## Web container startup and match-creation deadlock fixes — local branch
+
+`fix/web-container-and-deadlock` (from `main` at `0287455`, fix commit `38624b039f0844de4b2c54d82377a22c9d098a2e`) fixes two defects found by the repository health audit:
+
+- The Compose `web` container returned HTTP 500 on every page: the Turbopack dev server rejected the `next-env.d.ts` symlink into `/tmp`. The image now runs `next build` and serves it with `next start`; only `/tmp` and `.next/cache` are writable tmpfs mounts, and the read-only, drop-all-capabilities, no-new-privileges, non-root settings are unchanged. CI gained a web-container startup job.
+- Match creation locked `app_user` with `FOR UPDATE` and then the profile, while fact/evidence inserts locked the profile and then needed `FOR KEY SHARE` on `app_user`. It now uses `FOR NO KEY UPDATE`, which still serializes match runs per owner.
+- Stage 2 review fix: `docker compose up` without `--build` reused a stale pre-change web image, which crashed under the new tmpfs layout. The web service now sets `pull_policy: build`.
+
+Product acceptance statuses are unchanged. Submitted for review by pull request; not merged, and no owner approval is claimed. Evidence is in [TEST_REPORT](./TEST_REPORT.md).
+
 ## Enterprise UI/UX polish — local feature branch
 
 `feat/enterprise-ui-polish` contains a local frontend-only refinement of the existing home, profile, jobs, and matches pages. Implementation commit: `8fb5a8fee2fdd69a95215b2eed705e4ab3e652c0`. It adds the shared session-aware app shell and keeps backend routes, OpenAPI/TypeScript contracts, dependencies, and product acceptance statuses unchanged. Gate A and three consecutive full web suites passed; see [TEST_REPORT](./TEST_REPORT.md). No owner approval, push, PR, real-browser E2E, or production-readiness claim is made.

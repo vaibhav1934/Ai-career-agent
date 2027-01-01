@@ -151,6 +151,8 @@ The direct F04 Stage 2 review corrected a regression in the v1 negation fix: aff
 | TC-M04-F04-01 | R01, R05, R06, R06C, R14 | M04-F04 | Gate A and isolated Gate B/migration checks pass; security, ownership, expiry, parser, generated-contract, frontend and regression evidence is recorded with exact commands/results | Passed (Local MVP; stated deferrals) |
 | TC-M04-F04-02 | R06, R06C, R14 | M04-F04 | M04 reports profile-vs-job findings only; resume-vs-job omission analysis and full R06C remain Pending until implemented and separately accepted in M05 | Pending |
 
+Post-closure defect fixes on `fix/web-container-and-deadlock`: a match-creation/profile-write deadlock (R01, R14; covered by `test_match_creation_does_not_deadlock_with_fact_insert` and `test_concurrent_match_creation_waits_for_the_owner_lock`) and a web container that returned HTTP 500 (R14). No acceptance status above changes. See [TEST_REPORT](../docs/handover/TEST_REPORT.md).
+
 ## M05 truthful resume generation planning
 
 The owner-directed [M05 LLD](../docs/lld/M05_RESUME_GENERATION.md) is authored on `docs/m05-lld`; implementation and acceptance are not implied. Resume-version approval is distinct from external-send approval. All criteria below and product R06, R06C, R07 and R08 remain Pending; M04's `TC-M04-F04-02` stays Pending until separately accepted.

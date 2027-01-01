@@ -2,18 +2,21 @@ import ast
 import asyncio
 import logging
 import uuid
-from collections.abc import AsyncIterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import AsyncIterator, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Event
+from time import monotonic, sleep
 from unittest.mock import patch
 
 import httpx
 import main
 import pytest
-from candidate_profile.matching import ProfileMatchingReader
-from core.models import AppUser, CandidateProfile
+from candidate_profile.matching import MatchingProfile, ProfileMatchingReader
+from candidate_profile.service import ProfileService
+from core.models import AppUser, CandidateFact, CandidateProfile
 from identity.service import IdentityStore
 from job_catalog.matching import CatalogMatchingReader
 from job_catalog.models import CanonicalJob, JobSource, JobSourceObservation
@@ -513,6 +516,95 @@ def test_concurrent_requests_claim_only_one_rate_slot(identity_store: IdentitySt
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = list(executor.map(lambda _: create(), range(2)))
     assert sorted(results) == ["created", "limited"]
+
+
+def _lock_waiters(store: IdentityStore) -> int:
+    with store.sessions() as session:
+        count = session.scalar(
+            text(
+                "SELECT count(*) FROM pg_stat_activity "
+                "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+            )
+        )
+    assert isinstance(count, int)
+    return count
+
+
+def _finished_or_blocked(store: IdentityStore, future: Future[object]) -> None:
+    deadline = monotonic() + 10
+    while not future.done() and not _lock_waiters(store):
+        assert monotonic() < deadline, "concurrent operation neither finished nor blocked"
+        sleep(0.02)
+
+
+@contextmanager
+def _paused_match_creation(
+    store: IdentityStore, owner: uuid.UUID, executor: ThreadPoolExecutor
+) -> Iterator[tuple[MatchService, Future[object]]]:
+    """Hold a match creation after it locks the owner and before it locks the profile."""
+    owner_locked, resume = Event(), Event()
+
+    class PausingReader(ProfileMatchingReader):
+        def read_matching_profile(self, *, owner_user_id: uuid.UUID) -> MatchingProfile | None:
+            owner_locked.set()
+            assert resume.wait(timeout=20)
+            return super().read_matching_profile(owner_user_id=owner_user_id)
+
+    service = MatchService(
+        store.sessions,
+        b"synthetic test key",
+        profile_reader=PausingReader,
+        catalog_reader=CatalogMatchingReader,
+    )
+    match: Future[object] = executor.submit(
+        service.create, owner_user_id=owner, status="active", source_id=None
+    )
+    try:
+        assert owner_locked.wait(timeout=10)
+        yield service, match
+    finally:
+        resume.set()
+
+
+def test_match_creation_does_not_deadlock_with_fact_insert(
+    identity_store: IdentityStore,
+) -> None:
+    _login(identity_store, subject="match-deadlock")
+    owner = _profile(identity_store, "match-deadlock")
+    profiles = ProfileService(identity_store.sessions, MatchRunInvalidator())
+    values = {"fact_type": "skill", "label": "Python", "provenance": "candidate_entered"}
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        with _paused_match_creation(identity_store, owner, executor) as (_, match):
+            fact: Future[object] = executor.submit(
+                profiles.create_fact, owner_user_id=owner, values=values
+            )
+            _finished_or_blocked(identity_store, fact)
+        # Either side raises OperationalError (DeadlockDetected) if the lock order regresses.
+        fact.result(timeout=10)
+        match.result(timeout=10)
+
+    with identity_store.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(CandidateFact)) == 1
+        assert session.scalar(select(func.count()).select_from(JobMatchRun)) == 1
+
+
+def test_concurrent_match_creation_waits_for_the_owner_lock(
+    identity_store: IdentityStore,
+) -> None:
+    _login(identity_store, subject="match-serialized")
+    owner = _profile(identity_store, "match-serialized")
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        with _paused_match_creation(identity_store, owner, executor) as (service, first):
+            second: Future[object] = executor.submit(
+                service.create, owner_user_id=owner, status="active", source_id=None
+            )
+            _finished_or_blocked(identity_store, second)
+            assert not second.done()
+        first.result(timeout=10)
+        with pytest.raises(MatchRateLimited):
+            second.result(timeout=10)
 
 
 def test_profile_invalidation_rolls_back_with_mutation(identity_store: IdentityStore) -> None:

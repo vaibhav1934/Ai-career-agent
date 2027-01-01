@@ -1,5 +1,8 @@
 # Known Issues
 
+- Web container: the browser API URL is compiled at image build time; the web service sets `pull_policy: build`, so `docker compose up` rebuilds it (needing the build cache or network). The CI web-container job checks page startup only, not login or API calls.
+- `scripts/f03_hardening_validation.ps1` still expects Alembic revision `bc68508495e5` after upgrade, so it fails at its migration step (pre-existing on `main`); its outage and recovery checks after that step do not run.
+- Lock order: match creation takes `app_user` (`FOR NO KEY UPDATE`) then profile. Future code must not take `FOR UPDATE` on `app_user` while other writers can hold a profile lock and insert owned rows.
 - Enterprise UI/UX polish: jsdom, lint/typecheck/build and readiness checks passed, but no real-browser E2E harness is configured or run. Desktop/mobile screenshots, browser console/network checks, keyboard/focus/contrast checks in an actual browser, and visual inspection remain outstanding; do not treat component tests as those results.
 - M04 Local MVP boundaries: live-browser visual, keyboard and accessibility sign-off and cross-origin `Retry-After` CORS exposure are deferred; the UI falls back to generic wait text when the header is unavailable. The five opt-in backend cases (three Keycloak outage/recovery and two dedicated M02 migration-database cases) were not run in the ordinary Gate B suite.
 - M04 in-flight reads racing source revocation, snapshot expiry or cleanup have not been tested concurrently. A read begun before the change can finish afterward; do not treat this as proof of strict post-change cancellation. The earlier failed F02 Gate B run remains unexplained despite later passes.
