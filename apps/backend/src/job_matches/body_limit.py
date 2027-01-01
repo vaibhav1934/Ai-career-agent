@@ -1,4 +1,4 @@
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_MATCH_REQUEST_BYTES = 4096
@@ -21,6 +21,8 @@ class MatchBodyLimitMiddleware:
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
+                # Nothing reaches the client; answering records a client abort, not a server error.
+                await Response(status_code=499)(scope, receive, send)
                 return
             chunk = message.get("body", b"")
             if len(body) + len(chunk) > MAX_MATCH_REQUEST_BYTES:

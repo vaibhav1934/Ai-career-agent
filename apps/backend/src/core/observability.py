@@ -48,6 +48,26 @@ _STATUS_ERROR_CODES = {
 }
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _request_logger = logging.getLogger("core.request")
+# Only these Uvicorn messages are rendered: their arguments are process IDs, the server's own
+# bind address and task counts. Everything else can carry request URLs, headers or tracebacks.
+_UVICORN_LIFECYCLE = frozenset(
+    {
+        "Started server process [%d]",
+        "Finished server process [%d]",
+        "Waiting for application startup.",
+        "Application startup complete.",
+        "Application startup failed. Exiting.",
+        "Waiting for application shutdown.",
+        "Application shutdown complete.",
+        "Application shutdown failed. Exiting.",
+        "Uvicorn running on %s://%s:%d (Press CTRL+C to quit)",
+        "Uvicorn running on %s://[%s]:%d (Press CTRL+C to quit)",
+        "Shutting down",
+        "Waiting for connections to close. (CTRL+C to force quit)",
+        "Waiting for background tasks to complete. (CTRL+C to force quit)",
+        "Cancel %s running task(s), timeout graceful shutdown exceeded",
+    }
+)
 
 
 @dataclass(slots=True)
@@ -71,6 +91,25 @@ def record_error(code: str | None = None, error: BaseException | None = None) ->
         context.exc_class = type(error).__name__
 
 
+def _uvicorn_fields(record: logging.LogRecord) -> dict[str, object]:
+    template = record.msg if isinstance(record.msg, str) else ""
+    if template in _UVICORN_LIFECYCLE:
+        return {"event": record.getMessage()}
+    fields: dict[str, object] = {"event": "library_log"}
+    if template.startswith("Error loading ASGI app"):
+        fields["event"] = "Error loading ASGI app."
+    # Bind failures pass the exception itself as the message.
+    candidates = [record.msg, *(record.args if isinstance(record.args, tuple) else ())]
+    if record.exc_info:
+        candidates.append(record.exc_info[1])
+    error = next((item for item in candidates if isinstance(item, BaseException)), None)
+    if error is not None:
+        fields["exc_class"] = type(error).__name__
+        if isinstance(error, OSError) and error.errno is not None:
+            fields["errno"] = error.errno
+    return fields
+
+
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         entry: dict[str, object] = {
@@ -87,8 +126,8 @@ class JsonFormatter(logging.Formatter):
         package = record.name.partition(".")[0]
         if package in _APP_PACKAGES:
             entry["event"] = str(record.msg)
-        elif record.name == "uvicorn.error" and record.levelno <= logging.INFO:
-            entry["event"] = record.getMessage()
+        elif record.name == "uvicorn.error":
+            entry.update(_uvicorn_fields(record))
         else:
             entry["event"] = "library_log"
         entry["logger"] = record.name

@@ -55,7 +55,7 @@ export function useCreateMatch() {
         throw new MatchRateError(seconds !== null && Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null,
           requestIdFrom(result.response));
       }
-      return requireData(result);
+      return { run: requireData(result), requestId: requestIdFrom(result.response) };
     },
   });
 }

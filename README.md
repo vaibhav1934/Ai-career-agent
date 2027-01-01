@@ -37,7 +37,14 @@ F01 added local identity and session support only. F02/F03A subsequently added o
 
 ## Logs and request IDs
 
-The backend writes one JSON line per request to stderr (`docker compose logs backend`) with the route template, status, duration and a safe error code. Every response carries `X-Request-Id`; error messages in the web app show it as `Reference: <id>`, so search the logs for that value. A client-supplied `X-Request-Id` is reused only if it is a UUID. Logs never contain paths, query strings, request data, exception messages or tracebacks, and Uvicorn's access log is disabled.
+The backend writes one JSON line to stderr (`docker compose logs backend`) for each HTTP request the application handles, with the route template, status, duration and a safe error code. Those responses carry `X-Request-Id`; error messages in the web app show it as `Reference: <id>`, so search the logs for that value. A client-supplied `X-Request-Id` is reused only if it is a UUID. Request lines never contain raw paths, query strings, request data, exception messages or tracebacks, and Uvicorn's access log is disabled.
+
+These guarantees do not cover everything:
+
+- A startup crash while the application is loading (for example, invalid settings) prints an ordinary Python traceback, not JSON. Setting values are hidden.
+- Requests that Uvicorn rejects itself, such as malformed HTTP, have no request ID or request line.
+- Other Uvicorn messages are reduced to a fixed text or `library_log`, plus the exception class and OS error number when available.
+- WebSockets are disabled in the container (`--ws none`); the application has none.
 
 ## Local database migrations (M01-F03)
 

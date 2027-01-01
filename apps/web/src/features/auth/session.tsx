@@ -2,12 +2,15 @@
 
 import type { components } from "@ai-career-agent/api-client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { api, ApiError, checkResponse, withReference } from "@/src/lib/api";
+import { api, ApiError, checkResponse, requestIdFrom, withReference } from "@/src/lib/api";
 import { clearQueryClient, getQueryClient } from "@/src/lib/query-client";
 
 type User = components["schemas"]["CurrentUserResponse"];
 type Session = { status: "loading" } | { status: "anonymous" } |
-  { status: "authenticated"; user: User } | { status: "unavailable" };
+  { status: "authenticated"; user: User } | { status: "unavailable"; error?: ApiError };
+
+export const unavailableMessage = (error?: ApiError) =>
+  withReference("Authentication is temporarily unavailable.", error);
 type SessionContextValue = {
   session: Session;
   revalidating: boolean;
@@ -81,7 +84,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
       if (!result.response.ok || !result.data) {
-        if (reveal || authenticated.current) updateSession({ status: "unavailable" });
+        if (reveal || authenticated.current) {
+          const error = new ApiError(result.response.status, "other", requestIdFrom(result.response));
+          updateSession({ status: "unavailable", error });
+        }
         return null;
       }
       const next: Session = { status: "authenticated", user: result.data };

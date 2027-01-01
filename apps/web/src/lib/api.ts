@@ -20,9 +20,13 @@ export class ApiError extends Error {
   }
 }
 
+export function appendReference(message: string, requestId: string | null): string {
+  return requestId ? `${message} Reference: ${requestId}` : message;
+}
+
 export function withReference(message: string, error: unknown): string {
-  return error instanceof ApiError && error.status !== 401 && error.requestId
-    ? `${message} Reference: ${error.requestId}` : message;
+  return error instanceof ApiError && error.status !== 401
+    ? appendReference(message, error.requestId) : message;
 }
 
 export function errorMessage(status: number): string {

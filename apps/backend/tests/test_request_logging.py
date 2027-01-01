@@ -8,6 +8,7 @@ import sys
 import time
 import uuid
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -405,57 +406,185 @@ def test_configuration_errors_do_not_print_input_values() -> None:
     assert _CANARY not in str(error.value)
 
 
-def test_uvicorn_server_emits_only_json_without_raw_paths() -> None:
+def test_client_disconnect_mid_body_is_not_a_server_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    messages: Iterator[dict[str, Any]] = iter(
+        [
+            {"type": "http.request", "body": b'{"st', "more_body": True},
+            {"type": "http.disconnect"},
+        ]
+    )
+
+    async def receive() -> dict[str, Any]:
+        return next(messages, {"type": "http.disconnect"})
+
+    async def send(_message: object) -> None:
+        return None
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/api/v1/job-matches",
+        "raw_path": b"/api/v1/job-matches",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"content-length", b"100")],
+        "client": ("127.0.0.1", 1),
+        "server": ("localhost", 80),
+    }
+    capsys.readouterr()
+    asyncio.run(main.app(scope, receive, send))
+    events, _ = _events(capsys)
+
+    (line,) = _request_lines(events)
+    assert (line["level"], line["status_code"]) == ("INFO", 499)
+    assert line["error_code"] == "client_disconnected"
+    assert [event for event in events if event["level"] == "ERROR"] == []
+
+
+_SERVER_ENVIRONMENT = {
+    "APP_ENV": "test",
+    "DATABASE_NAME": "logging_pytest",
+    "DATABASE_USER": "synthetic",
+    "DATABASE_PASSWORD": "synthetic-only",
+    "PYTHONUNBUFFERED": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+}
+
+
+def _uvicorn_command(port: int, *options: str) -> list[str]:
+    return [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--app-dir",
+        str(_SRC),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port),
+        *options,
+    ]
+
+
+def _json_lines(output: str) -> list[dict[str, Any]]:
+    lines = [line for line in output.splitlines() if line.strip()]
+    events = [json.loads(line) for line in lines if line.startswith("{")]
+    assert len(events) == len(lines), output
+    return events
+
+
+@contextmanager
+def _live_server(*options: str) -> Iterator[tuple[int, list[str]]]:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    identifier = str(uuid.uuid4())
-    environment = {
-        **os.environ,
-        "APP_ENV": "test",
-        "DATABASE_NAME": "logging_pytest",
-        "DATABASE_USER": "synthetic",
-        "DATABASE_PASSWORD": "synthetic-only",
-        "PYTHONUNBUFFERED": "1",
-        "PYTHONDONTWRITEBYTECODE": "1",
-    }
     server = subprocess.Popen(  # noqa: S603 - fixed interpreter and arguments
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "main:app",
-            "--app-dir",
-            str(_SRC),
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ],
+        _uvicorn_command(port, *options),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        env=environment,
+        env={**os.environ, **_SERVER_ENVIRONMENT},
         text=True,
     )
-    base = f"http://127.0.0.1:{port}"
+    output: list[str] = []
     try:
         deadline = time.monotonic() + 20
         while True:
             try:
-                httpx.get(f"{base}/health/live", timeout=1)
+                httpx.get(f"http://127.0.0.1:{port}/health/live", timeout=1)
                 break
             except httpx.TransportError:
                 assert time.monotonic() < deadline, "server did not start"
                 time.sleep(0.1)
-        httpx.get(f"{base}/api/v1/profile/facts/{identifier}?note={_CANARY}", timeout=5)
+        yield port, output
     finally:
         server.terminate()
-        output, _ = server.communicate(timeout=10)
+        output.append(server.communicate(timeout=10)[0])
 
-    lines = [line for line in output.splitlines() if line.strip()]
-    events = [json.loads(line) for line in lines if line.startswith("{")]
-    assert len(events) == len(lines), output
+
+def test_uvicorn_server_emits_only_json_without_raw_paths() -> None:
+    identifier = str(uuid.uuid4())
+    with _live_server() as (port, captured):
+        base = f"http://127.0.0.1:{port}"
+        httpx.get(f"{base}/api/v1/profile/facts/{identifier}?note={_CANARY}", timeout=5)
+
+    (output,) = captured
+    events = _json_lines(output)
     assert identifier not in output and _CANARY not in output
     routes = [line["route"] for line in _request_lines(events)]
     assert routes.count("/api/v1/profile/facts/{fact_id}") == 1
     assert "Application startup complete." in [event["event"] for event in events]
+
+
+@pytest.mark.parametrize("log_level", ["info", "debug"])
+def test_websocket_upgrade_never_logs_the_url_or_headers(log_level: str) -> None:
+    identifier = str(uuid.uuid4())
+    with (
+        _live_server("--log-level", log_level) as (port, captured),
+        socket.create_connection(("127.0.0.1", port), timeout=5) as connection,
+    ):
+        connection.sendall(
+            (
+                f"GET /api/v1/profile/facts/{identifier}"
+                f"?code={_CANARY}&email={_CANARY}@example.test HTTP/1.1\r\n"
+                "Host: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                f"Cookie: {SESSION_COOKIE}={_CANARY}-cookie\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            ).encode()
+        )
+        assert connection.recv(4096).startswith(b"HTTP/1.1 ")
+
+    (output,) = captured
+    _json_lines(output)
+    assert identifier not in output and _CANARY not in output
+
+
+def test_busy_port_startup_error_keeps_safe_diagnostics() -> None:
+    with socket.socket() as holder:
+        holder.bind(("127.0.0.1", 0))
+        holder.listen()
+        port = holder.getsockname()[1]
+        with socket.socket() as second, pytest.raises(OSError) as busy:
+            second.bind(("127.0.0.1", port))
+        result = subprocess.run(  # noqa: S603 - fixed interpreter and arguments
+            _uvicorn_command(port),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={**os.environ, **_SERVER_ENVIRONMENT},
+            check=False,
+        )
+
+    assert result.returncode != 0
+    output = result.stdout + result.stderr
+    (error,) = [event for event in _json_lines(output) if event["level"] == "ERROR"]
+    assert error["logger"] == "uvicorn.error"
+    assert (error["exc_class"], error["errno"]) == ("OSError", busy.value.errno)
+    assert "Traceback" not in output and "bind" not in output
+
+
+@pytest.mark.parametrize(
+    ("message", "event"),
+    [
+        ("Application startup failed. Exiting.", "Application startup failed. Exiting."),
+        ("Application shutdown failed. Exiting.", "Application shutdown failed. Exiting."),
+        (f'Error loading ASGI app. Could not import "{_CANARY}".', "Error loading ASGI app."),
+        (f"Traceback (most recent call last):\nRuntimeError: {_CANARY}", "library_log"),
+        (f'127.0.0.1:1 - "WebSocket /{_CANARY}" 403', "library_log"),
+    ],
+)
+def test_uvicorn_errors_keep_only_fixed_text(
+    message: str, event: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capsys.readouterr()
+    logging.getLogger("uvicorn.error").error(message)
+    events, output = _events(capsys)
+
+    assert [line["event"] for line in events] == [event]
+    assert _CANARY not in output

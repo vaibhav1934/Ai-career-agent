@@ -11,7 +11,7 @@ import { Skeleton } from "@/src/components/ui/skeleton";
 import { useSession } from "@/src/features/auth/session";
 import { JobsAccess, useJobsAccess } from "@/src/features/jobs/jobs-access";
 import { isAuthError } from "@/src/features/jobs/queries";
-import { ApiError, withReference } from "@/src/lib/api";
+import { ApiError, appendReference, withReference } from "@/src/lib/api";
 import { MatchView } from "./match-view";
 import { MatchRateError, SessionNotReady, useCreateMatch, useExpired, useMatchPages, uuid, type MatchCreated } from "./queries";
 
@@ -92,8 +92,9 @@ function MatchLauncher() {
     setSourceError(false);
     setMessage(null);
     busy.current = true;
+    const checkingSession = "The request may have completed while your session was being checked. Check before trying again.";
     try {
-      const created = await mutation.mutateAsync({
+      const { run: created, requestId } = await mutation.mutateAsync({
         body: { status, ...(sourceId ? { source_id: sourceId.toLowerCase() } : {}) },
         csrf: session.user.csrf_token,
       });
@@ -101,12 +102,12 @@ function MatchLauncher() {
         queryClient.setQueryData(["matches", "run", userId], created);
         setRun(created);
       } else if (mounted.current && revision.current === getSessionRevision()) {
-        setMessage("The request may have completed while your session was being checked. Check before trying again.");
+        setMessage(appendReference(checkingSession, requestId));
       }
     } catch (error) {
       if (!mounted.current || revision.current !== getSessionRevision()) return;
       if (!canRequest() || error instanceof SessionNotReady) {
-        setMessage("The request may have completed while your session was being checked. Check before trying again.");
+        setMessage(withReference(checkingSession, error));
         return;
       }
       const describe = (message: string) => setMessage(withReference(message, error));

@@ -1,16 +1,17 @@
 import type { components } from "@ai-career-agent/api-client";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryProvider } from "@/src/components/query-provider";
-import { SessionProvider } from "@/src/features/auth/session";
+import { AuthHome } from "@/src/features/auth/auth-home";
+import { SessionProvider, useSession } from "@/src/features/auth/session";
 import { JobDetailPage } from "@/src/features/jobs/job-detail-page";
 import { JobsPage } from "@/src/features/jobs/jobs-page";
 import { MatchesPage } from "@/src/features/matches/matches-page";
 import { ProfilePage } from "@/src/features/profile/profile-page";
 import { ApiError, requestIdFrom, withReference } from "@/src/lib/api";
 import { getQueryClient } from "@/src/lib/query-client";
-import { response, setupBackend } from "./backend";
+import { defaultUser, response, setupBackend } from "./backend";
 
 const requestId = "3f2b8c1e-9a4d-4e7b-8c2a-1d5f6e7a8b9c";
 const runId = "11111111-2222-3333-4444-555555555555";
@@ -45,10 +46,16 @@ function intercept(handler: (method: string, path: string) => Response | null) {
 const renderPage = (content: React.ReactNode) =>
   render(<SessionProvider><QueryProvider>{content}</QueryProvider></SessionProvider>);
 
-const created = () => response({
+const createdBody = () => ({
   run_id: runId, rubric_version: "v1", created_at: "2026-01-01T00:00:00Z",
   expires_at: new Date(Date.now() + 3_600_000).toISOString(), count: 0, next_after: null,
-}, 201);
+});
+const created = () => response(createdBody(), 201);
+
+function Recheck() {
+  const { refresh } = useSession();
+  return <button onClick={() => void refresh()}>Check session</button>;
+}
 
 afterEach(() => getQueryClient().clear());
 
@@ -125,5 +132,54 @@ describe("request reference", () => {
     });
     renderPage(<JobDetailPage jobId={jobId} runId={runId} />);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(reference));
+  });
+
+  it.each([
+    ["home", <AuthHome key="home" authError={null} />],
+    ["profile", <ProfilePage key="profile" />],
+    ["jobs", <JobsPage key="jobs" />],
+  ])("appears on the %s page when authentication is unavailable", async (_name, page) => {
+    intercept((_method, path) => path === "/api/v1/auth/me" ? failure(503) : null);
+    renderPage(page);
+    expect(await screen.findByRole("alert"))
+      .toHaveTextContent(`Authentication is temporarily unavailable. ${reference}`);
+  });
+
+  it("appears on the profile changed-elsewhere conflict", async () => {
+    const backend = intercept((method, path) => method === "GET" && path === "/api/v1/profile"
+      ? new Response(JSON.stringify(backend.profile), {
+        headers: { "content-type": "application/json", "X-Request-Id": requestId },
+      }) : null);
+    const user = userEvent.setup();
+    renderPage(<ProfilePage />);
+    const save = await screen.findByRole("button", { name: "Save profile" });
+    backend.profile = { ...backend.profile!, location_city: "Updated elsewhere" };
+    await user.click(save);
+    await waitFor(() => expect(screen.getByRole("alert"))
+      .toHaveTextContent(`Review the latest values before saving. ${reference}`));
+  });
+
+  it.each([
+    ["succeeds", () => new Response(JSON.stringify(createdBody()), {
+      status: 201, headers: { "content-type": "application/json", "X-Request-Id": requestId },
+    })],
+    ["fails", () => failure(500)],
+  ])("appears when a match request %s during a session check", async (_name, result) => {
+    let finishRequest!: (value: Response) => void;
+    let finishCheck!: (value: Response) => void;
+    setupBackend();
+    const original = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) =>
+      input instanceof Request && new URL(input.url).pathname === "/api/v1/job-matches"
+        ? new Promise<Response>((done) => { finishRequest = done; }) : original(input, init));
+    const user = userEvent.setup();
+    renderPage(<><Recheck /><MatchesPage /></>);
+    await user.click(await screen.findByRole("button", { name: "Find matching jobs" }));
+    vi.mocked(globalThis.fetch).mockImplementationOnce(() => new Promise<Response>((done) => { finishCheck = done; }));
+    await user.click(screen.getByRole("button", { name: "Check session" }));
+    await act(async () => finishRequest(result()));
+    await act(async () => finishCheck(response(defaultUser)));
+    expect(await screen.findByRole("alert"))
+      .toHaveTextContent(`while your session was being checked. Check before trying again. ${reference}`);
   });
 });

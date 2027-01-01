@@ -18,6 +18,19 @@ Branch `fix/enterprise-logging-and-request-id` from `main` at `f446896211aa627f7
 
 No live login or browser journey was run.
 
+### Stage 2 review fixes
+
+A direct review of `d1d28a0` reported three medium and several low findings. Tests were written first and run against the unchanged production code.
+
+| Check | Actual result |
+|---|---|
+| Red: backend | 7 failed, 2 passed: WebSocket upgrade URL (and at DEBUG, headers) logged by a real Uvicorn server; busy-port error without exception class or `errno`; startup/shutdown failure messages hidden; mid-body disconnect logged as `ERROR` 500. The 2 passing cases guard that traceback and request strings stay hidden. |
+| Red: web | 6 failed, 8 passed: no reference on the unavailable home, profile and jobs banners, the profile conflict, or either session-check match message. |
+| Green | 47 request-logging tests and 146 web tests passed. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: 186 backend (1 deselected), 146 web, lint, format, Mypy, contract check, build, readiness. The first two attempts failed on a Ruff and a Mypy error in the new tests. |
+| `.\scripts\verify.ps1 -Mode gate-b` | Passed: 425 passed, 5 skipped; migrations upgraded twice and re-upgraded. No downgrade was requested. |
+| Rebuilt backend image, read-only with no capabilities | A WebSocket upgrade was handled as HTTP 401 under its route template; an aborted upload logged 499 at `INFO`; no canary or ID in the logs. Container and image removed. |
+
 ## Web container startup and match-creation deadlock fixes
 
 Branch `fix/web-container-and-deadlock` from `main` at `0287455516bf417be321f73c485db8fa17029f6c`. Baseline passed on clean `main` before branching.
