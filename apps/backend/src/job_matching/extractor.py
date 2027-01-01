@@ -164,6 +164,24 @@ _NEUTRAL_HEADINGS = frozenset(
         "your impact",
         "what you'll achieve",
         "how we work",
+        "what we offer",
+        "we offer",
+        "what you'll get",
+        "what you will get",
+        "what's in it for you",
+        "our benefits",
+        "perks & benefits",
+        "perks and benefits",
+        "our tech stack",
+        "our stack",
+        "interview process",
+        "our interview process",
+        "hiring process",
+        "our hiring process",
+        "how to apply",
+        "equal employment opportunity",
+        "diversity and inclusion",
+        "diversity & inclusion",
     }
 )
 _AMBIGUITY_MARKERS = (
@@ -269,6 +287,13 @@ def _contains_negation(text: str, word: str, affirmative: str) -> bool:
     return False
 
 
+def _unwrap_emphasis(value: str) -> str:
+    for marker in ("**", "__"):
+        if len(value) > 4 and value.startswith(marker) and value.endswith(marker):
+            return value[2:-2].strip()
+    return value
+
+
 def _heading(line: str) -> RequirementPriority | None:
     stripped = line.strip()
     if not stripped or _bullet_content(stripped) is not None:
@@ -279,8 +304,10 @@ def _heading(line: str) -> RequirementPriority | None:
     )
     while normalized.startswith("#"):
         normalized = normalized[1:].lstrip()
+    # The colon can sit inside or outside the bold markers.
+    normalized = _unwrap_emphasis(normalized)
     has_colon = normalized.endswith(":")
-    normalized = normalized.rstrip(":").strip()
+    normalized = _unwrap_emphasis(normalized.rstrip(":").strip())
     if normalized in _MANDATORY_HEADINGS:
         return "mandatory"
     if normalized in _PREFERRED_HEADINGS:

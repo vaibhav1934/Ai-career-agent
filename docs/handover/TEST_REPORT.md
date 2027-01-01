@@ -14,6 +14,17 @@ Branch `fix/matching-accuracy-and-agents-md` from `main` at `81c483c7124961a1aee
 
 No live browser session or Fix 4B ingestion/search changes were included.
 
+### Fix 4A review follow-up (heading handling)
+
+Baseline passed at `47f9b7a`. Both heading problems also reproduced with `main`'s extractor.
+
+| Check | Actual result |
+|---|---|
+| Red: new heading tests on unchanged extractor | 13 failed, 75 passed in `test_job_matching_domain.py`: bold headings ignored or leaking, and offer, tech-stack and interview sections classified as mandatory. |
+| Green | 120 passed in `test_job_matching_domain.py` and `test_resume_generation_domain.py`. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: 222 backend (1 deselected), 146 web, lint, format, Mypy, contract check, build, readiness. |
+| `.\scripts\verify.ps1 -Mode gate-b` | Passed: 463 passed, 5 skipped; migrations upgraded twice and re-upgraded. No downgrade was requested. |
+
 ## Structured logging and request correlation
 
 Branch `fix/enterprise-logging-and-request-id` from `main` at `f446896211aa627f749a1beb8e2edafdb47547bc`; baseline passed before branching.

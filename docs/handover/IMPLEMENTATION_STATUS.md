@@ -10,7 +10,7 @@
 - `apps/web/src/features/matches/match-view.tsx` clarifies that `unknown` eligibility reflects absent structured authorization/sponsorship metadata on the job source and is never inferred from job descriptions.
 - Root `AGENTS.md` bridges `.github/copilot-instructions.md` and active engineering standards for agent sessions.
 
-Product acceptance statuses remain unchanged; Fix 4B (per-job ingestion isolation, CLI source management, `/jobs` search/sort, match list payload/query reduction) remains deferred to a separate PR. No merge is claimed; awaiting Stage 2 review. Evidence is in [TEST_REPORT](./TEST_REPORT.md).
+Product acceptance statuses remain unchanged; Fix 4B (per-job ingestion isolation, CLI source management, `/jobs` search/sort, match list payload/query reduction) remains deferred to a separate PR. A Stage 2 review led to a follow-up: bold headings are recognized and common offer, company and process headings now end a Requirements section; three low token findings are in [KNOWN_ISSUES](./KNOWN_ISSUES.md). No push or merge is claimed. Evidence is in [TEST_REPORT](./TEST_REPORT.md).
 
 ## Structured logging and request correlation — local branch
 

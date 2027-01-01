@@ -332,6 +332,43 @@ def test_common_headings_classify_and_neutral_headings_reset(
     ]
 
 
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "**Qualifications**",
+        "**Qualifications:**",
+        "**Qualifications**:",
+        "__Requirements__",
+        "## **Requirements**",
+    ],
+)
+def test_bold_markdown_headings_are_recognized(heading: str) -> None:
+    result = extract_requirements(f"{heading}\n- Python")
+    assert [(item.term_code, item.priority) for item in result.requirements] == [
+        ("python", "mandatory")
+    ]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "**Responsibilities**",
+        "**Benefits:**",
+        "What we offer",
+        "**What we offer**",
+        "What’s in it for you",
+        "Our benefits",
+        "Our tech stack",
+        "Interview process",
+    ],
+)
+def test_following_section_does_not_inherit_mandatory_priority(heading: str) -> None:
+    result = extract_requirements(f"Requirements\n- Python\n{heading}\n- Docker training budget")
+    assert [(item.term_code, item.priority) for item in result.requirements] == [
+        ("python", "mandatory")
+    ]
+
+
 def test_expanded_skill_vocabulary_extracts_new_stacks_without_false_positives() -> None:
     description = (
         "Requirements:\n"
