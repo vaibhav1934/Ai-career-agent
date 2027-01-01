@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { sessionError, useSession } from "@/src/features/auth/session";
+import { sessionError, unavailableMessage, useSession } from "@/src/features/auth/session";
 import { isAuthError } from "./queries";
 
 type JobsAccessValue = {
@@ -46,7 +46,7 @@ export function JobsAccess({ children }: { children: ReactNode }) {
   if (session.status === "anonymous") return <p role="status">Please sign in to browse jobs.</p>;
   if (session.status === "unavailable") return (
     <section>
-      <p role="alert">Authentication is temporarily unavailable.</p>
+      <p role="alert">{unavailableMessage(session.error)}</p>
       <button type="button" onClick={() => void refresh()}>Try again</button>
     </section>
   );

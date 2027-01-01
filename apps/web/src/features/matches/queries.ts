@@ -3,7 +3,7 @@
 import type { components } from "@ai-career-agent/api-client";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api, ApiError, requireData } from "@/src/lib/api";
+import { api, ApiError, requestIdFrom, requireData } from "@/src/lib/api";
 import { useJobsAccess } from "@/src/features/jobs/jobs-access";
 
 export type MatchCreate = components["schemas"]["MatchCreate"];
@@ -14,8 +14,8 @@ export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export class SessionNotReady extends Error {}
 
 export class MatchRateError extends ApiError {
-  constructor(readonly retryAfter: number | null) {
-    super(429);
+  constructor(readonly retryAfter: number | null, requestId: string | null) {
+    super(429, "other", requestId);
   }
 }
 
@@ -52,9 +52,10 @@ export function useCreateMatch() {
       if (result.response.status === 429) {
         const header = result.response.headers.get("Retry-After");
         const seconds = header && /^\d+$/.test(header) ? Number(header) : null;
-        throw new MatchRateError(seconds !== null && Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null);
+        throw new MatchRateError(seconds !== null && Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null,
+          requestIdFrom(result.response));
       }
-      return requireData(result);
+      return { run: requireData(result), requestId: requestIdFrom(result.response) };
     },
   });
 }

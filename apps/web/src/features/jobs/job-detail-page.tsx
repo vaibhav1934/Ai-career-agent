@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Alert } from "@/src/components/ui/alert";
 import { Button } from "@/src/components/ui/button";
 import { Skeleton } from "@/src/components/ui/skeleton";
-import { ApiError } from "@/src/lib/api";
+import { ApiError, withReference } from "@/src/lib/api";
 import { MatchDetailPanel } from "@/src/features/matches/match-detail-panel";
 import { JobsAccess, useJobsAccess } from "./jobs-access";
 import { JobView } from "./job-view";
@@ -24,7 +24,10 @@ function JobDetail({ jobId, runId }: { jobId: string; runId?: string }) {
   );
   if (query.isError) return (
     <Alert>
-      {query.error instanceof ApiError ? query.error.message : "The service is temporarily unavailable. Please try again."}
+      {withReference(
+        query.error instanceof ApiError ? query.error.message : "The service is temporarily unavailable. Please try again.",
+        query.error,
+      )}
       {" "}<Button onClick={() => {
         if (canRequest()) { allowRetry(); void query.refetch(); }
       }}>Retry loading job</Button>

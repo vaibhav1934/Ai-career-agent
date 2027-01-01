@@ -13,13 +13,15 @@ from unittest.mock import MagicMock
 import alembic.context
 import core.resolver
 import pytest
-from core.config import DatabaseSettings, Settings
+from core.config import DatabaseSettings, Settings, get_settings
 from core.database import create_database_engine, get_session, session_factory
 from core.resolver import resolve_for_readiness
+from identity.service import IdentityStore
 from psycopg import OperationalError
 from pydantic import SecretStr, ValidationError
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import SQLAlchemyError
 
 
 def test_database_url_quotes_credentials() -> None:
@@ -391,3 +393,16 @@ def test_readiness_resolver_kills_timed_out_child(
     assert time.monotonic() - started < 2
     assert len(processes) == 1
     processes[0].wait(timeout=2)
+
+
+def test_database_errors_do_not_include_bound_values(identity_store: IdentityStore) -> None:
+    canary = "canary-bound-value"
+    engine = create_database_engine(get_settings())
+    try:
+        with engine.connect() as connection, pytest.raises(SQLAlchemyError) as error:
+            connection.execute(
+                text("SELECT * FROM missing_table WHERE label = :label"), {"label": canary}
+            )
+    finally:
+        engine.dispose()
+    assert canary not in str(error.value)

@@ -2,7 +2,7 @@
 
 import type { components } from "@ai-career-agent/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, checkResponse, requireData } from "@/src/lib/api";
+import { api, ApiError, checkResponse, requestIdFrom, requireData, withReference } from "@/src/lib/api";
 import { nextPage, PAGE_SIZE } from "@/src/lib/pagination";
 import { sessionError, useSession } from "@/src/features/auth/session";
 
@@ -16,7 +16,11 @@ export type EvidenceCreate = components["schemas"]["EvidenceCreate"];
 export type EvidencePatch = components["schemas"]["EvidencePatch"];
 type Headers = { "x-csrf-token": string };
 
-class ProfileChangedError extends Error {}
+class ProfileChangedError extends ApiError {
+  constructor(requestId: string | null) {
+    super(409, "other", requestId);
+  }
+}
 
 function sameProfile(left: Profile | null, right: Profile | null): boolean {
   if (!left || !right) return left === right;
@@ -44,7 +48,7 @@ export function useProfile() {
   const fail = useCallback(async (cause: unknown, prefix = "") => {
     if (!mounted.current) return;
     if (cause instanceof ProfileChangedError) {
-      setError("Your profile changed elsewhere. Review the latest values before saving.");
+      setError(withReference("Your profile changed elsewhere. Review the latest values before saving.", cause));
       return;
     }
     const message = await sessionError(cause, { expire, refresh });
@@ -201,7 +205,7 @@ export function useProfile() {
       const latest = current.response.status === 404 ? null : requireData(current);
       if (!sameProfile(profile ?? null, latest)) {
         if (profile && latest && profile.id === latest.id && mounted.current) setProfile(latest);
-        throw new ProfileChangedError();
+        throw new ProfileChangedError(requestIdFrom(current.response));
       }
       checkResponse(await api.PUT("/api/v1/profile", { body, headers }));
     }),

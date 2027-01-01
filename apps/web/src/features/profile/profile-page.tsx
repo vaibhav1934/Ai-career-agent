@@ -8,7 +8,7 @@ import { Alert } from "@/src/components/ui/alert";
 import { Button } from "@/src/components/ui/button";
 import { Card } from "@/src/components/ui/card";
 import { Skeleton } from "@/src/components/ui/skeleton";
-import { useSession } from "@/src/features/auth/session";
+import { unavailableMessage, useSession } from "@/src/features/auth/session";
 import { EvidenceSection } from "./evidence-section";
 import { FactsSection } from "./facts-section";
 import { ProfileForm } from "./profile-form";
@@ -89,7 +89,7 @@ export function ProfilePage() {
       {session.status === "anonymous" && <p role="status">Please sign in to manage your profile.</p>}
       {session.status === "unavailable" && (
         <Alert>
-          Authentication is temporarily unavailable.
+          {unavailableMessage(session.error)}
           {" "}<Button variant="outline" onClick={() => void refresh()}>Try again</Button>
         </Alert>
       )}

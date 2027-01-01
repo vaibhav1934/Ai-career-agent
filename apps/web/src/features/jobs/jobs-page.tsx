@@ -7,7 +7,7 @@ import { Button } from "@/src/components/ui/button";
 import { Card } from "@/src/components/ui/card";
 import { Input } from "@/src/components/ui/input";
 import { Skeleton } from "@/src/components/ui/skeleton";
-import { ApiError } from "@/src/lib/api";
+import { ApiError, withReference } from "@/src/lib/api";
 import { JobsAccess, useJobsAccess } from "./jobs-access";
 import { JobView } from "./job-view";
 import { isAuthError, useJobs, type JobStatus } from "./queries";
@@ -35,7 +35,10 @@ function JobResults() {
     setSourceId(value ? value.toLowerCase() : null);
   };
   const authError = isAuthError(query.error);
-  const message = query.error instanceof ApiError ? query.error.message : "The service is temporarily unavailable. Please try again.";
+  const message = withReference(
+    query.error instanceof ApiError ? query.error.message : "The service is temporarily unavailable. Please try again.",
+    query.error,
+  );
   const retry = () => {
     if (!canRequest()) return;
     allowRetry();

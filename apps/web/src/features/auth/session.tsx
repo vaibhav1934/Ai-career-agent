@@ -2,12 +2,15 @@
 
 import type { components } from "@ai-career-agent/api-client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { api, ApiError, checkResponse } from "@/src/lib/api";
+import { api, ApiError, checkResponse, requestIdFrom, withReference } from "@/src/lib/api";
 import { clearQueryClient, getQueryClient } from "@/src/lib/query-client";
 
 type User = components["schemas"]["CurrentUserResponse"];
 type Session = { status: "loading" } | { status: "anonymous" } |
-  { status: "authenticated"; user: User } | { status: "unavailable" };
+  { status: "authenticated"; user: User } | { status: "unavailable"; error?: ApiError };
+
+export const unavailableMessage = (error?: ApiError) =>
+  withReference("Authentication is temporarily unavailable.", error);
 type SessionContextValue = {
   session: Session;
   revalidating: boolean;
@@ -81,7 +84,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
       if (!result.response.ok || !result.data) {
-        if (reveal || authenticated.current) updateSession({ status: "unavailable" });
+        if (reveal || authenticated.current) {
+          const error = new ApiError(result.response.status, "other", requestIdFrom(result.response));
+          updateSession({ status: "unavailable", error });
+        }
         return null;
       }
       const next: Session = { status: "authenticated", user: result.data };
@@ -168,11 +174,15 @@ export async function sessionError(
   }
   if (error instanceof ApiError && error.status === 403) {
     const user = await session.refresh();
-    if (user && !user.email_verified) return "Verify your email address to access the application.";
-    if (error.denial === "invalid-request") {
-      return "The security token or request origin was rejected. Check your session and retry.";
+    if (user && !user.email_verified) {
+      return withReference("Verify your email address to access the application.", error);
     }
-    return "This action is not permitted by the current policy. Check your session and retry.";
+    if (error.denial === "invalid-request") {
+      return withReference("The security token or request origin was rejected. Check your session and retry.", error);
+    }
+    return withReference("This action is not permitted by the current policy. Check your session and retry.", error);
   }
-  return error instanceof ApiError ? error.message : "The service is temporarily unavailable. Please try again.";
+  return error instanceof ApiError
+    ? withReference(error.message, error)
+    : "The service is temporarily unavailable. Please try again.";
 }

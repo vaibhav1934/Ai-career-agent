@@ -104,6 +104,8 @@ function Set-OfflineEnvironment {
     Set-TemporaryEnvironment 'NEXT_TELEMETRY_DISABLED' '1'
     Set-TemporaryEnvironment 'PYTHONPATH' (Join-Path $root 'apps\backend\src')
     Set-TemporaryEnvironment 'DATABASE_NAME' 'verify_offline_pytest'
+    Set-TemporaryEnvironment 'DATABASE_USER' 'verify_offline'
+    Set-TemporaryEnvironment 'DATABASE_PASSWORD' 'synthetic-offline-only'
 }
 
 function Invoke-GateA {
@@ -113,7 +115,7 @@ function Invoke-GateA {
     Invoke-Checked 'uv' @('run', '--locked', '--no-sync', 'ruff', 'check', 'apps\backend\src', 'apps\backend\tests') 'Ruff lint' | Out-Null
     Invoke-Checked 'uv' @('run', '--locked', '--no-sync', 'ruff', 'format', '--check', 'apps\backend\src', 'apps\backend\tests') 'Ruff format' | Out-Null
     Invoke-Checked 'uv' @('run', '--locked', '--no-sync', 'mypy', 'apps\backend\src', 'apps\backend\tests') 'Mypy' | Out-Null
-    Invoke-Checked 'uv' @('run', '--locked', '--no-sync', 'pytest', 'apps\backend\tests\test_greenhouse.py', 'apps\backend\tests\test_job_catalog_domain.py', 'apps\backend\tests\test_profile_domain.py', 'apps\backend\tests\test_job_matching_domain.py', 'apps\backend\tests\test_resume_generation_domain.py', 'apps\backend\tests\test_database_safety.py', '-k', 'not test_confirmed_query_excludes_unconfirmed_and_other_owners') 'Offline backend unit tests' | Out-Null
+    Invoke-Checked 'uv' @('run', '--locked', '--no-sync', 'pytest', 'apps\backend\tests\test_greenhouse.py', 'apps\backend\tests\test_job_catalog_domain.py', 'apps\backend\tests\test_profile_domain.py', 'apps\backend\tests\test_job_matching_domain.py', 'apps\backend\tests\test_resume_generation_domain.py', 'apps\backend\tests\test_database_safety.py', 'apps\backend\tests\test_request_logging.py', '-k', 'not test_confirmed_query_excludes_unconfirmed_and_other_owners') 'Offline backend unit tests' | Out-Null
     Invoke-Checked $pnpm @('api:check') 'API contract check' | Out-Null
     foreach ($script in @('lint', 'typecheck')) {
         Invoke-Checked $pnpm @('--filter', 'career-agent-web', $script) "Web $script" | Out-Null

@@ -257,7 +257,11 @@ def test_concurrent_timeouts_share_one_check_and_recover(
     finally:
         release.set()
     assert "synthetic private detail" not in caplog.text
-    assert "Unexpected readiness check error: RuntimeError" in caplog.text
+    assert any(
+        record.getMessage() == "Unexpected readiness check error"
+        and getattr(record, "exc_class", None) == "RuntimeError"
+        for record in caplog.records
+    )
 
 
 def test_application_pool_exhaustion_recovery_is_repeatable(

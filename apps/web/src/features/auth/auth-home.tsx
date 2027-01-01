@@ -8,7 +8,7 @@ import { Badge } from "@/src/components/ui/badge";
 import { Button } from "@/src/components/ui/button";
 import { Card } from "@/src/components/ui/card";
 import { API_BASE_URL } from "@/src/lib/api";
-import { sessionError, useSession } from "./session";
+import { sessionError, unavailableMessage, useSession } from "./session";
 
 export function AuthHome({ authError }: { authError: string | null }) {
   const { session, revalidating, refresh, expire, logout } = useSession();
@@ -53,7 +53,7 @@ export function AuthHome({ authError }: { authError: string | null }) {
       )}
       {session.status === "unavailable" && (
         <Card className="max-w-2xl">
-          <p role="alert">Authentication is temporarily unavailable.</p>
+          <p role="alert">{unavailableMessage(session.error)}</p>
           <Button variant="outline" onClick={() => void refresh()}>Try again</Button>
         </Card>
       )}

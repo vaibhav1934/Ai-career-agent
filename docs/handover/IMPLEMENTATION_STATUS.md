@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Structured logging and request correlation — local branch
+
+`fix/enterprise-logging-and-request-id` (from `main` at `f446896`) adds an allowlist-only JSON formatter (stdlib `logging` and `contextvars`), UUID-only `X-Request-Id` handling, one `http_request` line per request with the route template, safe error codes and duration, and a `Reference: <id>` on web error messages. It also disables Uvicorn's access log, hides SQL parameters and setting values in errors, routes Python warnings through the formatter, moves the body limit inside CORS and exposes `X-Request-Id` and `Retry-After`. Product acceptance statuses are unchanged. A direct Stage 2 review of `d1d28a0` led to follow-up fixes: only Uvicorn's lifecycle messages are rendered, WebSockets are disabled in the container, startup errors keep the exception class and `errno`, a mid-body disconnect is logged as 499, and the remaining authentication, session-check and conflict messages carry the reference. No owner approval or merge is claimed. Evidence is in [TEST_REPORT](./TEST_REPORT.md).
+
 ## Web container startup and match-creation deadlock fixes — local branch
 
 `fix/web-container-and-deadlock` (from `main` at `0287455`, fix commit `38624b039f0844de4b2c54d82377a22c9d098a2e`) fixes two defects found by the repository health audit:

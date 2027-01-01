@@ -1,6 +1,6 @@
 import ast
 import asyncio
-import logging
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -101,6 +101,20 @@ def _jobs(store: IdentityStore, source_id: uuid.UUID, count: int) -> list[uuid.U
             for index, job_id in enumerate(ids)
         )
     return ids
+
+
+def _comparable_headers(*responses: httpx.Response) -> list[dict[str, str]]:
+    # Each response carries its own random correlation ID; everything else must be identical.
+    request_ids = [str(uuid.UUID(response.headers["x-request-id"])) for response in responses]
+    assert len(set(request_ids)) == len(responses)
+    return [
+        {key: value for key, value in response.headers.items() if key != "x-request-id"}
+        for response in responses
+    ]
+
+
+def _all_equal(headers: list[dict[str, str]]) -> bool:
+    return all(item == headers[0] for item in headers)
 
 
 def test_cursor_is_bound_and_tamper_evident() -> None:
@@ -214,17 +228,17 @@ def test_create_session_csrf_pagination_and_invalidation(identity_store: Identit
     absent = _request(app, "GET", f"{_PATH}/{uuid.uuid4()}/jobs", token=other)
     assert bad.status_code == foreign.status_code == absent.status_code == 404
     assert foreign.content == absent.content == bad.content
-    assert foreign.headers == absent.headers == bad.headers
+    assert _all_equal(_comparable_headers(foreign, absent, bad))
     foreign_detail = _request(app, "GET", f"{_PATH}/{run}/jobs/{jobs[0]}", token=other)
     guessed_detail = _request(app, "GET", f"{_PATH}/{run}/jobs/{uuid.uuid4()}", token=token)
     assert foreign_detail.status_code == guessed_detail.status_code == 404
     assert foreign_detail.content == guessed_detail.content == absent.content
-    assert foreign_detail.headers == guessed_detail.headers == absent.headers
+    assert _all_equal(_comparable_headers(foreign_detail, guessed_detail, absent))
     other_run = _write(app, "POST", _PATH, other, other_csrf, {}).json()["run_id"]
     foreign_cursor = _request(app, "GET", f"{_PATH}/{other_run}/jobs?after={cursor}", token=other)
     assert foreign_cursor.status_code == 404
     assert foreign_cursor.content == absent.content
-    assert foreign_cursor.headers == absent.headers
+    assert _all_equal(_comparable_headers(foreign_cursor, absent))
     limited = _write(app, "POST", _PATH, token, csrf, {})
     assert limited.status_code == 429
     assert int(limited.headers["retry-after"]) > 0
@@ -271,7 +285,7 @@ def test_current_catalog_revocation_and_error_headers(identity_store: IdentitySt
 
 
 def test_match_requests_and_errors_redact_private_logs(
-    identity_store: IdentityStore, caplog: pytest.LogCaptureFixture
+    identity_store: IdentityStore, capsys: pytest.CaptureFixture[str]
 ) -> None:
     app = _app(identity_store)
     token, csrf = _login(identity_store, subject="match-log")
@@ -298,8 +312,7 @@ def test_match_requests_and_errors_redact_private_logs(
         assert record is not None
         record.description = f"Requirements:\n- Python\n{job_text}"
 
-    caplog.set_level(logging.INFO)
-    caplog.clear()
+    capsys.readouterr()
     created = _write(app, "POST", _PATH, token, csrf, {})
     assert created.status_code == 201
     run = created.json()["run_id"]
@@ -310,7 +323,7 @@ def test_match_requests_and_errors_redact_private_logs(
     assert response.status_code == 200
     assert job_text in response.json()["item"]["current_job"]["description"]
 
-    sensitive = (fact_text, job_text, token, csrf)
+    sensitive = (fact_text, job_text, token, csrf, "match-log@local.test")
     for method, path, service_method in (
         ("POST", _PATH, "create"),
         ("GET", listing, "list_items"),
@@ -332,13 +345,22 @@ def test_match_requests_and_errors_redact_private_logs(
             assert response.status_code == status
             assert all(value not in response.text for value in sensitive)
 
-    access = logging.getLogger("uvicorn.access")
-    access.info('127.0.0.1 - "GET /health/live HTTP/1.1" 200')
-    access.info('127.0.0.1 - "GET %s?after=%s HTTP/1.1" 200', listing, token)
-    assert "/health/live" in caplog.text
-    assert "API database operation failed: SQLAlchemyError" in caplog.text
-    assert "Unhandled private API error: RuntimeError" in caplog.text
-    assert all(value not in caplog.text for value in sensitive)
+    captured = capsys.readouterr()
+    output = captured.out + captured.err
+    events = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
+    requests = [event for event in events if event["event"] == "http_request"]
+    assert [(event["route"], event["status_code"]) for event in requests] == [
+        (_PATH, 201),
+        (_PATH + "/{run_id}/jobs", 200),
+        (_PATH + "/{run_id}/jobs/{job_id}", 200),
+        (_PATH, 503),
+        (_PATH, 500),
+        (_PATH + "/{run_id}/jobs", 503),
+        (_PATH + "/{run_id}/jobs", 500),
+        (_PATH + "/{run_id}/jobs/{job_id}", 503),
+        (_PATH + "/{run_id}/jobs/{job_id}", 500),
+    ]
+    assert all(value not in output for value in (*sensitive, str(run), str(job)))
 
 
 def test_pagination_skips_revoked_source_without_losing_visible_jobs(
@@ -414,7 +436,7 @@ def test_expiry_and_bounded_cleanup(identity_store: IdentityStore) -> None:
     assert expired.status_code == missing.status_code == expired_detail.status_code == 404
     assert missing_detail.status_code == 404
     assert expired.content == missing.content == expired_detail.content == missing_detail.content
-    assert expired.headers == missing.headers == expired_detail.headers == missing_detail.headers
+    assert _all_equal(_comparable_headers(expired, missing, expired_detail, missing_detail))
     with identity_store.sessions.begin() as session:
         assert cleanup_expired(session, batch_size=1) == 1
         assert cleanup_expired(session, batch_size=1) == 0

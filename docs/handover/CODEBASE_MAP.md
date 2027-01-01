@@ -1,5 +1,7 @@
 # Codebase Map
 
+`apps/backend/src/core/observability.py` holds the JSON formatter, the request context and the outermost request-ID/logging middleware; handlers call `record_error` instead of logging request failures. The web client keeps the response `X-Request-Id` on `ApiError` and appends it with `withReference` (`apps/web/src/lib/api.ts`).
+
 M05 planning is documented in [M05_RESUME_GENERATION.md](../lld/M05_RESUME_GENERATION.md); its earlier docs-only branch added no runtime modules, dependencies, migrations or generated contracts. See [TRACEABILITY](../../planning/TRACEABILITY.md#m05-truthful-resume-generation-planning) for Pending criteria.
 
 M05-F01 adds `apps/backend/src/resume_generation/`: typed frozen snapshots/selections, canonical content and provenance, deterministic assembler, independent verifier, typed ports and rubric-v1 omission analyzer. `job_matching` now exports its existing extractor. The pure F01 module does not authenticate users or enforce catalog permissions: later adapters must provide consistent owner-scoped snapshots and permitted jobs. It adds no storage, PDF, API, frontend or dependencies. `apps/backend/tests/test_resume_generation_domain.py` is included in Gate A; all M05 acceptance statuses remain Pending.

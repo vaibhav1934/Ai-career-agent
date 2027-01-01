@@ -1,5 +1,4 @@
 import hmac
-import logging
 import re
 import secrets
 from datetime import UTC, datetime
@@ -10,6 +9,7 @@ import httpx2
 from authlib.integrations.base_client import OAuthError
 from authlib.integrations.starlette_client import OAuth
 from core.config import Settings
+from core.observability import record_error
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import AnyHttpUrl, BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
@@ -29,7 +29,6 @@ from identity.service import (
     safe_return_path,
 )
 
-logger = logging.getLogger(__name__)
 _BINDING_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
 
@@ -110,6 +109,7 @@ class IdentityRoutes:
         clear_binding: bool = False,
         retry_after: int | None = None,
     ) -> RedirectResponse:
+        record_error(f"auth_{code}")
         result = RedirectResponse(
             f"{str(self.settings.web_origin).rstrip('/')}/?auth_error={code}",
             status_code=302,
@@ -141,7 +141,7 @@ class IdentityRoutes:
         try:
             context = self.store.load_session(token)
         except SQLAlchemyError as error:
-            logger.warning("Authentication database operation failed: %s", type(error).__name__)
+            record_error("db_unavailable", error)
             raise HTTPException(
                 status_code=503,
                 detail="Authentication unavailable",
@@ -199,13 +199,13 @@ class IdentityRoutes:
             except RateLimitExceeded as error:
                 return self._browser_error("rate_limited", retry_after=error.retry_after)
             except SQLAlchemyError as error:
-                logger.warning("Authentication database operation failed: %s", type(error).__name__)
+                record_error(error=error)
                 return self._unavailable()
 
             try:
                 self.store.cleanup_expired()
             except SQLAlchemyError as error:
-                logger.warning("Authentication database operation failed: %s", type(error).__name__)
+                record_error(error=error)
                 return self._unavailable()
             existing_binding = request.cookies.get(OIDC_BINDING_COOKIE, "")
             binding = (
@@ -238,12 +238,14 @@ class IdentityRoutes:
                 )
             except RateLimitExceeded as error:
                 return self._browser_error("rate_limited", retry_after=error.retry_after)
-            except (httpx2.HTTPError, TimeoutError):
+            except (httpx2.HTTPError, TimeoutError) as error:
+                record_error(error=error)
                 return self._unavailable()
-            except OAuthError:
+            except OAuthError as error:
+                record_error(error=error)
                 return self._invalid()
             except SQLAlchemyError as error:
-                logger.warning("Authentication database operation failed: %s", type(error).__name__)
+                record_error(error=error)
                 return self._unavailable()
 
             self._set_cookie(
@@ -280,7 +282,7 @@ class IdentityRoutes:
                     "rate_limited", clear_binding=True, retry_after=error.retry_after
                 )
             except SQLAlchemyError as error:
-                logger.warning("Authentication database operation failed: %s", type(error).__name__)
+                record_error(error=error)
                 return self._unavailable()
 
             state = request.query_params.get("state", "")
@@ -349,14 +351,17 @@ class IdentityRoutes:
                 self._clear_cookie(response, OIDC_BINDING_COOKIE)
                 self._no_store(response)
                 return response
-            except (InvalidOidcTransaction, OAuthError, ValueError):
+            except (InvalidOidcTransaction, OAuthError, ValueError) as error:
+                record_error(error=error)
                 return self._invalid()
-            except DisabledAccount:
+            except DisabledAccount as error:
+                record_error(error=error)
                 return self._invalid()
-            except (httpx2.HTTPError, TimeoutError):
+            except (httpx2.HTTPError, TimeoutError) as error:
+                record_error(error=error)
                 return self._unavailable()
             except SQLAlchemyError as error:
-                logger.warning("Authentication database operation failed: %s", type(error).__name__)
+                record_error(error=error)
                 return self._unavailable()
 
         @self.router.get(
@@ -409,7 +414,7 @@ class IdentityRoutes:
             try:
                 self.store.revoke_session(context.session_token)
             except SQLAlchemyError as error:
-                logger.warning("Authentication database operation failed: %s", type(error).__name__)
+                record_error("db_unavailable", error)
                 raise HTTPException(
                     status_code=503,
                     detail="Authentication unavailable",

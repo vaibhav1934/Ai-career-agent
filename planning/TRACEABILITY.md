@@ -153,6 +153,8 @@ The direct F04 Stage 2 review corrected a regression in the v1 negation fix: aff
 
 Post-closure defect fixes on `fix/web-container-and-deadlock`: a match-creation/profile-write deadlock (R01, R14; covered by `test_match_creation_does_not_deadlock_with_fact_insert` and `test_concurrent_match_creation_waits_for_the_owner_lock`) and a web container that returned HTTP 500 (R14). No acceptance status above changes. See [TEST_REPORT](../docs/handover/TEST_REPORT.md).
 
+Structured logging and request correlation on `fix/enterprise-logging-and-request-id` (R01, R14): private data stays out of logs, and user-visible failures carry a request reference. It exposes `Retry-After` cross-origin, resolving that M04 deferral. Stage 2 review fixes restrict rendered Uvicorn messages and extend the reference to outage, session-check and conflict messages, with regression tests in `test_request_logging.py` and `request-reference.test.tsx`. No acceptance status changes. See [TEST_REPORT](../docs/handover/TEST_REPORT.md).
+
 ## M05 truthful resume generation planning
 
 The owner-directed [M05 LLD](../docs/lld/M05_RESUME_GENERATION.md) is authored on `docs/m05-lld`; implementation and acceptance are not implied. Resume-version approval is distinct from external-send approval. All criteria below and product R06, R06C, R07 and R08 remain Pending; M04's `TC-M04-F04-02` stays Pending until separately accepted.
