@@ -1,5 +1,17 @@
 # Implementation Status
 
+## Matching accuracy, eligibility clarity, and AGENTS.md (Fix 4A) — local branch
+
+`fix/matching-accuracy-and-agents-md` (from `main` at `81c483c7124961a1aee05d95e370d1a8a449d8c3`) implements the owner-approved Fix 4A updates under `rubric_version = "v1"` (zero Alembic migration):
+
+- `apps/backend/src/job_matching/scorer.py` replaces bare `"0"`/`"zero"` negation markers with contextual zero-negation phrases (preserving `"Zero experience"` and `"0 years"` while preventing false negation on `"Python 3.0"` and `"zero-downtime"` / `"zero downtime"`) and strips numeric/major.minor version suffixes on candidate fact labels (while keeping bare `"0"` and prose/negated labels uncertain).
+- `apps/backend/src/job_matching/extractor.py` adds unambiguous stack skills (`cicd`, `cpp`, `csharp`, `gcp`, `go` via `"golang"`/`"go lang"`, `graphql`, `java`, `linux`, `mongodb`, `mysql`, `nextjs`, `nodejs`, `redis`, `rest` via `"rest api"`/`"rest apis"`/`"restful"`, `rust`, `terraform`, plus `"python3"` alias) with `+`/`#`-safe phrase boundaries and no bare `"c"`, `"go"`, or `"rest"`; expands mandatory/preferred headings (handling curly apostrophes); and resets priority to `"unknown"` on neutral/Markdown headings.
+- `apps/backend/src/job_matches/schemas.py` updates `RequirementCode`, with `packages/contracts/openapi.json` and `packages/api-client/src/generated.ts` regenerated via `pnpm api:generate`.
+- `apps/web/src/features/matches/match-view.tsx` clarifies that `unknown` eligibility reflects absent structured authorization/sponsorship metadata on the job source and is never inferred from job descriptions.
+- Root `AGENTS.md` bridges `.github/copilot-instructions.md` and active engineering standards for agent sessions.
+
+Product acceptance statuses remain unchanged; Fix 4B (per-job ingestion isolation, CLI source management, `/jobs` search/sort, match list payload/query reduction) remains deferred to a separate PR. A Stage 2 review led to a follow-up: bold headings are recognized and common offer, company and process headings now end a Requirements section; three low token findings are in [KNOWN_ISSUES](./KNOWN_ISSUES.md). No push or merge is claimed. Evidence is in [TEST_REPORT](./TEST_REPORT.md).
+
 ## Structured logging and request correlation — local branch
 
 `fix/enterprise-logging-and-request-id` (from `main` at `f446896`) adds an allowlist-only JSON formatter (stdlib `logging` and `contextvars`), UUID-only `X-Request-Id` handling, one `http_request` line per request with the route template, safe error codes and duration, and a `Reference: <id>` on web error messages. It also disables Uvicorn's access log, hides SQL parameters and setting values in errors, routes Python warnings through the formatter, moves the body limit inside CORS and exposes `X-Request-Id` and `Retry-After`. Product acceptance statuses are unchanged. A direct Stage 2 review of `d1d28a0` led to follow-up fixes: only Uvicorn's lifecycle messages are rendered, WebSockets are disabled in the container, startup errors keep the exception class and `errno`, a mid-body disconnect is logged as 499, and the remaining authentication, session-check and conflict messages carry the reference. No owner approval or merge is claimed. Evidence is in [TEST_REPORT](./TEST_REPORT.md).

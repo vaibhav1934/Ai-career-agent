@@ -165,7 +165,9 @@ def test_negated_confirmed_fact_is_not_positive_support(label: str) -> None:
     assert result.mandatory_coverage.total == 0
 
 
-@pytest.mark.parametrize("detail", ["Zero experience", "0 experience", "Unable to use it"])
+@pytest.mark.parametrize(
+    "detail", ["Zero experience", "0 experience", "0 years", "Unable to use it"]
+)
 def test_negated_fact_detail_does_not_establish_support(detail: str) -> None:
     candidate = CandidateFactInput(
         fact_id=uid(1),
@@ -178,6 +180,60 @@ def test_negated_fact_detail_does_not_establish_support(detail: str) -> None:
     result = score_job(profile(candidate), job(3, "Requirements:\n- Python"))
     assert result.findings[0].gap_category == "uncertain_requirement"
     assert result.mandatory_coverage.uncertain_requirement == 1
+
+
+@pytest.mark.parametrize(
+    ("label", "detail"),
+    [
+        ("Python", "Python 3.0 services with zero-downtime deploys"),
+        ("Python", "Led zero downtime migrations"),
+        ("Python 3.0", "Built APIs"),
+    ],
+)
+def test_version_numbers_and_zero_compounds_are_not_negated(label: str, detail: str) -> None:
+    candidate = CandidateFactInput(
+        fact_id=uid(1),
+        fact_type="skill",
+        label=label,
+        detail=detail,
+        confirmation_state="candidate_confirmed",
+        evidence_ids=(uid(2),),
+    )
+    result = score_job(profile(candidate), job(3, "Requirements:\n- Python"))
+    assert result.findings[0].gap_category == "supported_with_evidence"
+    assert result.mandatory_coverage.supported_with_evidence == 1
+    assert result.mandatory_coverage.uncertain_requirement == 0
+
+
+@pytest.mark.parametrize(
+    ("label", "expected_code"),
+    [
+        ("Python 3", "python"),
+        ("Python 3.13", "python"),
+        ("React 18", "react"),
+        ("PostgreSQL 17", "postgresql"),
+        ("C++ 20", "cpp"),
+        ("C# 12", "csharp"),
+    ],
+)
+def test_versioned_profile_fact_matches_canonical_skill(label: str, expected_code: str) -> None:
+    candidate = fact(1, label, evidence_ids=(uid(2),))
+    result = score_job(profile(candidate), job(3, f"Requirements:\n- {label}"))
+    assert len(result.findings) == 1
+    assert result.findings[0].term_code == expected_code
+    assert result.findings[0].gap_category == "supported_with_evidence"
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Python unavailable", "Learning Python", "No Python", "Python 3 years"],
+)
+def test_prose_or_negated_fact_labels_remain_uncertain(label: str) -> None:
+    result = score_job(
+        profile(fact(1, label, evidence_ids=(uid(2),))), job(3, "Requirements:\n- Python")
+    )
+    assert result.findings[0].gap_category == "uncertain_requirement"
+    assert result.mandatory_coverage.total == 0
 
 
 def test_missing_description_is_distinct_from_empty_description() -> None:
@@ -240,6 +296,122 @@ def test_line_limit_counts_unicode_line_separators() -> None:
 def test_requirement_matching_uses_exact_word_boundaries() -> None:
     result = extract_requirements("Requirements:\n- PostgreSQL and NoSQL")
     assert [item.term_code for item in result.requirements] == ["postgresql"]
+
+
+@pytest.mark.parametrize(
+    ("mandatory_heading", "preferred_heading", "neutral_heading"),
+    [
+        ("Qualifications:", "Preferred experience:", "## Responsibilities"),
+        ("What we're looking for:", "Bonus points:", "## Benefits"),
+        ("What we’re looking for:", "Good to have:", "## About the role"),
+        ("What you'll bring:", "Nice-to-have:", "Responsibilities"),
+        ("What you’ll bring:", "Preferred requirements:", "Benefits"),
+        ("What you bring:", "Plus:", "About the role"),
+        ("Required skills:", "Desired qualifications:", "What you'll do"),
+        ("Minimum requirements:", "Additional qualifications:", "Compensation & Benefits"),
+    ],
+)
+def test_common_headings_classify_and_neutral_headings_reset(
+    mandatory_heading: str, preferred_heading: str, neutral_heading: str
+) -> None:
+    description = (
+        f"{mandatory_heading}\n"
+        "- Python\n"
+        f"{neutral_heading}\n"
+        "- Docker and Kubernetes\n"
+        "- Generic team collaboration\n"
+        f"{preferred_heading}\n"
+        "- SQL\n"
+        f"{neutral_heading}\n"
+        "- AWS"
+    )
+    result = extract_requirements(description)
+    assert [(item.term_code, item.priority, item.uncertain) for item in result.requirements] == [
+        ("python", "mandatory", False),
+        ("sql", "preferred", False),
+    ]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "**Qualifications**",
+        "**Qualifications:**",
+        "**Qualifications**:",
+        "__Requirements__",
+        "## **Requirements**",
+    ],
+)
+def test_bold_markdown_headings_are_recognized(heading: str) -> None:
+    result = extract_requirements(f"{heading}\n- Python")
+    assert [(item.term_code, item.priority) for item in result.requirements] == [
+        ("python", "mandatory")
+    ]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "**Responsibilities**",
+        "**Benefits:**",
+        "What we offer",
+        "**What we offer**",
+        "What’s in it for you",
+        "Our benefits",
+        "Our tech stack",
+        "Interview process",
+    ],
+)
+def test_following_section_does_not_inherit_mandatory_priority(heading: str) -> None:
+    result = extract_requirements(f"Requirements\n- Python\n{heading}\n- Docker training budget")
+    assert [(item.term_code, item.priority) for item in result.requirements] == [
+        ("python", "mandatory")
+    ]
+
+
+def test_expanded_skill_vocabulary_extracts_new_stacks_without_false_positives() -> None:
+    description = (
+        "Requirements:\n"
+        "- Java, Golang, Node.js, Rust, TypeScript, C++, and C#\n"
+        "- RESTful APIs, GraphQL, PostgreSQL, MySQL, MongoDB, and Redis\n"
+        "- Linux, Terraform, GCP, Next.js, and CI/CD pipelines\n"
+        "- Option C and Objective-C with go-to-market teams ready to go for the rest of the team"
+    )
+    result = extract_requirements(description)
+    extracted = {item.term_code: item for item in result.requirements}
+    expected_positive = {
+        "cicd",
+        "cpp",
+        "csharp",
+        "gcp",
+        "go",
+        "graphql",
+        "java",
+        "linux",
+        "mongodb",
+        "mysql",
+        "nextjs",
+        "nodejs",
+        "postgresql",
+        "redis",
+        "rest",
+        "rust",
+        "terraform",
+        "typescript",
+    }
+    assert expected_positive <= extracted.keys()
+    assert all(not extracted[code].uncertain for code in expected_positive)
+
+    false_positive_check = extract_requirements(
+        "Requirements:\n"
+        "- JavaScript only\n"
+        "- Go-to-market coordination when ready to go\n"
+        "- Rest of the team handles Option C and Objective-C\n"
+        "- C+++ and C## synthetic typo tokens"
+    )
+    codes = {item.term_code for item in false_positive_check.requirements}
+    assert "javascript" in codes
+    assert codes.isdisjoint({"java", "go", "rest", "cpp", "csharp"})
 
 
 def test_evidence_assertion_absence_and_unconfirmed_fact_categories() -> None:

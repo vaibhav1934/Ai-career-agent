@@ -33,8 +33,26 @@ _NEGATION_MARKERS = (
     "lacking",
     "none",
     "neither",
-    "zero",
-    "0",
+    "zero experience",
+    "zero-experience",
+    "zero years",
+    "zero yrs",
+    "zero months",
+    "zero mos",
+    "zero knowledge",
+    "zero familiarity",
+    "zero background",
+    "zero exposure",
+    "zero skill",
+    "zero skills",
+    "0 experience",
+    "0 years",
+    "0 yrs",
+    "0 months",
+    "0 mos",
+    "0 knowledge",
+    "0 skill",
+    "0 skills",
     "cannot",
     "unable",
     "absent",
@@ -53,6 +71,34 @@ _NEGATION_MARKERS = (
     "isn’t",
     "aren’t",
 )
+
+
+def _is_version_token(token: str) -> bool:
+    candidate = token[1:] if token.startswith("v") and len(token) > 1 else token
+    if not candidate or len(candidate) > 16:
+        return False
+    parts = candidate.split(".")
+    if len(parts) > 3:
+        return False
+    if not all(part and len(part) <= 4 and part.isascii() and part.isdigit() for part in parts):
+        return False
+    # Reject bare "0" as a version suffix so labels like "Python 0" are never treated as positive.
+    return len(parts) > 1 or parts[0] != "0"
+
+
+def _canonical_fact_label(label: str) -> str:
+    normalized = _normalize(label)
+    parts = normalized.split()
+    if len(parts) >= 2 and _is_version_token(parts[-1]):
+        return " ".join(parts[:-1])
+    return normalized
+
+
+def _has_negation(value: str) -> bool:
+    normalized = _normalize(value)
+    if normalized in {"0", "zero"}:
+        return True
+    return any(_contains_phrase(normalized, marker) for marker in _NEGATION_MARKERS)
 
 
 def _fact_matches(fact: CandidateFactInput, term_code: str) -> bool:
@@ -86,12 +132,11 @@ def _finding(
     positive = tuple(
         fact
         for fact in matches
-        if _normalize(fact.label) in allowed_labels
-        and not any(
-            _contains_phrase(_normalize(value), marker)
-            for value in (fact.label, fact.detail or "")
-            for marker in _NEGATION_MARKERS
+        if (
+            _normalize(fact.label) in allowed_labels
+            or _canonical_fact_label(fact.label) in allowed_labels
         )
+        and not any(_has_negation(value) for value in (fact.label, fact.detail or ""))
     )
     evidenced = tuple(
         fact
