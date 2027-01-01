@@ -599,7 +599,7 @@ export interface components {
              * Term Code
              * @enum {string}
              */
-            term_code: "aws" | "azure" | "docker" | "fastapi" | "git" | "javascript" | "kubernetes" | "postgresql" | "python" | "react" | "sql" | "typescript" | "unrecognized";
+            term_code: "aws" | "azure" | "cicd" | "cpp" | "csharp" | "docker" | "fastapi" | "gcp" | "git" | "go" | "graphql" | "java" | "javascript" | "kubernetes" | "linux" | "mongodb" | "mysql" | "nextjs" | "nodejs" | "postgresql" | "python" | "react" | "redis" | "rest" | "rust" | "sql" | "terraform" | "typescript" | "unrecognized";
         };
         /** HTTPValidationError */
         HTTPValidationError: {

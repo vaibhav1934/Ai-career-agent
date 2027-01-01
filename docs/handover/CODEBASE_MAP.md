@@ -1,5 +1,7 @@
 # Codebase Map
 
+Root `AGENTS.md` bridges repository guardrails from `.github/copilot-instructions.md` and active engineering standards for agent sessions.
+
 `apps/backend/src/core/observability.py` holds the JSON formatter, the request context and the outermost request-ID/logging middleware; handlers call `record_error` instead of logging request failures. The web client keeps the response `X-Request-Id` on `ApiError` and appends it with `withReference` (`apps/web/src/lib/api.ts`).
 
 M05 planning is documented in [M05_RESUME_GENERATION.md](../lld/M05_RESUME_GENERATION.md); its earlier docs-only branch added no runtime modules, dependencies, migrations or generated contracts. See [TRACEABILITY](../../planning/TRACEABILITY.md#m05-truthful-resume-generation-planning) for Pending criteria.
@@ -51,4 +53,4 @@ The owner-approved [M04 LLD](../lld/M04_ELIGIBILITY_MATCHING.md) locks private `
 
 M04-F02 adds `apps/backend/src/job_matches/` (snapshot models, schemas, bounded request middleware, cursor, service, routes and invalidator), typed read adapters in `candidate_profile/matching.py` and `job_catalog/matching.py`, transactional invalidation on profile mutations, revision `3a1cbe40f264`, and synthetic PostgreSQL API tests. Generated OpenAPI and TypeScript contracts cover the three private match routes.
 
-The merged M04-F03 slice adds `apps/web/app/matches/`, `apps/web/src/features/matches/`, the optional match panel on `/jobs/[jobId]`, and `apps/web/tests/matches.test.tsx`. It reuses the jobs session gate and generated client, stores the current run only in user-scoped in-memory query cache, and fences callbacks against a session revision. F04 adds log-redaction and display regressions plus an owner-approved narrow v1 negation fix. See [TEST_REPORT](TEST_REPORT.md) for release-gate results and deferrals; full R06C remains Pending for M05.
+The merged M04-F03 slice adds `apps/web/app/matches/`, `apps/web/src/features/matches/`, the optional match panel on `/jobs/[jobId]`, and `apps/web/tests/matches.test.tsx`. It reuses the jobs session gate and generated client, stores the current run only in user-scoped in-memory query cache, and fences callbacks against a session revision. F04 adds log-redaction and display regressions plus an owner-approved narrow v1 negation fix, and Fix 4A (`fix/matching-accuracy-and-agents-md`) updates the `v1` vocabulary, headings, versioned-fact matching, contextual zero-negation rules, `RequirementCode` contracts, and unknown-eligibility UI copy. See [TEST_REPORT](TEST_REPORT.md) for release-gate results and deferrals; full R06C remains Pending for M05.

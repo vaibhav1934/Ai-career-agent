@@ -72,7 +72,7 @@ export function MatchView({ item, runId, detail = false }: { item: MatchItem; ru
           <div className="match-summary-item">
             <span className="match-summary-label">Eligibility</span>
             <strong><Badge variant={item.eligibility === "eligible" ? "default" : "secondary"}>{item.eligibility}</Badge></strong>
-            {item.eligibility === "unknown" && <p className="mb-0 mt-2 text-sm">Eligibility is unknown; authorization and sponsorship are not inferred.</p>}
+            {item.eligibility === "unknown" && <p className="mb-0 mt-2 text-sm">Eligibility is unknown because this job source does not provide structured work-authorization or visa-sponsorship data; eligibility is never inferred from job descriptions.</p>}
           </div>
           <Coverage label="Mandatory coverage" value={item.analysis.mandatory_coverage} />
           <Coverage label="Preferred coverage" value={item.analysis.preferred_coverage} />

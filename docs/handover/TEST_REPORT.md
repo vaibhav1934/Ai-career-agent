@@ -1,5 +1,19 @@
 # Test Report
 
+## Matching accuracy, eligibility clarity, and AGENTS.md (Fix 4A)
+
+Branch `fix/matching-accuracy-and-agents-md` from `main` at `81c483c7124961a1aee05d95e370d1a8a449d8c3`; baseline passed before branching (`Baseline clean; protected ref verified`).
+
+| Check | Actual result |
+|---|---|
+| Red: `apps/backend/tests/test_job_matching_domain.py` on untouched production code | 18 failed, 57 passed (`Python 3.0` / `zero-downtime` falsely negated; `"Python 3"` / `"Python 3.13"` / `"React 18"` / `"PostgreSQL 17"` rejected by exact `allowed_labels`; `"C++ 20"` / `"C# 12"` unrecognized; new headings ignored; new skill stacks missing). |
+| Red: `apps/web/tests/matches.test.tsx` on untouched production code | 1 failed, 39 passed (`shows unknown eligibility without guessing` failed expecting the clarified source-metadata and no-prose-inference explanation). |
+| Green: targeted post-edit runs (`test_job_matching_domain.py`, `test_resume_generation_domain.py`, `test_openapi_contract.py`; `test_job_matches.py` schema parity/summary; `matches.test.tsx`) | 113 passed; 2 passed (30 deselected); 40 passed in `matches.test.tsx`. |
+| `.\scripts\verify.ps1 -Mode gate-a` | Passed: uv lock (56 packages), Ruff lint/format (76 files), Mypy (76 files), offline pytest 209 passed (1 deselected), `pnpm api:check` current, web lint/typecheck/build, Vitest 146 passed in 10 files, `test:readiness` HTTP 200. |
+| `.\scripts\verify.ps1 -Mode gate-b` | Passed on disposable tmpfs PostgreSQL 17.12: 450 passed, 5 skipped (opt-in Keycloak outage & M02 migration cases), Alembic `upgrade head` twice and re-upgrade succeeded; disposable container removed and verified absent. |
+
+No live browser session or Fix 4B ingestion/search changes were included.
+
 ## Structured logging and request correlation
 
 Branch `fix/enterprise-logging-and-request-id` from `main` at `f446896211aa627f749a1beb8e2edafdb47547bc`; baseline passed before branching.

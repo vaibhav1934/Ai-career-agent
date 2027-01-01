@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Barrier, Event
 from time import monotonic, sleep
+from typing import get_args
 from unittest.mock import patch
 
 import httpx
@@ -23,8 +24,9 @@ from job_catalog.models import CanonicalJob, JobSource, JobSourceObservation
 from job_matches.cursor import InvalidCursor, decode_cursor, encode_cursor
 from job_matches.invalidation import MatchRunInvalidator
 from job_matches.models import JobMatchItem, JobMatchRun
-from job_matches.schemas import MatchSummary
+from job_matches.schemas import MatchSummary, RequirementCode
 from job_matches.service import MatchRateLimited, MatchService, _bound_statements, cleanup_expired
+from job_matching.extractor import SKILL_VOCABULARY
 from pydantic import ValidationError
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -152,6 +154,43 @@ def test_summary_rejects_raw_text_and_extra_fields() -> None:
                 "findings": [
                     {
                         "term_code": "synthetic raw text",
+                        "priority": "mandatory",
+                        "gap_category": "candidate_asserted_only",
+                        "matched_fact_ids": [],
+                        "evidence_reference_ids": [],
+                    }
+                ],
+            }
+        )
+
+
+def test_requirement_code_schema_matches_skill_vocabulary() -> None:
+    schema_codes = set(get_args(RequirementCode))
+    vocab_codes = {term.code for term in SKILL_VOCABULARY}
+    assert schema_codes == vocab_codes | {"unrecognized"}
+    coverage = {
+        "total": 1,
+        "supported_with_evidence": 0,
+        "candidate_asserted_only": 1,
+        "not_documented_in_profile": 0,
+        "uncertain_requirement": 0,
+    }
+    empty = {
+        "total": 0,
+        "supported_with_evidence": 0,
+        "candidate_asserted_only": 0,
+        "not_documented_in_profile": 0,
+        "uncertain_requirement": 0,
+    }
+    for term in SKILL_VOCABULARY:
+        MatchSummary.model_validate(
+            {
+                "mandatory_coverage": coverage,
+                "preferred_coverage": empty,
+                "unknown_priority_count": 0,
+                "findings": [
+                    {
+                        "term_code": term.code,
                         "priority": "mandatory",
                         "gap_category": "candidate_asserted_only",
                         "matched_fact_ids": [],
@@ -699,3 +738,69 @@ def test_profile_related_changes_invalidate_runs(
     method, path, payload, expected = changes[operation]
     assert _write(app, method, path, token, csrf, payload).status_code == expected
     assert _request(app, "GET", f"{_PATH}/{run}/jobs", token=token).status_code == 404
+
+
+def test_expanded_skills_and_versioned_facts_persist_through_match_api(
+    identity_store: IdentityStore,
+) -> None:
+    app = _app(identity_store)
+    token, csrf = _login(identity_store, subject="match-expanded")
+    _profile(identity_store, "match-expanded")
+    for label, detail in (
+        ("Python 3.13", "Built Python 3.0 zero-downtime services"),
+        ("Golang", "Microservices"),
+        ("Node.js", None),
+        ("C++ 20", None),
+    ):
+        created_fact = _write(
+            app,
+            "POST",
+            "/api/v1/profile/facts",
+            token,
+            csrf,
+            {
+                "fact_type": "skill",
+                "label": label,
+                "detail": detail,
+                "provenance": "candidate_entered",
+            },
+        )
+        assert created_fact.status_code == 201
+        confirmed_fact = _write(
+            app,
+            "PATCH",
+            f"/api/v1/profile/facts/{created_fact.json()['id']}",
+            token,
+            csrf,
+            {"confirmation_state": "candidate_confirmed"},
+        )
+        assert confirmed_fact.status_code == 200
+    job_id = _jobs(identity_store, _source(identity_store), 1)[0]
+    with identity_store.sessions.begin() as session:
+        record = session.get(CanonicalJob, job_id)
+        assert record is not None
+        record.description = (
+            "Qualifications:\n"
+            "- Python 3, Golang, Node.js, C++, and REST API\n"
+            "## Responsibilities\n"
+            "- Maintain ready to go services for the rest of the team\n"
+            "Preferred experience:\n"
+            "- Terraform\n"
+        )
+    created = _write(app, "POST", _PATH, token, csrf, {})
+    assert created.status_code == 201
+    run = created.json()["run_id"]
+    detail_response = _request(app, "GET", f"{_PATH}/{run}/jobs/{job_id}", token=token)
+    assert detail_response.status_code == 200
+    findings = {
+        (item["term_code"], item["priority"]): item["gap_category"]
+        for item in detail_response.json()["item"]["analysis"]["findings"]
+    }
+    assert findings == {
+        ("cpp", "mandatory"): "candidate_asserted_only",
+        ("go", "mandatory"): "candidate_asserted_only",
+        ("nodejs", "mandatory"): "candidate_asserted_only",
+        ("python", "mandatory"): "candidate_asserted_only",
+        ("rest", "mandatory"): "not_documented_in_profile",
+        ("terraform", "preferred"): "not_documented_in_profile",
+    }

@@ -34,15 +34,31 @@ class ExtractionResult:
 SKILL_VOCABULARY: tuple[SkillTerm, ...] = (
     SkillTerm("aws", ("amazon web services", "aws")),
     SkillTerm("azure", ("azure",)),
+    SkillTerm("cicd", ("ci/cd", "cicd")),
+    SkillTerm("cpp", ("c++",)),
+    SkillTerm("csharp", ("c#", "c sharp")),
     SkillTerm("docker", ("docker",)),
     SkillTerm("fastapi", ("fastapi",)),
+    SkillTerm("gcp", ("gcp", "google cloud", "google cloud platform")),
     SkillTerm("git", ("git",)),
+    SkillTerm("go", ("golang", "go lang")),
+    SkillTerm("graphql", ("graphql",)),
+    SkillTerm("java", ("java",)),
     SkillTerm("javascript", ("javascript",)),
     SkillTerm("kubernetes", ("kubernetes", "k8s")),
+    SkillTerm("linux", ("linux",)),
+    SkillTerm("mongodb", ("mongodb",)),
+    SkillTerm("mysql", ("mysql",)),
+    SkillTerm("nextjs", ("next.js", "nextjs")),
+    SkillTerm("nodejs", ("node.js", "nodejs")),
     SkillTerm("postgresql", ("postgresql", "postgres")),
-    SkillTerm("python", ("python",)),
+    SkillTerm("python", ("python", "python3")),
     SkillTerm("react", ("react.js", "react")),
+    SkillTerm("redis", ("redis",)),
+    SkillTerm("rest", ("rest api", "rest apis", "restful")),
+    SkillTerm("rust", ("rust",)),
     SkillTerm("sql", ("sql",)),
+    SkillTerm("terraform", ("terraform",)),
     SkillTerm("typescript", ("typescript",)),
 )
 
@@ -50,19 +66,104 @@ _MANDATORY_HEADINGS = frozenset(
     {
         "requirements",
         "required qualifications",
+        "required skills",
+        "required experience",
         "minimum qualifications",
+        "minimum requirements",
         "basic qualifications",
+        "core qualifications",
+        "core requirements",
+        "essential qualifications",
+        "essential requirements",
+        "key qualifications",
+        "qualifications",
+        "job requirements",
+        "role requirements",
+        "technical requirements",
+        "skills & qualifications",
+        "skills and qualifications",
+        "requirements & qualifications",
+        "requirements and qualifications",
         "must have",
+        "must-have",
+        "must haves",
         "what you'll need",
         "what you will need",
+        "what you'll bring",
+        "what you will bring",
+        "what you bring",
+        "what we're looking for",
+        "what we are looking for",
+        "who you are",
+        "you have",
+        "your background",
+        "your skills",
     }
 )
 _PREFERRED_HEADINGS = frozenset(
     {
         "preferred qualifications",
         "preferred skills",
+        "preferred experience",
+        "preferred requirements",
+        "preferred",
+        "desired qualifications",
+        "desired skills",
+        "additional qualifications",
         "nice to have",
+        "nice-to-have",
+        "nice to haves",
+        "good to have",
         "bonus",
+        "bonus points",
+        "bonus qualifications",
+        "bonus skills",
+        "plus",
+        "pluses",
+        "a plus",
+        "it's a plus",
+        "it is a plus",
+    }
+)
+_NEUTRAL_HEADINGS = frozenset(
+    {
+        "responsibilities",
+        "key responsibilities",
+        "role responsibilities",
+        "what you'll do",
+        "what you will do",
+        "what you do",
+        "in this role",
+        "the role",
+        "about the role",
+        "about the job",
+        "about the team",
+        "about us",
+        "about the company",
+        "company overview",
+        "who we are",
+        "benefits",
+        "benefits & perks",
+        "benefits and perks",
+        "perks",
+        "compensation",
+        "compensation & benefits",
+        "compensation and benefits",
+        "salary",
+        "pay & benefits",
+        "why join us",
+        "equal opportunity",
+        "equal opportunity employer",
+        "eeo",
+        "summary",
+        "overview",
+        "job description",
+        "position overview",
+        "day to day",
+        "day-to-day",
+        "your impact",
+        "what you'll achieve",
+        "how we work",
     }
 )
 _AMBIGUITY_MARKERS = (
@@ -131,12 +232,21 @@ def _word_character(character: str) -> bool:
     return character.isalnum() or character == "_"
 
 
+def _boundary_character(character: str, *, symbol_phrase: bool) -> bool:
+    return _word_character(character) or (symbol_phrase and character in ("+", "#"))
+
+
 def _contains_phrase(text: str, phrase: str) -> bool:
+    symbol_phrase = "+" in phrase or "#" in phrase
     start = text.find(phrase)
     while start >= 0:
         end = start + len(phrase)
-        left_boundary = start == 0 or not _word_character(text[start - 1])
-        right_boundary = end == len(text) or not _word_character(text[end])
+        left_boundary = start == 0 or not _boundary_character(
+            text[start - 1], symbol_phrase=symbol_phrase
+        )
+        right_boundary = end == len(text) or not _boundary_character(
+            text[end], symbol_phrase=symbol_phrase
+        )
         if left_boundary and right_boundary:
             return True
         start = text.find(phrase, start + 1)
@@ -160,14 +270,23 @@ def _contains_negation(text: str, word: str, affirmative: str) -> bool:
 
 
 def _heading(line: str) -> RequirementPriority | None:
-    normalized = _normalize(line.strip())
+    stripped = line.strip()
+    if not stripped or _bullet_content(stripped) is not None:
+        return None
+    normalized = _normalize(stripped).replace("\u2019", "'")
+    is_markdown_heading = normalized.startswith("#") and (
+        len(normalized) == 1 or normalized[1] in ("#", " ")
+    )
     while normalized.startswith("#"):
         normalized = normalized[1:].lstrip()
+    has_colon = normalized.endswith(":")
     normalized = normalized.rstrip(":").strip()
     if normalized in _MANDATORY_HEADINGS:
         return "mandatory"
     if normalized in _PREFERRED_HEADINGS:
         return "preferred"
+    if normalized in _NEUTRAL_HEADINGS or is_markdown_heading or has_colon:
+        return "unknown"
     return None
 
 
@@ -218,9 +337,6 @@ def extract_requirements(text: str) -> ExtractionResult:
         section_priority = _heading(raw_line)
         if section_priority is not None:
             priority = section_priority
-            continue
-        if raw_line.strip() and raw_line.strip().endswith(":"):
-            priority = "unknown"
             continue
         if priority == "unknown":
             continue

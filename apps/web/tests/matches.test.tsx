@@ -262,6 +262,10 @@ describe("M04-F03 matches", () => {
     setupMatches(() => response({ run_id: runId, rubric_version: "v1", expires_at: created().expires_at, item: evaluated }));
     renderSession(<JobDetailPage jobId={jobId} runId={runId} />);
     expect((await screen.findAllByText(eligibility)).length).toBeGreaterThan(0);
+    if (eligibility === "unknown") {
+      expect(screen.getByText(/job source does not provide structured work-authorization or visa-sponsorship/i)).toBeInTheDocument();
+      expect(screen.getByText(/never inferred from job descriptions/i)).toBeInTheDocument();
+    }
     expect(screen.queryByText(/sponsorship is guaranteed|legally authorized/i)).not.toBeInTheDocument();
   });
 
